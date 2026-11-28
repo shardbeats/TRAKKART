@@ -1,0 +1,196 @@
+<HTML>
+<HEAD>
+<TITLE>Metaballs/Blobby Objects</TITLE>
+</HEAD>
+<BODY>
+
+<h1>An Overview of Metaballs/Blobby Objects</h1>
+
+Matthew Ward, WPI CS Department
+<P>
+
+<h2>Summary</h2>
+<P>
+The typical method of modeling surfaces in computer graphics are using
+parametric equations to define points on the surface, which can then be
+connected to form polygonal meshes.  This representation is very useful for
+performing transformations and computing surface normals.
+An alternative to parametric methods
+is the use of implicit representations, where the surface is defined as
+the zero contour of a function of 2 or 3 variables.
+Implicit representations have strengths in operations such as blending and
+metamorphosis, and have been becoming increasingly popular.
+<P>
+Metaballs, also known as blobby objects, are a type of
+implicit modeling technique.  We can think of a metaball as a partical
+surrounded by a density field, where the density attributed to the particle
+(its influence) decreases with distance from the particle location.  A
+surface is implied by taking an isosurface through this density field - the
+higher the isosurface value, the nearer it will be to the particle.  The
+powerful aspect of metaballs is the way they can be combined.  By simply
+summing the influences of each metaball on a given point, we can get very
+smooth blendings of the spherical influence fields (see images below).
+<P>
+The key to using metaballs is the definition of the equation for specifying
+the influence on an arbitrary point from an arbitrary particle.  Blinn
+used exponentially decaying fields for each particle, with a Gaussian bump
+with height b and standard deviation a.  If r is the distance from the
+particle to a location in the field, the influence of the particle is
+b*exp(-ar).  For efficiency purposes, this was changed to the squared distance
+to avoid computing the squared root.  The resulting density of an arbitrary
+location in the field is simply the summation of the contributions from  
+all the particles.
+<P>
+Wyvill et. al. simplified the calculations somewhat by defining a cubic
+polynomial based on the radius of influence for a particle and the distance
+from the center of the particle to the field location in question.  The key
+is that the influence must be 1.0 when the distance r is 0.0, and 0.0 when
+the distance is equal to the radius R of influence.  A function which 
+satisfies these requirements is 
+<IMG src="meta_images/eq1.gif">.
+This equation is a bit slow, due to the square root calculation, so like
+Blinn, they recast it as a function in r**2 and R**2.  By using an additional
+condition (influence at R/2 = .5), the resulting function is
+<IMG src="meta_images/eq2.gif">.
+<P> 
+Once the field is generated, any scalar field visualization technique can be 
+used to render it (Wyvill et. al. present a nice variation on the Marching 
+Cubes algorithm in their paper which is very clever and efficient).
+<P>
+
+<h2>Sample Images </h2>
+
+<P> 
+Here are some examples of two metaballs, one with a squared radius of 100 and
+the other with a squared radius of 125.  All images are generated using IBM
+Data Explorer.
+<P>
+Two balls, threshold is .81. <br>
+<IMG src="meta_images/two.81.gif"> 
+<P>
+Two balls, threshold is .44. <br>
+<IMG src="meta_images/two.44.gif"> 
+<P>
+Two balls, threshold is .24. <br>
+<IMG src="meta_images/two.24.gif"> 
+<P>
+Two balls, threshold is .11. <br>
+<IMG src="meta_images/two.11.gif"> 
+<P>
+Here is a grid of metaballs, evenly spaced (5 apart) with a squared radius of
+50.
+<P>
+
+25 balls, threshold is 1.66. <br>
+<IMG src="meta_images/pad.1.66.gif">
+<P>
+25 balls, threshold is .5. <br>
+<IMG src="meta_images/pad.50.gif">
+<P>
+25 balls, threshold is .26.
+<P>
+<IMG src="meta_images/pad.26.gif">
+<P>
+25 balls, threshold is .09.
+<P>
+<IMG src="meta_images/pad.09.gif">
+<P>
+Now I change the squared radius of the inner balls to 30, to simulate
+a pad being pressed.
+<P>
+<IMG src="meta_images/press.gif">
+<P>
+Now I eliminate the middle metaball to create a hole (threshold is .22).
+<P>
+<IMG src="meta_images/hole.22.gif">
+<P>
+Now I change the positions of the balls to form a bend (threshold is .11).
+<P>
+<IMG src="meta_images/bend.11.gif">
+<P>
+Now I rotate the bent pad and lower the threshold to .05.
+<P>
+<IMG src="meta_images/bend2.05.gif">
+
+<P>
+
+<h2> Implementation</h2>
+
+My implementation of metaballs is loosely based on the
+description presented in the article by
+Wyvill et. al. (see below).  The input consists of 1 row
+of information for each metaball.  The first number gives
+the squared radius. The three numbers after that are the coordinates.  
+The final number tells whether to add or subtract the ball (most of the
+examples I show are additive).
+A negative
+number at the start of the row indicates the end of the data set.
+All coordinates are expected to be in the range of 0.0 to 40.0 for X, Y, and Z.
+The output is a 40x40x40 scalar field in IBM Data Explorer format, which can
+then be visualized using a simple isosurface routine.
+A future revision of the code may make the size more flexible (not hard, I'm
+just lazy!).
+
+<P>
+Here is the <A href="meta_images/blobby.c"> C code </A> and 
+<A href="meta_images/blobby.gif"> Data Explorer Network </A> that I
+used.  The current maximum value on the slider which controls the isosurface
+value is set at 2.  You may need to change this if you have very densely
+populated metaballs.  However, most of the time you are interested in
+iso-values at or near zero.
+<P>
+
+<h2> Problems and Alternatives </h2>
+<P> 
+The major problem I see in my implementation is that it is inefficient -
+basically I treat each metaball separately, and check the whole field to
+see if it has influence.  A more efficient algorithm, especially for large
+fields, is to start at the metaball center and "grow" influence out until
+the radius is hit.  This way you never examine empty parts of the field.
+Another optimization (if you have lots of balls with the same radius) is to
+create a 3-D template of influences and insert copies at locations in the
+field where you have metaballs.  This would need to be adjusted in the case
+where balls do not lie exactly on grid points.
+<P>
+Basically, any monotonic function can be used to define a blob.  Balls are
+simply the easiest to work with.  Another extension which has been explored
+is the use of subtractive influences.  My "pressed pad" would have looked
+much better, I think, if I had used subtractive balls rather than just
+reduce the influence of the inner balls.  The math would be identical, up
+to the updating of the field.  An extra flag for each metaball can tell
+you if you should add or subtract.
+<P>
+Below is my original pad, with 5 of the inner balls having a negative weight.
+<P>
+<IMG src="meta_images/cross.gif">
+<P>
+Here is another view.  I'm not sure why some of the edges seem to have minor
+disturbances.  Probably due to roundoff error.
+<P>
+<IMG src="meta_images/cross2.gif">
+
+<h2>References</h2>
+<P>
+J. Blinn, "A Generalization of Algebraic Surface Drawing", ACM Transactions
+on Graphics, Vol. 1, No. 3, pp. 235-256, July, 1982.
+<P>
+J. Menon, "An Introduction to Implicit Techniques", SIGGRAPH Course Notes on
+Implicit Surfaces for Geometric Modeling and Computer Graphics, 1996.
+<P>
+G. Wyvill, C. McPhetters, B. Wyvill, "Data Structure for Soft Objects", The
+Visual Computer, Vol. 2, pp. 227-234, 1986.
+<P>
+
+
+<P>
+<P ALIGN=CENTER>
+<A HREF="../talks97.html">
+<IMG BORDER=0 SRC="/images/back.gif"
+     ALT="[Return to CS563 '97 talks list]"></A>
+
+
+
+<P><ADDRESS>
+<I>matt@owl.WPI.EDU <BR> </I>
+</ADDRESS>
+

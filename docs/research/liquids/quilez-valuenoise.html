@@ -1,0 +1,113 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+<meta charset="ISO-8859-1">
+<meta name="keywords" content="quilez, inigo, iñigo, fractals, demoscene, computer graphics, mathematics, rendering, demo, 3D, realtime, shader, raytracing, shadertoy, glsl, GLSL, SDF, SDFs, raymarching, painting with maths">
+<meta name="description" content="Tutorials and articles of Inigo Quilez on computer graphics, fractals, math, art, demoscene, shaders and more.">
+<meta name="author" content="Inigo Quilez">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#282828">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/favicon.png"/>
+<link rel="canonical" href="https://iquilezles.org"/>
+<link rel="stylesheet" href="/style.css?v=2">
+<title>Inigo Quilez :: computer graphics, maths, shaders, fractals, demoscene</title>
+</head>
+
+<body>
+<div id="container">
+
+<div id="header">
+ <div><h3><a class="menu" href="/">Inigo Quilez</a><span id="menuL1">&nbsp; :: &nbsp; <a class="menu" href=""></a></span><span id="menuL2">&nbsp; :: &nbsp; <a class="menu" href=""></a></span></h3></div>
+ <div>
+ <a title="Youtube"   target="_blank" aria-label="email"     href="mailto:iquilezles@hotmail.com">                  <img class="socialMediaIcon" src="/imgEmail.png"    alt=""/></a>
+ <a title="Twitter"   target="_blank" aria-label="x"         href="https://twitter.com/iquilezles">                 <img class="socialMediaIcon" src="/imgTwitter.png"  alt=""/></a>
+ <a title="Bluesky"   target="_blank" aria-label="bluesky"   href="https://bsky.app/profile/iquilezles.bsky.social"><img class="socialMediaIcon" src="/imgBluesky.png"  alt=""/></a>
+ <a title="Facebook"  target="_blank" aria-label="facebook"  href="https://www.facebook.com/inigo.quilez.art">      <img class="socialMediaIcon" src="/imgFacebook.png" alt=""/></a>
+ <a title="Youtube"   target="_blank" aria-label="youtube"   href="https://www.youtube.com/channel/UCdmAhiG8HQDlz8uyekw4ENw"><img class="socialMediaIcon" src="/imgYoutube.png" alt=""/></a>
+ <a title="Instagram" target="_blank" aria-label="instagram" href="https://www.instagram.com/inigoquilez/">       <img class="socialMediaIcon" src="/imgInstagram.png"  alt=""/></a>
+ <a title="Tiktok"    target="_blank" aria-label="tiktok"    href="https://www.tiktok.com/@inigoquilez">          <img class="socialMediaIcon" src="/imgTikTok.png"     alt=""/></a> 
+ <a title="Bilibili"  target="_blank" aria-label="bilibili"  href="https://space.bilibili.com/673661710">         <img class="socialMediaIcon" src="/imgBiliBili.png"   alt=""/></a>
+ <a title="Shadertoy" target="_blank" aria-label="shadertoy" href="https://www.shadertoy.com/user/iq/">           <img class="socialMediaIcon" src="/imgShadertoy.png"  alt=""/></a> 
+ <a title="Patreon"   target="_blank" aria-label="patreon"   href="https://www.patreon.com/inigoquilez">          <img class="socialMediaIcon" src="/imgPatreon.png"    alt=""/></a>
+ <a title="Paypal"    target="_blank" aria-label="paypal"    href="https://www.paypal.com/paypalme/SMOOTHSTEPLLC"><img class="socialMediaIcon" src="/imgPayPal.png"     alt=""/></a> 
+</div>
+</div>
+<script>const gMenu = ['articles', '/articles', 'value noise derivatives - 2008', './' ];</script><h3>Intro</h3><hr> Here I will write some interesting facts about Value Noise (similar but not the same as Gradient Noise, of which Perlin Noise is one possible implementation). Yes, incredibly enough, you will find here some information that you cannot find anywhere else, not that many people speak about the derivatives of the Value Noise, like how to calculate them analytically and what to do with them. So, why not to do it here? They are very useful after all. For example, I used them to create the landscape in the <a href=../../demoscene>Elevated</a> 4k demo. For Gradient Noise derivatives you can read <a href=../gradientnoise>this other article</a>. So, let's see.<br><br><br><div class=partsC><div class=part><img class=myPicture src=gfx_i00.jpg><br>Source code: <a href=https://www.shadertoy.com/view/MdX3Rr>https://www.shadertoy.com/view/MdX3RrM</a></div><div class=part>Noise derivatives are used to slightly modify the traditional fbm construction<br> in a very simple way. Note the much nicer variety obtained compared to a<br> regular fbm.<br><br> Analytical derivatives computation is much faster and more accurate than the<br> central differences method, and depending on the fractal sum function (ridged<br> noise, turbulence, etc), analytical normals can be computed for the complete<br> heightmap.<br><br> The image is rendered by directly raymarching the procedural function (no <br> normal maps, no materials), only diffuse lighting and fog are used.</div></div><br><br><h3>The derivatives</h3><hr><br> Let's call our 3d Value Noise <i><b>n(x,y,z)</b></i>. Everything is the same for any number of dimensions of course. We adopt the usual notation for derivatives<br><br><div class=partsC><div class=part><img class=formula src=gfx_f01.png></div><div class=part>or</div><div class=part><img class=formula src=gfx_f02.png></div><div class=part>in short.</div></div><br> The (3d) noise function it's based on a (tri)linear interpolation of random values at some given lattice points. Something like this:<br><br><code>n = lerp(w, lerp(v, lerp(u, a, b) ,lerp(u, c, d)),
+    lerp(v, lerp(u, e, f), lerp(u, g, h)));</code><br> where <i>u(x)</i>, <i>v(y)</i>, <i>w(z)</i> are normally a cubic or quintic polynomial of the form<br><br><span class=formulaText>u(x) = 3x<sup>2</sup> - 2x<sup>3</sup></span><br><br> or<br><br><span class=formulaText>u(x) = 6x<sup>5</sup> - 15x<sup>4</sup> + 10x<sup>3</sup></span><br><br> Now, <i>n(x,y,z)</i> can be expanded as follows<br><br><span class=formulaText>n(u,v,w) = k<sub>0</sub> + k<sub>1</sub>·u + k<sub>2</sub>·v + k<sub>3</sub>·w + k<sub>4</sub>·uv + k<sub>5</sub>·vw + k<sub>6</sub>·wu + k<sub>7</sub>·uvw</span><br><br> with<br><br> k<sub>0</sub> = a<br> k<sub>1</sub> = b - a<br> k<sub>2</sub> = c - a<br> k<sub>3</sub> = e - a<br> k<sub>4</sub> = a - b - c + d<br> k<sub>5</sub> = a - c - e + g<br> k<sub>6</sub> = a - b - e + f<br> k<sub>7</sub> = -a + b + c - d + e - f -g + h<br><br> The derivatives can now be computed easily, for example, for the <i><b>x</b></i> dimension:<br><br> ∂n/∂x = (k<sub>1</sub> + k<sub>4</sub>·v + k<sub>6</sub>·w + k<sub>7</sub>·vw)·u'(x)<br><br> with<br><br><span class=formulaText>u'(x) = 6·x·(1-x)   </span><br><br> or<br><br><span class=formulaText>u'(x) = 30·x<sup>2</sup>(x<sup>2</sup> - 2x + 1)</span><br><br> depending whether we chose the cubic or quintic <i><b>u(x)</b></i> function above.<br><br> Therefore it's very easy to make a function than returns the noise value and the three derivatives in one go, making it extremely cheap compared to the central difference method, that is 5 times slower.<br><br><code><span class=codeComment>// returns 3D value noise and its 3 derivatives</span>
+<span class=codeK>vec4</span> noised( <span class=codeK>in vec3</span> x )
+{
+    <span class=codeK>vec3</span> p = <span class=codeK>floor</span>(x);
+    <span class=codeK>vec3</span> w = <span class=codeK>fract</span>(x);
+
+    <span class=codeK>vec3</span> u = w*w*w*(w*(w*<span class=codeL>6.0</span>-<span class=codeL>15.0</span>)+<span class=codeL>10.0</span>);
+    <span class=codeK>vec3</span> du = <span class=codeL>30.0</span>*w*w*(w*(w-<span class=codeL>2.0</span>)+<span class=codeL>1.0</span>);
+
+    <span class=codeK>float</span> a = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>0</span>,<span class=codeL>0</span>,<span class=codeL>0</span>) );
+    <span class=codeK>float</span> b = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>1</span>,<span class=codeL>0</span>,<span class=codeL>0</span>) );
+    <span class=codeK>float</span> c = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>0</span>,<span class=codeL>1</span>,<span class=codeL>0</span>) );
+    <span class=codeK>float</span> d = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>1</span>,<span class=codeL>1</span>,<span class=codeL>0</span>) );
+    <span class=codeK>float</span> e = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>0</span>,<span class=codeL>0</span>,<span class=codeL>1</span>) );
+    <span class=codeK>float</span> f = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>1</span>,<span class=codeL>0</span>,<span class=codeL>1</span>) );
+    <span class=codeK>float</span> g = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>0</span>,<span class=codeL>1</span>,<span class=codeL>1</span>) );
+    <span class=codeK>float</span> h = myRandomMagic( p+<span class=codeK>vec3</span>(<span class=codeL>1</span>,<span class=codeL>1</span>,<span class=codeL>1</span>) );
+
+    <span class=codeK>float</span> k0 =   a;
+    <span class=codeK>float</span> k1 =   b - a;
+    <span class=codeK>float</span> k2 =   c - a;
+    <span class=codeK>float</span> k3 =   e - a;
+    <span class=codeK>float</span> k4 =   a - b - c + d;
+    <span class=codeK>float</span> k5 =   a - c - e + g;
+    <span class=codeK>float</span> k6 =   a - b - e + f;
+    <span class=codeK>float</span> k7 = - a + b + c - d + e - f - g + h;
+
+    <span class=codeK>return vec4</span>( -<span class=codeL>1.0</span>+<span class=codeL>2.0</span>*(k0 + k1*u.x + k2*u.y + k3*u.z + k4*u.x*u.y + k5*u.y*u.z + k6*u.z*u.x + k7*u.x*u.y*u.z),
+                 <span class=codeL>2.0</span>*du *<span class=codeK>vec3</span>( k1 + k4*u.y + k6*u.z + k7*u.y*u.z,
+                               k2 + k5*u.z + k4*u.x + k7*u.z*u.x,
+                               k3 + k6*u.x + k5*u.y + k7*u.x*u.y ) );
+}</code><br> You can see an example of the code above here: <a href=https://www.shadertoy.com/view/XsXfRH>https://www.shadertoy.com/view/XsXfRH</a><br><br><br><h3>Fbm derivatives</h3><hr><br> The fBM (<a href=../fbm>Fractional Brownian Motion</a>) is normally implemented as a fractal sum of Value Noise functions.<br><br><img class=formula src=gfx_f10.png><br><br> with w=1/2 and s=2, or something close, normally. When s=2 each iteration is called an "octave" - for the doubling of the frequency, like in music. The total derivative is in that case the weighted sum of the derivatives for each octave of course, as in regular derivative rules. If you implement a ridged Value Noise or other variations you can also easily drive the right way to combine the derivatives, unless you have a discontinuous shaping function like a fabsf().<br><br><code><span class=codeComment>// returns 3D fbm and its 3 derivatives</span>
+<span class=codeK>vec4</span> fbm( <span class=codeK>in vec3</span> x, <span class=codeK>in int</span> octaves )
+{
+    <span class=codeK>float</span> f = <span class=codeL>1.98</span>;  <span class=codeComment>// could be 2.0</span>
+    <span class=codeK>float</span> s = <span class=codeL>0.49</span>;  <span class=codeComment>// could be 0.5</span>
+    <span class=codeK>float</span> a = <span class=codeL>0.0</span>;
+    <span class=codeK>float</span> b = <span class=codeL>0.5</span>;
+    <span class=codeK>vec3</span>  d = <span class=codeK>vec3</span>(<span class=codeL>0.0</span>,<span class=codeL>0.0</span>,<span class=codeL>0.0</span>);
+    <span class=codeK>mat3</span>  m = <span class=codeK>mat3</span>(<span class=codeL>1.0</span>,<span class=codeL>0.0</span>,<span class=codeL>0.0</span>,
+                   <span class=codeL>0.0</span>,<span class=codeL>1.0</span>,<span class=codeL>0.0</span>,
+                   <span class=codeL>0.0</span>,<span class=codeL>0.0</span>,<span class=codeL>1.0</span>);
+    <span class=codeK>for</span>( <span class=codeK>int</span> i=<span class=codeL>0</span>; i&lt;octaves; i++ )
+    {
+        <span class=codeK>vec4</span> n = noised(x);
+        a += b*n.x;          <span class=codeComment>// accumulate values</span>
+        d += b*m*n.yzw;      <span class=codeComment>// accumulate derivatives</span>
+        b *= s;
+        x = f*m3*x;
+        m = f*m3i*m;
+    }
+    <span class=codeK>return vec4</span>( a, d );
+}</code><br><br> Having derivatives available is useful for other purposes. For example, derivatives of noise allow us to compute analytic normals without central differences. In the case of raymarching a terrain, this can be super useful if normals are needed at each raymarcing step (for example, to determine if trees grow or not at a given point based on slope). Similarly, when doing volumetric raymarching of clouds, having analytic normals (extracted from noise derivatives) without resorting to central differences can make the whole algorithm up to 6x faster (depending how the central differences are implemented).<br><br> This is a realtime raymarched landscape computed with analytical normals through value noise derivatives as explained in this article:<br><br><center><img class=myPicture src=gfx02.jpg><br>Source code: <a href=https://www.shadertoy.com/view/4ttSWf>https://www.shadertoy.com/view/4ttSWf</a></center><br><br><br> This rock has surface normals computed analytically without central differences, by using the code above explained in this article:<br><br><center><img class=myPicture src=gfx03.jpg><br>Source code: <a href=https://www.shadertoy.com/view/XttSz2>https://www.shadertoy.com/view/XttSz2</a></center><br><br><br><br><h3>Other uses</h3><hr><br> Another use of noise derivatives is to modify the fbm() construction to achieve different looks. For example, it is enough injecting the derivatives in the core of the fbm allows to simulate different erosion-like effects and creates some rich variety of shapes to the terrain, with flat areas as well as more rough areas (click to enlarge the images). <br><br><div class=partsB><div class=part><a class=image href=gfx00><img class=myPicture src=gfx_i01.jpg></a><br>Rendered with the cubic <b>u(x)</b>. Note the continuity artefact</div><div class=part><a class=image href=gfx01><img class=myPicture src=gfx_i02.jpg></a><br>Rendered with the quintic <b>u(x)</b></div></div><br> I rendered these images in 2008 with the code below. The image on the right uses the cubic version of <i><b>u(x)</b></i> while the one on the left uses the quintic. Note how the left image has some discontinuity artefacts, due to the non continuity of the second derivatives of <i><b>u(x)</b></i> and therefore of the fbm function.<br><br><code><span class=codeK>const mat2</span> m = <span class=codeK>mat2</span>(<span class=codeL>0.8</span>,-<span class=codeL>0.6</span>,<span class=codeL>0.6</span>,<span class=codeL>0.8</span>);
+
+<span class=codeK>float</span> terrain( <span class=codeK>in vec2</span> p )
+{
+    <span class=codeK>float</span> a = <span class=codeL>0.0</span>;
+    <span class=codeK>float</span> b = <span class=codeL>1.0</span>;
+    <span class=codeK>vec2</span>  d = <span class=codeK>vec2</span>(<span class=codeL>0.0</span>,<span class=codeL>0.0</span>);
+    <span class=codeK>for</span>( <span class=codeK>int</span> i=<span class=codeL>0</span>; i&lt;<span class=codeL>15</span>; i++ )
+    {
+        <span class=codeK>vec3</span> n=noised(p);
+        d += n.yz;
+        a += b*n.x/(<span class=codeL>1.0</span>+<span class=codeK>dot</span>(d,d));
+        b *= <span class=codeL>0.5</span>;
+        p = m*p*<span class=codeL>2.0</span>;
+    }
+    <span class=codeK>return</span> a;
+}</code><br> You can see the code live and in action in Shadertoy: <a href=https://www.shadertoy.com/view/MdX3Rr>https://www.shadertoy.com/view/MdX3Rr</a><br><br><br><br><div id="footer"><a href="https://iquilezles.org">inigo quilez</a> - learning computer graphics since 1994</div>
+</div>
+</body>
+</html>
+
+<script>
+if( gMenu[0]!='' ) { const m1 = document.getElementById('menuL1'); m1.style.display='inline'; m1.lastElementChild.href=gMenu[1]; m1.lastElementChild.textContent=gMenu[0]; }
+if( gMenu[2]!='' ) { const m2 = document.getElementById('menuL2'); m2.style.display='inline'; m2.lastElementChild.href=gMenu[3]; m2.lastElementChild.textContent=gMenu[2]; }
+</script>

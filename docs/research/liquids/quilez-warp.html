@@ -1,0 +1,72 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+<meta charset="ISO-8859-1">
+<meta name="keywords" content="quilez, inigo, iñigo, fractals, demoscene, computer graphics, mathematics, rendering, demo, 3D, realtime, shader, raytracing, shadertoy, glsl, GLSL, SDF, SDFs, raymarching, painting with maths">
+<meta name="description" content="Tutorials and articles of Inigo Quilez on computer graphics, fractals, math, art, demoscene, shaders and more.">
+<meta name="author" content="Inigo Quilez">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#282828">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/favicon.png"/>
+<link rel="canonical" href="https://iquilezles.org"/>
+<link rel="stylesheet" href="/style.css?v=2">
+<title>Inigo Quilez :: computer graphics, maths, shaders, fractals, demoscene</title>
+</head>
+
+<body>
+<div id="container">
+
+<div id="header">
+ <div><h3><a class="menu" href="/">Inigo Quilez</a><span id="menuL1">&nbsp; :: &nbsp; <a class="menu" href=""></a></span><span id="menuL2">&nbsp; :: &nbsp; <a class="menu" href=""></a></span></h3></div>
+ <div>
+ <a title="Youtube"   target="_blank" aria-label="email"     href="mailto:iquilezles@hotmail.com">                  <img class="socialMediaIcon" src="/imgEmail.png"    alt=""/></a>
+ <a title="Twitter"   target="_blank" aria-label="x"         href="https://twitter.com/iquilezles">                 <img class="socialMediaIcon" src="/imgTwitter.png"  alt=""/></a>
+ <a title="Bluesky"   target="_blank" aria-label="bluesky"   href="https://bsky.app/profile/iquilezles.bsky.social"><img class="socialMediaIcon" src="/imgBluesky.png"  alt=""/></a>
+ <a title="Facebook"  target="_blank" aria-label="facebook"  href="https://www.facebook.com/inigo.quilez.art">      <img class="socialMediaIcon" src="/imgFacebook.png" alt=""/></a>
+ <a title="Youtube"   target="_blank" aria-label="youtube"   href="https://www.youtube.com/channel/UCdmAhiG8HQDlz8uyekw4ENw"><img class="socialMediaIcon" src="/imgYoutube.png" alt=""/></a>
+ <a title="Instagram" target="_blank" aria-label="instagram" href="https://www.instagram.com/inigoquilez/">       <img class="socialMediaIcon" src="/imgInstagram.png"  alt=""/></a>
+ <a title="Tiktok"    target="_blank" aria-label="tiktok"    href="https://www.tiktok.com/@inigoquilez">          <img class="socialMediaIcon" src="/imgTikTok.png"     alt=""/></a> 
+ <a title="Bilibili"  target="_blank" aria-label="bilibili"  href="https://space.bilibili.com/673661710">         <img class="socialMediaIcon" src="/imgBiliBili.png"   alt=""/></a>
+ <a title="Shadertoy" target="_blank" aria-label="shadertoy" href="https://www.shadertoy.com/user/iq/">           <img class="socialMediaIcon" src="/imgShadertoy.png"  alt=""/></a> 
+ <a title="Patreon"   target="_blank" aria-label="patreon"   href="https://www.patreon.com/inigoquilez">          <img class="socialMediaIcon" src="/imgPatreon.png"    alt=""/></a>
+ <a title="Paypal"    target="_blank" aria-label="paypal"    href="https://www.paypal.com/paypalme/SMOOTHSTEPLLC"><img class="socialMediaIcon" src="/imgPayPal.png"     alt=""/></a> 
+</div>
+</div>
+<script>const gMenu = ['articles', '/articles', 'domain warping - 2002', '' ];</script><style>.figureCentered{margin:auto;text-align:center;}</style><h3>Intro</h3><hr> Warping, or domain distortion, is a very common technique in computer graphics for generating procedural textures and geometry. It's often used to pinch an object, stretch it, twist it, bend it, make it thicker or apply <a href=../distfunctions>any deformation you want</a>. It works as long as your base color pattern or geometry is defined as a function of space. In this article I'm only going to show a very particular case of warping - noise based warping or a noise function. This has been used since 1984, when Ken Perlin himself <a href=http://articles.noisemachine.com/talk1>created his first procedural marble texture</a>. <br><br><br><center> <figure class=figureCentered><img class=myPicture src=gfx00.jpg><figcaption>Image for f(p) = fbm(p+fbm(p+fbm(p)))  </figcaption></figure> </center><br><br><br><h3>The basics</h3><hr><br> Say you have some geometry or image defined as a function of space. For geometry, that would be a function of the form <i>f(x,y,z)</i> and for an image it would be <i>f(x,y)</i>. We can just write both cases more compactly as <i>f(p)</i>, where <i>p</i> is the position in space for which we can evaluate the volumetric density that will define our (iso)surface or image color. Warping simply means we distort the domain with another function <i>g(p)</i> before we evaluate <i>f</i>. Basically, we replace f(p) with <i>f(g(p))</i>. <i>g</i> can be anything, but often we want to distort the image of <i>f</i> just a little bit with respect its regular behavior. Then, it makes sense to have <i>g(p)</i> being just the identity plus a small arbitrary distortion <i>h(p)</i>, or in other words,<br><br><i>g(p) = p + h(p)</i><br><br> meaning we will be computing<br><br><i>f( p + h(p) )</i><br><br> This technique is really powerful and allows you to shape apples, buildings, animals or any other thing you might imagine. For the purpose of this article, we are going to work only with fBM based patterns, both for <i>f</i> and <i>h</i>. This will produce some abstract but beautiful images with a pretty organic quality to them.<br><br><br><h3>The idea</h3><hr><br> So we are going to use some standard fBM (<a href=../fbm>Fractional Brownian Motion</a>) which is a simple sum of noise waves with increasing frequencies and decreasing amplitudes).<br><br> A simple fBM is displayed in the first image to the right. The code looks like this:<br><br><code><span class=codeK>float</span> pattern( <span class=codeK>in vec2</span> p )
+{
+    <span class=codeK>return</span> fbm( p );
+}</code><br> We can now add a first domain warping (second image to the right):<br><br><code><span class=codeK>float</span> pattern( <span class=codeK>in vec2</span> p )
+{
+    <span class=codeK>vec2</span> q = <span class=codeK>vec2</span>( fbm( p + <span class=codeK>vec2</span>(<span class=codeL>0.0</span>,<span class=codeL>0.0</span>) ),
+                   fbm( p + <span class=codeK>vec2</span>(<span class=codeL>5.2</span>,<span class=codeL>1.3</span>) ) );
+
+    <span class=codeK>return</span> fbm( p + <span class=codeL>4.0</span>*q );
+}</code><br> Note how we use two 1-dimensional fBM calls to emulate a 2-dimensional fBM, which is what we need in order to displace a point in 2 dimensions.<br><br> Lastly, we add the second wraping (third image to the right):<br><br><code><span class=codeK>float</span> pattern( <span class=codeK>in vec2</span> p )
+{
+    <span class=codeK>vec2</span> q = <span class=codeK>vec2</span>( fbm( p + <span class=codeK>vec2</span>(<span class=codeL>0.0</span>,<span class=codeL>0.0</span>) ),
+                   fbm( p + <span class=codeK>vec2</span>(<span class=codeL>5.2</span>,<span class=codeL>1.3</span>) ) );
+
+    <span class=codeK>vec2</span> r = <span class=codeK>vec2</span>( fbm( p + <span class=codeL>4.0</span>*q + <span class=codeK>vec2</span>(<span class=codeL>1.7</span>,<span class=codeL>9.2</span>) ),
+                   fbm( p + <span class=codeL>4.0</span>*q + <span class=codeK>vec2</span>(<span class=codeL>8.3</span>,<span class=codeL>2.8</span>) ) );
+
+    <span class=codeK>return</span> fbm( p + <span class=codeL>4.0</span>*r );
+}</code><br> Of course those particular offset values in the 2-dimensional fBM emulation through 1-dimensional fbm() calls don't have any special meaning, they are used to get different fBM values by using one single fbm() implementation.<br><br><div class=partsC><div class=part><img class=myPicture src=gfx04.jpg><br>Image for f(p) = fbm( p )</div><div class=part><img class=myPicture src=gfx03.jpg><br>Image for f(p) = fbm( p+fbm( p ) )</div><div class=part><img class=myPicture src=gfx02.jpg><br>Image for f(p) = fbm( p+fbm( p+fbm( p )) )</div></div><br><br><h3>The experiments</h3><hr><br> Now the basics are set, it's time to start playing around. First obvious idea is to introduce time as a parameter to get some sort of animation. That you can probably figure out by yourself. Results are pretty cool. Look in the following video (sorry for the low quality encoding, I made it in 2002), or to the last video in the bottom of this article.<br><br><center> <video controlslist="nodownload nofullscreen noremoteplayback" class=myPicture controls disablepictureinpicture loop muted><source src=vid00.mp4 type=video/mp4> <source src=vid00.webm type=video/webm></video> <br> Animated fbm(fbm(p)) - made in 2002<br> </center><br> Next step is adding some colors to our images. We can simply map a color palette to our density values. That's a good start, but it's not enough. We might want to use the internal values of the function to get some extra color patterns and shapes. After all, we got three fBM functions that do change the internal structure of our final image, so why not use those too to get some extra coloring. The first we have to do, then, is to actually expose those values to the outside world:<br><code>
+<span class=codeK>float</span> pattern( <span class=codeK>in vec2</span> p, <span class=codeK>out vec2</span> q, <span class=codeK>out vec2</span> r )
+{
+    q.x = fbm( p + <span class=codeK>vec2</span>(<span class=codeL>0.0</span>,<span class=codeL>0.0</span>) );
+    q.y = fbm( p + <span class=codeK>vec2</span>(<span class=codeL>5.2</span>,<span class=codeL>1.3</span>) );
+
+    r.x = fbm( p + <span class=codeL>4.0</span>*q + <span class=codeK>vec2</span>(<span class=codeL>1.7</span>,<span class=codeL>9.2</span>) );
+    r.y = fbm( p + <span class=codeL>4.0</span>*q + <span class=codeK>vec2</span>(<span class=codeL>8.3</span>,<span class=codeL>2.8</span>) );
+
+    <span class=codeK>return</span> fbm( p + <span class=codeL>4.0</span>*r );
+}</code><br> Now we can start playing around and getting some colors. For example, one could start from a simple color ramp based on <i>f</i>, then mix the color to a third one based on the magnitude of <i>q</i> and finally mix to a forth one based on the vertical component of <i>r</i>. Of course that is just one of the infinite amount of possibilities that we get here. In any case, doing so results in some nice colored image, like the one below or the one opening this article.<br><br><br><center><figure class=figureCentered><img class=myPicture src=gfx05.jpg><figcaption>Using q and r to add coloring to the image - made in 2012</figcaption></figure></center><br><br> This is a video using the same idea. You can find the source code for it and the real-time animated version here: <a href=https://www.shadertoy.com/view/4s23zz>https://www.shadertoy.com/view/4s23zzM</a>:<br><br><center> <video controlslist="nodownload nofullscreen noremoteplayback" class=myPicture controls disablepictureinpicture loop muted><source src=vid01.mp4 type=video/mp4> <source src=vid01.webm type=video/webm></video> <br> Using q and r to add coloring - made in 2012 </center><br><br><br> And here's another one, including source code: <a href=https://www.shadertoy.com/view/lsl3RH>https://www.shadertoy.com/view/lsl3RH</a><br><br> And lastly, here's a very close idea: using sine waves instead of fbm() to produce beautiful distortions by recursively warping space: <a href=https://www.youtube.com/shorts/qzIFpSIrVck>https://www.youtube.com/shorts/qzIFpSIrVck</a> (click to start the video):<br><br><center><iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" title="YouTube video player" allowfullscreen frameborder=0 height=560 src=https://www.youtube.com/embed/qzIFpSIrVck width=315></iframe></center><br><br><br><div id="footer"><a href="https://iquilezles.org">inigo quilez</a> - learning computer graphics since 1994</div>
+</div>
+</body>
+</html>
+
+<script>
+if( gMenu[0]!='' ) { const m1 = document.getElementById('menuL1'); m1.style.display='inline'; m1.lastElementChild.href=gMenu[1]; m1.lastElementChild.textContent=gMenu[0]; }
+if( gMenu[2]!='' ) { const m2 = document.getElementById('menuL2'); m2.style.display='inline'; m2.lastElementChild.href=gMenu[3]; m2.lastElementChild.textContent=gMenu[2]; }
+</script>

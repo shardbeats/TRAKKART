@@ -1,0 +1,506 @@
+<html>
+<head>
+<title>CG Notes:  Metaballs Intro</title>
+<link rev="made" href="mailto:steve@hollasch.net">
+</head>
+
+<body>
+<h1>Intro to Metaballs</h1>
+<hr>
+<a href="mailto:ph+@cs.cmu.edu">Paul Heckbert</a>
+comp.graphics, 9 Nov 92
+<p>
+<a href="mailto:pugliese@ghost.dsi.unimi.it">Marco Pugliese</a> writes:
+<blockquote><i>
+In the No. 1 (sept./oct. 1992) of Tech Images Internationales, they talk
+about "meta ball", a unique primitive that makes smooth-surfaced images,
+</i></blockquote>
+Here are the papers I know about.  I'm sure this isn't a complete bibliography,
+however.  I'll point out some of the differences in terminology as I summarize
+the papers below.
+
+<h2>A BRIEF HISTORY OF BLOBBY MODELING</h2>
+
+People have known for a long time that if you have two implicit surfaces
+f(x,y,z)=0 and g(x,y,z)=0 that are fairly continuous, with a common sign
+convention (f and g positive on the inside, negative on the outside, say) then
+the implicit surface defined by f+g=0 is a blend of the shapes.  See [Ricci
+1983] for a variant of this.
+<p>
+The van der Waals surfaces of molecules (roughly speaking, iso-potentials of
+the electron density) are described in Chemistry and Physics books and [Max
+1983].  To create animation of DNA for Carl Sagan's COSMOS TV Series, Jim
+Blinn proposed approximating each atom by a Gaussian potential, and using
+superposition of these potentials to define a surface.  He ray traced these
+[Blinn 1982], and called them "blobby models".
+<p>
+Shortly thereafter, people at Osaka University and at Toyo Links in Japan began
+using blobby models also.  They called theirs "metaballs" (or, when misspelled,
+"meatballs").  Yoichiro Kawaguchi became a big user of their software and their
+Links parallel processor machine to create his "Growth" animations which have
+appeared in the SIGGRAPH film show over the years.  The graduate students
+implementing the metaball software under Koichi Omura at Osaka used a piecewise
+quadratic approximation to the Gaussian, however, for faster ray-surface
+intersection testing (no need for iterative root finders; you just solve a
+quadratic).  I don't know of any papers by the Japanese on their blobby
+modeling work, which is too bad, because they have probably pushed the
+technique further than anyone.
+<p>
+Bloomenthal has discussed techniques for modeling organic forms (trees, leaves,
+arms) using blobby techniques [Bloomenthal 1991] (though he prefers the term
+"implicit modeling") and for polygonizing these using adaptive, surface-
+tracking  octrees [Bloomenthal 1988].  The latter algorithm is not limited to
+blobby models, but works for any implicit model, not just blobs.
+Polygonization allows fast z-buffer renderers to be used instead of ray tracers,
+for interactive previewing of shapes.  A less general variant of this algorithm
+was described in the "marching cubes" paper by [Lorensen 87] and some bugs in
+this paper have been discussed in the scientific visualization community in the
+years since.  In the sci-vis community, people call them "iso-surfaces" not
+"implicit surfaces".
+<p>
+Meanwhile, in Canada and New Zealand, the Wyvill brothers, and grad students,
+were doing investigating many of the same ideas: approximations of Gaussians,
+animation, and other ideas.  See their papers listed below.  Rather than
+"blobbies" or "metaballs", they called their creations "soft objects".  But
+it's really the same idea.
+<p>
+Bloomenthal and Wyvill collected many good papers on blobby and implicit
+modeling for a recent SIGGRAPH tutorial (1991?).
+
+<pre>
+%A A. Ricci
+%T A Constructive Geometry for Computer Graphics
+%J Computer Journal
+%V 16
+%N 2
+%D May 1973
+%P 157-160
+%K blob, CSG
+
+%A Nelson L. Max
+%T Computer Representation of Molecular Surfaces
+%J IEEE Computer Graphics and Applications
+%V 3
+%N 7
+%D Aug. 1983
+%P 21-29
+%O reprinted in Nicograph '83 Proceedings, 1983, pp. 323-331.
+
+%A James F. Blinn
+%T A Generalization of Algebraic Surface Drawing
+%J ACM Trans. on Graphics
+%V 1
+%N 3
+%D July 1982
+%P 235-256
+%Z ray tracing "blobby" models: finding roots of sums of gaussians
+%K ray tracing, blob, root finding
+
+%A Paul S. Heckbert
+%T Fun With Gaussians
+%R (3DTM 12, NYIT Computer Graphics Lab, Mar. 1985)
+%B SIGGRAPH '86 Advanced Image Processing seminar notes
+%D Aug. 1986
+%K filter, image processing, interpolation, spline, blob
+%Z includes very brief discussion of approximating a Gaussian with
+piecewise quadratic for faster ray tracing of blobby models
+
+%A Jules Bloomenthal
+%T Polygonization of Implicit Surfaces
+%J Computer Aided Geometric Design
+%V 5
+%D 1988
+%P 341-355
+%K implicit, parametric, surface, blob
+
+%A Jules Bloomenthal
+%A Ken Shoemake
+%T Convolution Surfaces
+%J Computer Graphics
+(SIGGRAPH '91 Proceedings)
+%V 25
+%N 4
+%D July 1991
+%P 251-256
+%K blob, implicit model
+
+%A William E. Lorensen
+%A Harvey E. Cline
+%T Marching Cubes: A High Resolution 3D Surface Reconstruction Algorithm
+%J Computer Graphics
+(SIGGRAPH '87 Proceedings)
+%V 21
+%N 4
+%D July 1987
+%P 163-170
+%I implicit surface, isosurface
+
+%A Brian Wyvill
+%A Craig McPheeters
+%A Geoff Wyvill
+%T Data Structure for Soft Objects
+%J The Visual Computer
+%V 2
+%N 4
+%D 1986
+%P 227-234
+%K blob
+
+%A Brian Wyvill
+%A Craig McPheeters
+%A Geoff Wyvill
+%T Animating Soft Objects
+%J The Visual Computer
+%V 2
+%N 4
+%D 1986
+%P 235-242
+%K blob
+%Z animating blobs
+
+%A Brian Wyvill
+%A Geoff Wyvill
+%T Using Soft Objects in Computer Generated Animation
+%B ?
+%I Springer Verlag
+%D 1986
+
+%A Geoff Wyvill
+%A Brian Wyvill
+%A Craig McPheeters
+%T Soft Objects
+%B Advanced Computer Graphics (Proc. CG Tokyo 1986)
+%D 1986
+%P 113-128
+%K blob
+
+%A Geoff Wyvill
+%A Brian Wyvill
+%A Craig McPheeters
+%T Solid Texturing of Soft Objects
+%B CG International '87
+%C Tokyo
+%D May 1987
+
+%A Brian Wyvill
+%A Geoff Wyvill
+%T Field Functions for Implicit Surfaces
+%J Visual Computer
+%V 5
+%D 1989
+%P 75-82
+%K blob
+
+%A Peter Burger
+%A Duncan Gillies
+%T Interactive Computer Graphics: Functional, Procedural,
+and Device-Level Methods
+%I Addison-Wesley
+%C Wokingham, England
+%D 1989
+%Z color image quantization, quaternions, soft objects
+this is a textbook
+</pre>
+
+<hr>
+From: <a href="mailto:jules@cpsc.ucalgary.ca">Jules Bloomenthal</a>,
+11 Jun 93
+<p>
+
+<h2>Modeling</h2>
+<ul>
+
+<p><li><cite>A Generalization of Algebraic Surface Drawing,</cite>
+    by James Blinn, Transactions on Graphics, July 1982
+
+<p><li><cite>The Algebraic Properties of Homogeneous Second Order Surfaces,</cite>
+    by James Blinn, in Mathematics of Computer Graphics course notes,
+    SIGGRAPH 1984,
+    (and in Modeling and Animating with Implicit Surfaces notes, SIGGRAPH 1990)
+
+<p><li><cite>Exact and Least Squares Approximate Gk Fitting of Implicit Algebraic Surfaces,</cite>
+    by C. Bajaj, I. Ihm, and J. Warren,
+    Transactions on Graphics, to appear (1993)
+
+<p><li><cite>C1 Smoothing of Polyhedra with Implicit Algebraic Splines,</cite>
+    by C. Bajaj and I. Ihm, SIGGRAPH 1992
+
+<p><li><cite>Surface Fitting with Implicit Algebraic Surface Patches</cite>
+    by Chanderjit Bajaj,
+    in Topics in Surface Modeling, ed. by H. Hagen, SIAM Publications, 1992
+
+<p><li><cite>Implicit Surfaces in CSG Systems by Geoff Wyvill,</cite>
+    unpublished
+
+</ul>
+
+<h2>Polygonization</h2>
+<ul>
+
+<p><li><cite>Data Structure for Soft Objects</cite>
+    by G. Wyvill, C. McPheeters, and B. Wyvill,
+    The Visual Computer, August 1986
+
+<p><li><cite>Polygonization of Implicit Surfaces</cite>
+    by Jules Bloomenthal,
+    Computer Aided Geometric Design, November 1988
+
+<p><li><cite>Evaluation of Implicit Surface Tilers</cite>
+    by P. Ning and J. Bloomenthal,
+    Computer Graphics and Applications, to appear (1993)
+
+<p><li><cite>Table Driven Polygonization</cite>
+    by B. Wyvill and D. Jevans,
+    unpublished
+
+</ul>
+
+<h2>Blending</h2>
+
+<ul>
+<p><li><cite>Using Implicit Surfaces to Blend Arbitrary Solid Models</cite>
+     by Alyn Rockwood, Transactions on Graphics, October 1989
+
+<p><li><cite>Convolution Surfaces</cite>
+    by J. Bloomenthal and K. Shoemake, SIGGRAPH '91
+
+<p><li><cite>Hand Crafted</cite>
+    by Jules Bloomenthal,
+    Proc. of 4th Annual Western Computer Graphics Symposium, Banff, April 1992
+
+<p><li><cite>Techniques for Implicit Modeling</cite>
+    by Jules Bloomenthal,
+    Xerox PARC Technical Report P89-00106,
+    (and in Modeling and Animating with Implicit Surfaces notes, SIGGRAPH 1990)
+</ul>
+
+<h2>Rendering</h2>
+
+<ul>
+
+<p><li><cite>Ray Tracing Implicit Surfaces</cite>
+    by John Hart, unpublished
+
+<p><li><cite>Sphere Tracing</cite>
+    by John Hart, unpublished
+
+<p><li><cite>Ray Tracing Soft Objects</cite>
+    by G. Wyvill and A. Trotman, unpublished
+
+<p><li><cite>Texturing Implicit Surfaces</cite>
+    by Geoff Wyvill, unpublished
+
+<p><li><cite>Solid Texturing of Soft Objects</cite>
+    by G. Wyvill, B. Wyvill, and C. McPheeters,
+    Computer Graphics and Applications, December 1987
+
+</ul>
+
+<h2>Interaction and Animation</h2>
+
+<ul>
+
+<p><li><cite>Interactive Techniques for Implicit Modeling</cite>
+    by J. Bloomenthal and B. Wyvill,
+    Computer Graphics, March 1990
+
+<p><li><cite>Animating Soft Objects</cite>
+    by B. Wyvill, C. McPheeters, and G. Wyvill,
+    The Visual Computer, August 1986
+
+<p><li><cite>Metamorphosis of Implicit Surfaces</cite>
+    by Brian Wyvill,
+    unpublished
+
+<p><li><cite>Practical Uses for Implicit Surfaces in Animation</cite>
+    by Thad Beier,
+    unpublished
+
+</ul>
+
+<h2>Recommended Reading</h2>
+
+<ul>
+
+<p><li><cite>Free-Form Deformation of Solid Geometric Models</cite>
+    by Thomas Sederberg and Scott
+    Parry, SIGGRAPH 1986
+
+<p><li><cite>Smooth Piecewise Quadratic Surfaces</cite>
+    by W. Dahmen
+    in Mathematical Methods in Computer Aided Geometric Design,
+    ed. by T. Lyche and L. Schumaker
+    Academic Press, Boston, 1989
+
+<p><li><cite>Electronic Models of the Human Anatomy</cite>
+    by Bajaj, C.
+    in Curves and Surfaces in Computer Vision and Graphics II,
+    Proc. Symposium on Electronic Imaging Science & Technology,
+    vol. 1610, Boston, 1991, p. 230-237
+
+<p><li><cite>Interactions between Flexible Solids: an Implicit Formulation for a Precise Contact Modeling,</cite>
+    by Marie-Paule Gascuel
+    SIGGRAPH 1993
+
+</ul>
+
+<hr>
+
+From: <a href="mailto:ac2ao@silver.shef.ac.uk">A Opalach</a>,
+comp.graphics, 8 Feb 1994
+<p>
+I remember a few messages asking for references on metaballs etc. Since my
+research is in this area I thought I could post the list of references I
+managed to look up. 
+<p>
+
+<h2>References</h2>
+
+<ul>
+
+<p><li>Blinn, J. F.,
+<cite>"A Generalisation of Algebraic Surface Drawing",</cite>
+ACM Trans. Graphics, Vol. 1, No 3, July 1982, pp 135-256
+
+<p><li>Bloomenthal, J.,
+<cite>"Polygonization of Implicit Surfaces",</cite>
+Computer Aided Geometric Design, Vol5, No 4, November 1988, pp 341-355
+
+<p><li>Bloomenthal, J. and Wyvill, B.,
+<cite>"Interactive Techniques for Implicit Modelling",</cite>
+Computer Graphics, Vol. 24, No 2, 1990, pp 109-116
+
+<p><li>Bloomenthal, J. and Shoemake, K.,
+<cite>"Convolution Surfaces",</cite>
+Computer Graphics, Vol. 25, No 4, July 1991, pp 251-256
+
+<p><li>Bloomenthal, J.,
+<cite>"Hand crafted",</cite>
+Proc. of the 4th Annual Western Computer 
+Graphics Symposium, Banff, Alberta, April 1992; also in Siggraph 93 Course 
+Notes No 25, <cite>"Modelling, Visualizing and Animating Implicit Surfaces"</cite>
+
+<p><li>Fujita, T., Hirota, K. and Murakami, K.,
+<cite>"Representation of Splashing Water using Metaball Model",</cite>
+Fujitsu, 1990, Vol 41, part 2, pp 159-165, in Japanese
+
+<p><li>Gascuel, M.-P. ,
+<cite>"An Implicit Formulation for Precise Contact Modelling between Flexible
+Solids",</cite>
+Proceedings of SIGGRAPH 93 (Anaheim, California, 
+August 1-6, 1993). In Computer Graphics Proceedings, Annual Conference 
+Series, 1993, ACM SIGGRAPH, New York, pp 313-320
+
+<p><li>Graves, G.,
+<cite>"The Magic of metaballs",</cite>
+Computer Graphics World, May 1993, pp 27-32
+
+<p><li>Hart, J.,
+<cite>"Ray Tracing Implicit Surfaces",</cite>
+Siggraph 93 Course Notes No 25,
+<cite>"Modelling, Visualizing and Animating Implicit Surfaces"</cite>
+
+<p><li>Karla, D. and Barr, A.,
+<cite>"Guaranteed Ray Intersections with Implicit Surfaces",</cite>
+Computer Graphics, Vol 23, No 3, 1989, pp 297-306
+
+<p><li>Max, N. L. and Wyvill, B.,
+<cite>"Shapes and Textures for Rendering Coral",</cite>
+Scientific Visualisation of Physical Phenomena, N. M. Patrikalakis (Ed.), 
+Springer-Verlag 1991, pp 333-343
+
+<p><li>McPheeters, C. W.,
+<cite>"Isosurface Modelling of Soft Objects in Computer Graphics",</cite>
+1990, National Centre for Computer Animation, Department of 
+Communication and Media, Dorset Institute, PhD thesis
+
+<p><li>Muraki, S.,
+<cite>"Volumetric Shape Description of Range Data Using Blobby Model",</cite>
+Computer Graphics, Vol. 25, No 4, July 1991, pp 227-235
+
+<p><li>Ning, P. and Bloomenthal, J,
+<cite>"Evaluation of Implicit Surface Tilers",</cite>
+Siggraph 93 Course Notes No 25,
+<cite>"Modelling, Visualizing and Animating Implicit Surfaces",</cite>
+
+<p><li>Nishimura, H., Hirai, M., Kawai, T., Kawata, T., Shirakawa, I. and 
+Omura, K.,
+<cite>"Object Modelling by Distribution Function and a Method of Image
+Generation",</cite>
+The Transactions of the Institute of Electronics 
+and Communication Engineers of Japan, 1985, Vol. J68-D, Part 4, 
+pp. 718-725, in Japanese, translated into English by Takao Fujuwara
+
+<p><li>Opalach, A. and S. Maddock,
+<cite>"Implicit Surfaces: Appearance, Blending and Consistency",</cite>
+proc. of 4th Eurographics Workshop on Animation and 
+Simulation, Barcelona, September 1993, pp 233-245
+
+<p><li>Payne, B. A. and Toga, A. W. ,
+<cite>"Distance Field Manipulation of Surface Models",</cite>
+IEEE Computer Graphics and Applications, January 1992, pp 65-71
+
+<p><li>Smets, J-P,
+<cite>"Surfacic Textures for Animated Implicit Surfaces: the 2D case",</cite>
+proc. of 4th Eurographics Workshop on Animation and Simulation, Barcelona, 
+September 1993, pp 221-232
+
+<p><li>Suffern, K.,
+<cite>"Recursive Space Subdivision Techniques for Rendering Implicit Surfaces",</cite>
+Conf. Proc. of The Australian Conference on Computer Graphics 
+1989, pp 239-250
+
+<p><li>Tatsumi, H., Takaoki, E., Omura, K. and Fujito, H.,
+<cite>"A new method for 3D reconstruction from serial sections by computer
+graphics using meta-balls: reconstruction of "Hepatoskeletal System" formed by 
+Ito Cells in the Cod Liver",</cite>
+Computers and Biomedical Research , 
+1990, Vol. 23, Part 1, pp 37-45
+
+<p><li>Turk, G.,
+<cite>"Re-Tiling Polygonal Surfaces",</cite>
+Computer Graphics, Vol26, No 2, July 1992, pp 55-64
+
+<p><li>Velho, L.,
+<cite>"Adaptive polygonization of implicit surfaces using simplicial decomposition and boundary constraints",</cite>
+Eurographics 90, C.E. Vandoni and D.A. Duce (Eds)
+
+<p><li>Wilhelms, J. and van Gelder, A.,
+<cite>"Topological Considerations in Isosurface Generation Extended Abstract",</cite>
+Computer Graphics, Vol 24, No 5, November 1990, pp 79-86
+
+<p><li>Wyvill, G. and McPheeters, C. and Wyvill, B.,
+<cite>"Data Structure for Soft Objects",</cite>
+The Visual Computer, Vol. 2, No 4, August 1986a, pp 227-234
+
+<p><li>Wyvill, G. and McPheeters, C. and Wyvill, B.,
+<cite>"Animating Soft Objects",</cite>
+The Visual Computer, Vol. 2, No 4, August 1986b, pp 235-242
+
+<p><li>Wyvill, G. and McPheeters, C. and Wyvill, B.,
+<cite>"Solid Texturing of Soft Objects",</cite>
+IEEE Computer Graphics and Applications, Vol7, No 12, December 
+1987, pp 20-26
+
+<p><li>Wyvill, B. and Wyvill, G.,
+<cite>"Field Functions for Implicit Surfaces", </cite>
+Visual Computer, Vol. 5, 1989, pp 75-82
+
+<p><li>Wyvill, B.,
+<cite>"Metamorphosis of Implicit Surfaces",</cite>
+Siggraph 90 Course Notes 23,
+<cite>"Modelling and Animating with Implicit Surfaces"</cite>
+
+<p><li>Wyvill, B. and Jevans, D.,
+<cite>"Table Driven Polygonization",</cite>
+Siggraph 93 Course Notes No 25,
+<cite>"Modelling, Visualizing and Animating Implicit Surfaces"</cite>
+
+<p><li>Wyvill, G. and Trotman, A.,
+<cite>"Ray-Tracing Soft Objects",</cite>
+proc. CG International, 1990, pp 469-4
+
+</ul>
+
+</body>
+</html>

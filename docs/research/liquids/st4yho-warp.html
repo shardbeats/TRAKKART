@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en-US" class="respect-color-scheme-preference">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Domain warping: an interactive introduction &#8211; MATHIAS ISAKSEN / st4yhome</title>
+<style>
+#wpadminbar #wp-admin-bar-wsm_free_top_button .ab-icon:before {
+	content: "\f239";
+	color: #FF9800;
+	top: 3px;
+}
+</style><meta name='robots' content='max-image-preview:large' />
+	<style>img:is([sizes="auto" i], [sizes^="auto," i]) { contain-intrinsic-size: 3000px 1500px }</style>
+	<link rel="alternate" type="application/rss+xml" title="MATHIAS ISAKSEN / st4yhome &raquo; Feed" href="https://st4yho.me/feed/" />
+<link rel="alternate" type="application/rss+xml" title="MATHIAS ISAKSEN / st4yhome &raquo; Comments Feed" href="https://st4yho.me/comments/feed/" />
+<link rel="alternate" type="application/rss+xml" title="MATHIAS ISAKSEN / st4yhome &raquo; Domain warping: an interactive introduction Comments Feed" href="https://st4yho.me/domain-warping-an-interactive-introduction/feed/" />
+<script>
+window._wpemojiSettings = {"baseUrl":"https:\/\/s.w.org\/images\/core\/emoji\/16.0.1\/72x72\/","ext":".png","svgUrl":"https:\/\/s.w.org\/images\/core\/emoji\/16.0.1\/svg\/","svgExt":".svg","source":{"concatemoji":"https:\/\/st4yho.me\/wp-includes\/js\/wp-emoji-release.min.js?ver=6.8.13"}};
+/*! This file is auto-generated */
+!function(s,n){var o,i,e;function c(e){try{var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(o,JSON.stringify(t))}catch(e){}}function p(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);var t=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data),a=(e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(n,0,0),new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data));return t.every(function(e,t){return e===a[t]})}function u(e,t){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);for(var n=e.getImageData(16,16,1,1),a=0;a<n.data.length;a++)if(0!==n.data[a])return!1;return!0}function f(e,t,n,a){switch(t){case"flag":return n(e,"\ud83c\udff3\ufe0f\u200d\u26a7\ufe0f","\ud83c\udff3\ufe0f\u200b\u26a7\ufe0f")?!1:!n(e,"\ud83c\udde8\ud83c\uddf6","\ud83c\udde8\u200b\ud83c\uddf6")&&!n(e,"\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f","\ud83c\udff4\u200b\udb40\udc67\u200b\udb40\udc62\u200b\udb40\udc65\u200b\udb40\udc6e\u200b\udb40\udc67\u200b\udb40\udc7f");case"emoji":return!a(e,"\ud83e\udedf")}return!1}function g(e,t,n,a){var r="undefined"!=typeof WorkerGlobalScope&&self instanceof WorkerGlobalScope?new OffscreenCanvas(300,150):s.createElement("canvas"),o=r.getContext("2d",{willReadFrequently:!0}),i=(o.textBaseline="top",o.font="600 32px Arial",{});return e.forEach(function(e){i[e]=t(o,e,n,a)}),i}function t(e){var t=s.createElement("script");t.src=e,t.defer=!0,s.head.appendChild(t)}"undefined"!=typeof Promise&&(o="wpEmojiSettingsSupports",i=["flag","emoji"],n.supports={everything:!0,everythingExceptFlag:!0},e=new Promise(function(e){s.addEventListener("DOMContentLoaded",e,{once:!0})}),new Promise(function(t){var n=function(){try{var e=JSON.parse(sessionStorage.getItem(o));if("object"==typeof e&&"number"==typeof e.timestamp&&(new Date).valueOf()<e.timestamp+604800&&"object"==typeof e.supportTests)return e.supportTests}catch(e){}return null}();if(!n){if("undefined"!=typeof Worker&&"undefined"!=typeof OffscreenCanvas&&"undefined"!=typeof URL&&URL.createObjectURL&&"undefined"!=typeof Blob)try{var e="postMessage("+g.toString()+"("+[JSON.stringify(i),f.toString(),p.toString(),u.toString()].join(",")+"));",a=new Blob([e],{type:"text/javascript"}),r=new Worker(URL.createObjectURL(a),{name:"wpTestEmojiSupports"});return void(r.onmessage=function(e){c(n=e.data),r.terminate(),t(n)})}catch(e){}c(n=g(i,f,p,u))}t(n)}).then(function(e){for(var t in e)n.supports[t]=e[t],n.supports.everything=n.supports.everything&&n.supports[t],"flag"!==t&&(n.supports.everythingExceptFlag=n.supports.everythingExceptFlag&&n.supports[t]);n.supports.everythingExceptFlag=n.supports.everythingExceptFlag&&!n.supports.flag,n.DOMReady=!1,n.readyCallback=function(){n.DOMReady=!0}}).then(function(){return e}).then(function(){var e;n.supports.everything||(n.readyCallback(),(e=n.source||{}).concatemoji?t(e.concatemoji):e.wpemoji&&e.twemoji&&(t(e.twemoji),t(e.wpemoji)))}))}((window,document),window._wpemojiSettings);
+</script>
+<style id='wp-emoji-styles-inline-css'>
+
+	img.wp-smiley, img.emoji {
+		display: inline !important;
+		border: none !important;
+		box-shadow: none !important;
+		height: 1em !important;
+		width: 1em !important;
+		margin: 0 0.07em !important;
+		vertical-align: -0.1em !important;
+		background: none !important;
+		padding: 0 !important;
+	}
+</style>
+<link rel='stylesheet' id='wp-block-library-css' href='https://st4yho.me/wp-includes/css/dist/block-library/style.min.css?ver=6.8.13' media='all' />
+<style id='wp-block-library-theme-inline-css'>
+.wp-block-audio :where(figcaption){color:#555;font-size:13px;text-align:center}.is-dark-theme .wp-block-audio :where(figcaption){color:#ffffffa6}.wp-block-audio{margin:0 0 1em}.wp-block-code{border:1px solid #ccc;border-radius:4px;font-family:Menlo,Consolas,monaco,monospace;padding:.8em 1em}.wp-block-embed :where(figcaption){color:#555;font-size:13px;text-align:center}.is-dark-theme .wp-block-embed :where(figcaption){color:#ffffffa6}.wp-block-embed{margin:0 0 1em}.blocks-gallery-caption{color:#555;font-size:13px;text-align:center}.is-dark-theme .blocks-gallery-caption{color:#ffffffa6}:root :where(.wp-block-image figcaption){color:#555;font-size:13px;text-align:center}.is-dark-theme :root :where(.wp-block-image figcaption){color:#ffffffa6}.wp-block-image{margin:0 0 1em}.wp-block-pullquote{border-bottom:4px solid;border-top:4px solid;color:currentColor;margin-bottom:1.75em}.wp-block-pullquote cite,.wp-block-pullquote footer,.wp-block-pullquote__citation{color:currentColor;font-size:.8125em;font-style:normal;text-transform:uppercase}.wp-block-quote{border-left:.25em solid;margin:0 0 1.75em;padding-left:1em}.wp-block-quote cite,.wp-block-quote footer{color:currentColor;font-size:.8125em;font-style:normal;position:relative}.wp-block-quote:where(.has-text-align-right){border-left:none;border-right:.25em solid;padding-left:0;padding-right:1em}.wp-block-quote:where(.has-text-align-center){border:none;padding-left:0}.wp-block-quote.is-large,.wp-block-quote.is-style-large,.wp-block-quote:where(.is-style-plain){border:none}.wp-block-search .wp-block-search__label{font-weight:700}.wp-block-search__button{border:1px solid #ccc;padding:.375em .625em}:where(.wp-block-group.has-background){padding:1.25em 2.375em}.wp-block-separator.has-css-opacity{opacity:.4}.wp-block-separator{border:none;border-bottom:2px solid;margin-left:auto;margin-right:auto}.wp-block-separator.has-alpha-channel-opacity{opacity:1}.wp-block-separator:not(.is-style-wide):not(.is-style-dots){width:100px}.wp-block-separator.has-background:not(.is-style-dots){border-bottom:none;height:1px}.wp-block-separator.has-background:not(.is-style-wide):not(.is-style-dots){height:2px}.wp-block-table{margin:0 0 1em}.wp-block-table td,.wp-block-table th{word-break:normal}.wp-block-table :where(figcaption){color:#555;font-size:13px;text-align:center}.is-dark-theme .wp-block-table :where(figcaption){color:#ffffffa6}.wp-block-video :where(figcaption){color:#555;font-size:13px;text-align:center}.is-dark-theme .wp-block-video :where(figcaption){color:#ffffffa6}.wp-block-video{margin:0 0 1em}:root :where(.wp-block-template-part.has-background){margin-bottom:0;margin-top:0;padding:1.25em 2.375em}
+</style>
+<style id='classic-theme-styles-inline-css'>
+/*! This file is auto-generated */
+.wp-block-button__link{color:#fff;background-color:#32373c;border-radius:9999px;box-shadow:none;text-decoration:none;padding:calc(.667em + 2px) calc(1.333em + 2px);font-size:1.125em}.wp-block-file__button{background:#32373c;color:#fff;text-decoration:none}
+</style>
+<style id='kevinbatdorf-code-block-pro-style-inline-css'>
+.wp-block-kevinbatdorf-code-block-pro{direction:ltr!important;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;-webkit-text-size-adjust:100%!important;box-sizing:border-box!important;position:relative!important}.wp-block-kevinbatdorf-code-block-pro *{box-sizing:border-box!important}.wp-block-kevinbatdorf-code-block-pro pre,.wp-block-kevinbatdorf-code-block-pro pre *{font-size:inherit!important;line-height:inherit!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre{background-image:none!important;border:0!important;border-radius:0!important;border-style:none!important;border-width:0!important;color:inherit!important;font-family:inherit!important;margin:0!important;overflow:auto!important;overflow-wrap:normal!important;padding:16px 0 16px 16px!important;text-align:left!important;white-space:pre!important;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)!important;outline:2px solid transparent!important;outline-offset:2px!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre:focus-visible{outline-color:inherit!important}.wp-block-kevinbatdorf-code-block-pro.padding-disabled:not(.code-block-pro-editor) pre{padding:0!important}.wp-block-kevinbatdorf-code-block-pro.padding-bottom-disabled pre{padding-bottom:0!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre code{background:none!important;background-color:transparent!important;border:0!important;border-radius:0!important;border-style:none!important;border-width:0!important;color:inherit!important;display:block!important;font-family:inherit!important;margin:0!important;overflow-wrap:normal!important;padding:0!important;text-align:left!important;white-space:pre!important;width:100%!important;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre code .line{display:inline-block!important;min-width:var(--cbp-block-width,100%)!important;vertical-align:top!important}.wp-block-kevinbatdorf-code-block-pro.cbp-has-line-numbers:not(.code-block-pro-editor) pre code .line{padding-left:calc(12px + var(--cbp-line-number-width, auto))!important}.wp-block-kevinbatdorf-code-block-pro.cbp-has-line-numbers:not(.code-block-pro-editor) pre code{counter-increment:step calc(var(--cbp-line-number-start, 1) - 1)!important;counter-reset:step!important}.wp-block-kevinbatdorf-code-block-pro pre code .line{position:relative!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre code .line:before{content:""!important;display:inline-block!important}.wp-block-kevinbatdorf-code-block-pro.cbp-has-line-numbers:not(.code-block-pro-editor) pre code .line:not(.cbp-line-number-disabled):before{color:var(--cbp-line-number-color,#999)!important;content:counter(step)!important;counter-increment:step!important;left:0!important;opacity:.5!important;position:absolute!important;text-align:right!important;transition-duration:.5s!important;transition-property:opacity!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;-webkit-user-select:none!important;-moz-user-select:none!important;user-select:none!important;width:var(--cbp-line-number-width,auto)!important}.wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover .line{min-height:var(--cbp-block-height,100%)!important}.wp-block-kevinbatdorf-code-block-pro .line.cbp-line-highlight .cbp-line-highlighter,.wp-block-kevinbatdorf-code-block-pro .line.cbp-no-blur:hover .cbp-line-highlighter,.wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover:not(.cbp-blur-enabled:not(.cbp-unblur-on-hover)) .line:hover .cbp-line-highlighter{background:var(--cbp-line-highlight-color,rgb(14 165 233/.2))!important;left:-16px!important;min-height:var(--cbp-block-height,100%)!important;min-width:calc(var(--cbp-block-width, 100%) + 16px)!important;pointer-events:none!important;position:absolute!important;top:0!important;width:100%!important}[data-code-block-pro-font-family="Code-Pro-Comic-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro .line.cbp-line-highlight .cbp-line-highlighter,[data-code-block-pro-font-family="Code-Pro-Comic-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro .line.cbp-no-blur:hover .cbp-line-highlighter,[data-code-block-pro-font-family="Code-Pro-Comic-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover:not(.cbp-blur-enabled:not(.cbp-unblur-on-hover)) .line:hover .cbp-line-highlighter{top:-.125rem!important}[data-code-block-pro-font-family=Code-Pro-Fira-Code].wp-block-kevinbatdorf-code-block-pro .line.cbp-line-highlight .cbp-line-highlighter,[data-code-block-pro-font-family=Code-Pro-Fira-Code].wp-block-kevinbatdorf-code-block-pro .line.cbp-no-blur:hover .cbp-line-highlighter,[data-code-block-pro-font-family=Code-Pro-Fira-Code].wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover:not(.cbp-blur-enabled:not(.cbp-unblur-on-hover)) .line:hover .cbp-line-highlighter{top:-1.5px!important}[data-code-block-pro-font-family="Code-Pro-Deja-Vu-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro .line.cbp-line-highlight .cbp-line-highlighter,[data-code-block-pro-font-family="Code-Pro-Deja-Vu-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro .line.cbp-no-blur:hover .cbp-line-highlighter,[data-code-block-pro-font-family="Code-Pro-Deja-Vu-Mono.ttf"].wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover:not(.cbp-blur-enabled:not(.cbp-unblur-on-hover)) .line:hover .cbp-line-highlighter,[data-code-block-pro-font-family=Code-Pro-Cozette].wp-block-kevinbatdorf-code-block-pro .line.cbp-line-highlight .cbp-line-highlighter,[data-code-block-pro-font-family=Code-Pro-Cozette].wp-block-kevinbatdorf-code-block-pro .line.cbp-no-blur:hover .cbp-line-highlighter,[data-code-block-pro-font-family=Code-Pro-Cozette].wp-block-kevinbatdorf-code-block-pro.cbp-highlight-hover:not(.cbp-blur-enabled:not(.cbp-unblur-on-hover)) .line:hover .cbp-line-highlighter{top:-1px!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor).padding-disabled pre .line.cbp-line-highlight:after{left:0!important;width:100%!important}.wp-block-kevinbatdorf-code-block-pro.cbp-blur-enabled pre .line:not(.cbp-no-blur){filter:blur(1.35px)!important;opacity:.8!important;pointer-events:none!important;transition-duration:.2s!important;transition-property:all!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important}.wp-block-kevinbatdorf-code-block-pro.cbp-blur-enabled.cbp-unblur-on-hover:hover pre .line:not(.cbp-no-blur){opacity:1!important;pointer-events:auto!important;--tw-blur: ;filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)!important}.wp-block-kevinbatdorf-code-block-pro:not(.code-block-pro-editor) pre *{font-family:inherit!important}.cbp-see-more-simple-btn-hover{transition-property:none!important}.cbp-see-more-simple-btn-hover:hover{box-shadow:inset 0 0 100px 100px hsla(0,0%,100%,.1)!important}.code-block-pro-copy-button{border:0!important;border-style:none!important;border-width:0!important;cursor:pointer!important;left:auto!important;line-height:1!important;opacity:.1!important;outline:2px solid transparent!important;outline-offset:2px!important;padding:6px!important;position:absolute!important;right:0!important;top:0!important;transition-duration:.2s!important;transition-property:opacity!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;z-index:10!important}.code-block-pro-copy-button:focus{opacity:.4!important}.code-block-pro-copy-button:focus-visible{outline-color:inherit!important}.code-block-pro-copy-button:not([data-has-text-button]){background:none!important;background-color:transparent!important}body .wp-block-kevinbatdorf-code-block-pro:not(#x) .code-block-pro-copy-button-pre,body .wp-block-kevinbatdorf-code-block-pro:not(#x) .code-block-pro-copy-button-textarea{clip:rect(0,0,0,0)!important;background-color:transparent!important;border-width:0!important;color:transparent!important;height:1px!important;left:0!important;margin:-.25rem!important;opacity:0!important;overflow:hidden!important;pointer-events:none!important;position:absolute!important;resize:none!important;top:0!important;white-space:nowrap!important;width:1px!important;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)!important}.wp-block-kevinbatdorf-code-block-pro.padding-disabled .code-block-pro-copy-button{padding:0!important}.wp-block-kevinbatdorf-code-block-pro:hover .code-block-pro-copy-button{opacity:.5!important}.wp-block-kevinbatdorf-code-block-pro .code-block-pro-copy-button:hover{opacity:.9!important}.code-block-pro-copy-button[data-has-text-button],.wp-block-kevinbatdorf-code-block-pro:hover .code-block-pro-copy-button[data-has-text-button]{opacity:1!important}.wp-block-kevinbatdorf-code-block-pro .code-block-pro-copy-button[data-has-text-button]:hover{opacity:.8!important}.code-block-pro-copy-button[data-has-text-button]{border-radius:.75rem!important;display:block!important;margin-right:.75rem!important;margin-top:.7rem!important;padding:.125rem .375rem!important}.code-block-pro-copy-button[data-inside-header-type=headlightsMuted],.code-block-pro-copy-button[data-inside-header-type^=headlights]{margin-top:.85rem!important}.code-block-pro-copy-button[data-inside-header-type=headlightsMutedAlt]{margin-top:.65rem!important}.code-block-pro-copy-button[data-inside-header-type=simpleString]{margin-top:.645rem!important}.code-block-pro-copy-button[data-inside-header-type=pillString]{margin-top:1rem!important}.code-block-pro-copy-button[data-inside-header-type=pillString] .cbp-btn-text{position:relative!important;top:1px!important}.cbp-btn-text{font-size:.75rem!important;line-height:1rem!important}.code-block-pro-copy-button .without-check{display:block!important}.code-block-pro-copy-button .with-check{display:none!important}.code-block-pro-copy-button.cbp-copying{opacity:1!important}.code-block-pro-copy-button.cbp-copying .without-check{display:none!important}.code-block-pro-copy-button.cbp-copying .with-check{display:block!important}.cbp-footer-link:hover{text-decoration-line:underline!important}@media print{.wp-block-kevinbatdorf-code-block-pro pre{max-height:none!important}.wp-block-kevinbatdorf-code-block-pro:not(#x) .line:before{background-color:transparent!important;color:inherit!important}.wp-block-kevinbatdorf-code-block-pro:not(#x) .cbp-line-highlighter,.wp-block-kevinbatdorf-code-block-pro:not(#x)>span{display:none!important}}
+
+</style>
+<style id='global-styles-inline-css'>
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #FFFFFF;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--color--dark-gray: #28303D;--wp--preset--color--gray: #39414D;--wp--preset--color--green: #D1E4DD;--wp--preset--color--blue: #D1DFE4;--wp--preset--color--purple: #D1D1E4;--wp--preset--color--red: #E4D1D1;--wp--preset--color--orange: #E4DAD1;--wp--preset--color--yellow: #EEEADD;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgba(6,147,227,1) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgba(252,185,0,1) 0%,rgba(255,105,0,1) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgba(255,105,0,1) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--gradient--purple-to-yellow: linear-gradient(160deg, #D1D1E4 0%, #EEEADD 100%);--wp--preset--gradient--yellow-to-purple: linear-gradient(160deg, #EEEADD 0%, #D1D1E4 100%);--wp--preset--gradient--green-to-yellow: linear-gradient(160deg, #D1E4DD 0%, #EEEADD 100%);--wp--preset--gradient--yellow-to-green: linear-gradient(160deg, #EEEADD 0%, #D1E4DD 100%);--wp--preset--gradient--red-to-yellow: linear-gradient(160deg, #E4D1D1 0%, #EEEADD 100%);--wp--preset--gradient--yellow-to-red: linear-gradient(160deg, #EEEADD 0%, #E4D1D1 100%);--wp--preset--gradient--purple-to-red: linear-gradient(160deg, #D1D1E4 0%, #E4D1D1 100%);--wp--preset--gradient--red-to-purple: linear-gradient(160deg, #E4D1D1 0%, #D1D1E4 100%);--wp--preset--font-size--small: 18px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 24px;--wp--preset--font-size--x-large: 42px;--wp--preset--font-size--extra-small: 16px;--wp--preset--font-size--normal: 20px;--wp--preset--font-size--extra-large: 40px;--wp--preset--font-size--huge: 96px;--wp--preset--font-size--gigantic: 144px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgba(255, 255, 255, 1), 6px 6px rgba(0, 0, 0, 1);--wp--preset--shadow--crisp: 6px 6px 0px rgba(0, 0, 0, 1);}:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}:where(.wp-block-columns.is-layout-flex){gap: 2em;}:where(.wp-block-columns.is-layout-grid){gap: 2em;}:where(.wp-block-post-template.is-layout-flex){gap: 1.25em;}:where(.wp-block-post-template.is-layout-grid){gap: 1.25em;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+:where(.wp-block-post-template.is-layout-flex){gap: 1.25em;}:where(.wp-block-post-template.is-layout-grid){gap: 1.25em;}
+:where(.wp-block-columns.is-layout-flex){gap: 2em;}:where(.wp-block-columns.is-layout-grid){gap: 2em;}
+:root :where(.wp-block-pullquote){font-size: 1.5em;line-height: 1.6;}
+</style>
+<link rel='stylesheet' id='pb-accordion-blocks-style-css' href='https://st4yho.me/wp-content/plugins/accordion-blocks/build/index.css?ver=1.5.0' media='all' />
+<link rel='stylesheet' id='wsm-style-css' href='https://st4yho.me/wp-content/plugins/wp-stats-manager/css/style.css?ver=1.2' media='all' />
+<link rel='stylesheet' id='twenty-twenty-one-style-css' href='https://st4yho.me/wp-content/themes/st4yhome/style.css?ver=1.4' media='all' />
+<style id='twenty-twenty-one-style-inline-css'>
+:root{--global--color-background: #fd8e04;--global--color-primary: #000;--global--color-secondary: #000;--button--color-background: #000;--button--color-text-hover: #000;}
+</style>
+<link rel='stylesheet' id='twenty-twenty-one-print-style-css' href='https://st4yho.me/wp-content/themes/st4yhome/assets/css/print.css?ver=1.4' media='print' />
+<link rel='stylesheet' id='tt1-dark-mode-css' href='https://st4yho.me/wp-content/themes/st4yhome/assets/css/style-dark-mode.css?ver=1.4' media='all' />
+<link rel='stylesheet' id='katex-css' href='https://st4yho.me/wp-content/plugins/katex/assets/katex-0.13.13/katex.min.css?ver=6.8.13' media='all' />
+<link rel='stylesheet' id='enlighterjs-css' href='https://st4yho.me/wp-content/plugins/enlighter/cache/enlighterjs.min.css?ver=my72vWTI8DIE4GV' media='all' />
+<script src="https://st4yho.me/wp-includes/js/jquery/jquery.min.js?ver=3.7.1" id="jquery-core-js"></script>
+<script src="https://st4yho.me/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.4.1" id="jquery-migrate-js"></script>
+<link rel="https://api.w.org/" href="https://st4yho.me/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://st4yho.me/wp-json/wp/v2/posts/678" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://st4yho.me/xmlrpc.php?rsd" />
+<meta name="generator" content="WordPress 6.8.13" />
+<link rel="canonical" href="https://st4yho.me/domain-warping-an-interactive-introduction/" />
+<link rel='shortlink' href='https://st4yho.me/?p=678' />
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://st4yho.me/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fst4yho.me%2Fdomain-warping-an-interactive-introduction%2F" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://st4yho.me/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fst4yho.me%2Fdomain-warping-an-interactive-introduction%2F&#038;format=xml" />
+	   
+    <!-- Wordpress Stats Manager -->
+    <script type="text/javascript">
+          var _wsm = _wsm || [];
+           _wsm.push(['trackPageView']);
+           _wsm.push(['enableLinkTracking']);
+           _wsm.push(['enableHeartBeatTimer']);
+          (function() {
+            var u="https://st4yho.me/wp-content/plugins/wp-stats-manager/";
+            _wsm.push(['setUrlReferrer', ""]);
+            _wsm.push(['setTrackerUrl',"https://st4yho.me/?wmcAction=wmcTrack"]);
+            _wsm.push(['setSiteId', "1"]);
+            _wsm.push(['setPageId', "678"]);
+            _wsm.push(['setWpUserId', "0"]);           
+            var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+            g.type='text/javascript'; g.async=true; g.defer=true; g.src=u+'js/wsm_new.js'; s.parentNode.insertBefore(g,s);
+          })();
+    </script>
+    <!-- End Wordpress Stats Manager Code -->
+      <link rel="pingback" href="https://st4yho.me/xmlrpc.php"><style id="custom-background-css">
+body.custom-background { background-color: #fd8e04; }
+</style>
+	<link rel="icon" href="https://st4yho.me/wp-content/uploads/2021/12/cropped-favicon3-32x32.png" sizes="32x32" />
+<link rel="icon" href="https://st4yho.me/wp-content/uploads/2021/12/cropped-favicon3-192x192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="https://st4yho.me/wp-content/uploads/2021/12/cropped-favicon3-180x180.png" />
+<meta name="msapplication-TileImage" content="https://st4yho.me/wp-content/uploads/2021/12/cropped-favicon3-270x270.png" />
+		<style id="wp-custom-css">
+			.powered-by {
+	display: none;
+}
+
+@font-face { 
+font-family: Inter var; 
+src: url(/wp-content/themes/st4yhome/fonts/Inter.var.woff2); 
+font-weight: normal; 
+}
+
+:root {
+	--global--font-primary: "Inter var", sans-serif;
+	--branding--title--text-transform: none;
+	--branding--color-link-hover: #8F3985;
+	--global--color-dark-gray: #161925;
+	--global--background--color: #FFFFF0;
+	--global--color-background: #FFFFF0;
+	--hero--background--color: #fd8e04;
+	--global--color-primary: #161925;
+	--global--color-bright: #fbfffd;
+	--global--box-shadow: #161925;
+	--content-width: 800px;
+	--invert--value: 0;
+}
+
+.inner-hero-container {
+	background-color: var(--hero--background--color);
+}
+
+.is-dark-theme {
+	--hero--background--color: transparent;
+}
+
+@media only screen and (min-width: 482px) {
+
+	:root {
+		--responsive--aligndefault-width: min(calc(100vw - 4 * var(--global--spacing-horizontal)), var(--content-width));
+		--responsive--alignwide-width: calc(100vw - 4 * var(--global--spacing-horizontal));
+		--responsive--alignright-margin: calc(0.5 * (100vw - var(--responsive--aligndefault-width)));
+		--responsive--alignleft-margin: calc(0.5 * (100vw - var(--responsive--aligndefault-width)));
+	}
+}
+
+@media only screen and (min-width: 822px) {
+
+	:root {
+		--responsive--aligndefault-width: min(calc(100vw - 8 * var(--global--spacing-horizontal)), var(--content-width));
+		--responsive--alignwide-width: min(calc(100vw - 8 * var(--global--spacing-horizontal)), 1240px);
+	}
+}
+
+.is-dark-theme * {
+	--global--color-primary: #fbfffe;
+	--invert--value: 1;
+}
+
+.site-title {
+	background-color: var(--global--color-bright);
+	color: #161925;
+	padding: 0.5rem;
+	/*font-style: italic;*/
+	font-weight: bold;
+	border: 3px solid var(--global--color-primary);
+	box-shadow: 6px 6px 0px var(--global--box-shadow);
+}
+
+.site-title a {
+	text-decoration: none;
+	font-weight: 1000;
+}
+
+body.custom-background {
+	background-color: var(--global--background--color)
+}
+
+#dark-mode-toggler {
+
+}
+
+body.home .site-header {
+	padding-bottom: 0.5rem;
+}
+
+.blocks-gallery-item {
+	border: 4px dotted var(--global--color-primary);
+}
+
+.portrait > img {
+	border: 5px dotted var(--global--color-primary);
+}
+
+.site-name a {
+	text-decoration: none;
+}
+
+.site-name a:hover {
+		text-decoration: underline;
+	text-decoration-style: dotted;
+}
+
+.iframe-container, .svg-container {
+	width:100%;
+	display:flex;
+	justify-content:center;
+	align-items:center
+}
+
+.default-svg path {
+	stroke: var(--global--color-primary);
+	fill: none;
+}
+
+.hidden {
+	display: none;
+}
+
+.hero-image {
+	/*border: 4px dotted var(--global--color-bright);*/
+	position: absolute;
+}
+
+.hero-container .wp-block-image {
+	margin-bottom: 0;
+}
+
+.difference-blend-mode {
+	mix-blend-mode: difference;
+}
+
+.blend-with-background {
+	mix-blend-mode: difference;
+}
+
+.is-dark-theme.blend-with-background {
+	mix-blend-mode: screen;
+}
+
+iframe {
+	border-width: 0px;
+}
+
+
+.entry-footer {
+	margin-top: 0px!important;
+	padding-top: 0px!important;
+	border-top: none!important;
+}
+
+.dark-invert {
+	filter: invert(var(--invert--value));
+}
+
+.enlighter-default {
+	padding: 0.5em 1em!important;
+}
+
+.enlighter-t-dracula, div.enlighter > div {
+	background-color: #1d1d1d!important;
+}
+
+.enlighter span, div.enlighter>div::before {
+	font-family: Monaco, "Consolas", "Bitstream Vera Sans Mono", "Courier New", Courier, monospace !important
+}
+
+.enlighter-k0, .enlighter-k2 {
+	color: #569cd6!important;
+}
+
+.enlighter-k1 {
+	color: #b43d3d!important;
+}
+
+.enlighter-m3, .enlighter-m0 {
+	color: #dcdcaa!important;
+}
+
+.enlighter-n1 {
+	color: #b5cda8!important;
+}
+
+.enlighter-linenumbers div.enlighter>div::before {
+	content: counter(enlighter,decimal);
+	font-size: 1.2em!important;
+	border-right: 3px solid;
+}
+
+.hero-image, .hero-gradient {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	/*max-width: 500px;*/
+}
+
+.hero-container {
+	position: relative;
+	margin-top:2rem;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+.is-open>.c-accordion__title:after {
+    content: "–";
+}
+
+.wp-block-pb-accordion-item {
+	border: 5px dotted var(--global--color-bright);
+	padding: 0.5rem;
+}
+
+.c-accordion__content > p {
+	margin: 0.5rem 0;
+}
+
+.c-accordion__content > p:first-child {
+	margin: 0.5rem 0 0 0;
+}
+
+.c-accordion__content > p:last-child {
+	margin: 0 0 0.5rem 0;
+}		</style>
+		</head>
+
+<body class="wp-singular post-template-default single single-post postid-678 single-format-standard custom-background wp-embed-responsive wp-theme-st4yhome is-light-theme no-js singular has-main-navigation no-widgets">
+<div id="page" class="site">
+	<a class="skip-link screen-reader-text" href="#content">Skip to content</a>
+
+	
+<header id="masthead" class="site-header has-title-and-tagline has-menu" role="banner">
+
+	
+
+<div class="site-branding">
+
+	
+						<p class="site-title"><a href="https://st4yho.me/">MATHIAS ISAKSEN / st4yhome</a></p>
+			
+	</div><!-- .site-branding -->
+	
+	<nav id="site-navigation" class="primary-navigation" role="navigation" aria-label="Primary menu">
+		<div class="menu-button-container">
+			<button id="primary-mobile-menu" class="button" aria-controls="primary-menu-list" aria-expanded="false">
+				<span class="dropdown-icon open">Menu					<svg class="svg-icon" width="24" height="24" aria-hidden="true" role="img" focusable="false" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.5 6H19.5V7.5H4.5V6ZM4.5 12H19.5V13.5H4.5V12ZM19.5 18H4.5V19.5H19.5V18Z" fill="currentColor"/></svg>				</span>
+				<span class="dropdown-icon close">Close					<svg class="svg-icon" width="24" height="24" aria-hidden="true" role="img" focusable="false" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 10.9394L5.53033 4.46973L4.46967 5.53039L10.9393 12.0001L4.46967 18.4697L5.53033 19.5304L12 13.0607L18.4697 19.5304L19.5303 18.4697L13.0607 12.0001L19.5303 5.53039L18.4697 4.46973L12 10.9394Z" fill="currentColor"/></svg>				</span>
+			</button><!-- #primary-mobile-menu -->
+		</div><!-- .menu-button-container -->
+		<div class="primary-menu-container"><ul id="primary-menu-list" class="menu-wrapper"><li id="menu-item-22" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-home menu-item-22"><a href="https://st4yho.me/">Home</a></li>
+<li id="menu-item-23" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23"><a href="https://st4yho.me/about/">About</a></li>
+<li id="menu-item-421" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-421"><a href="https://st4yho.me/projects/">Projects</a></li>
+<li id="menu-item-24" class="menu-item menu-item-type-post_type menu-item-object-page current_page_parent menu-item-24"><a href="https://st4yho.me/blog/">Blog</a></li>
+<li id="menu-item-25" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-25"><a href="https://st4yho.me/contact/">Contact</a></li>
+</ul></div>	</nav><!-- #site-navigation -->
+
+</header><!-- #masthead -->
+
+	<div id="content" class="site-content">
+		<div id="primary" class="content-area">
+			<main id="main" class="site-main" role="main">
+
+<article id="post-678" class="post-678 post type-post status-publish format-standard hentry category-generative-art category-techniques-and-methods entry">
+
+	<header class="entry-header alignwide">
+		<h1 class="entry-title">Domain warping: an interactive introduction</h1>			</header><!-- .entry-header -->
+
+	<div class="entry-content">
+		
+<p>Domain warping is one of my favorite techniques to use when creating generative art. It&#8217;s an extremely versatile and flexible approach that can be applied in so many different situations, often leading to unexpectedly cool results. I discovered it by accident shortly after I started my journey into generative art, back in 2020. I had just finished my master&#8217;s thesis on spatial statistics, and was excited to find a creative outlet where I could apply methods I had been working on for a long time (leading to the R package <a rel="noreferrer noopener" href="https://github.com/mathiasisaksen/GRFics" target="_blank">GRFics</a>).</p>
+
+
+
+<figure class="wp-block-gallery has-nested-images columns-default is-cropped wp-block-gallery-1 is-layout-flex wp-block-gallery-is-layout-flex">
+<figure class="wp-block-image size-large"><a href="https://st4yho.me/wp-content/uploads/2022/03/goo.jpg" target="_blank" rel="noopener"><img fetchpriority="high" decoding="async" width="819" height="1024" data-id="713" src="https://st4yho.me/wp-content/uploads/2022/03/goo-819x1024.jpg" alt="" class="wp-image-713" srcset="https://st4yho.me/wp-content/uploads/2022/03/goo-819x1024.jpg 819w, https://st4yho.me/wp-content/uploads/2022/03/goo-240x300.jpg 240w, https://st4yho.me/wp-content/uploads/2022/03/goo-768x960.jpg 768w, https://st4yho.me/wp-content/uploads/2022/03/goo.jpg 1000w" sizes="(max-width: 819px) 100vw, 819px" /></a><figcaption class="wp-element-caption">Goo (2021, R)</figcaption></figure>
+
+
+
+<figure class="wp-block-image size-large"><a href="https://st4yho.me/wp-content/uploads/2022/03/eidolon.jpg" target="_blank" rel="noopener"><img decoding="async" width="731" height="1024" data-id="712" src="https://st4yho.me/wp-content/uploads/2022/03/eidolon-731x1024.jpg" alt="" class="wp-image-712" srcset="https://st4yho.me/wp-content/uploads/2022/03/eidolon-731x1024.jpg 731w, https://st4yho.me/wp-content/uploads/2022/03/eidolon-214x300.jpg 214w, https://st4yho.me/wp-content/uploads/2022/03/eidolon-768x1075.jpg 768w, https://st4yho.me/wp-content/uploads/2022/03/eidolon.jpg 1000w" sizes="(max-width: 731px) 100vw, 731px" /></a><figcaption class="wp-element-caption">Eidolon (2022, p5.js)</figcaption></figure>
+
+
+
+<figure class="wp-block-image size-large"><a href="https://st4yho.me/wp-content/uploads/2022/03/exchume.jpg" target="_blank" rel="noopener"><img decoding="async" width="819" height="1024" data-id="711" src="https://st4yho.me/wp-content/uploads/2022/03/exchume-819x1024.jpg" alt="" class="wp-image-711" srcset="https://st4yho.me/wp-content/uploads/2022/03/exchume-819x1024.jpg 819w, https://st4yho.me/wp-content/uploads/2022/03/exchume-240x300.jpg 240w, https://st4yho.me/wp-content/uploads/2022/03/exchume-768x960.jpg 768w, https://st4yho.me/wp-content/uploads/2022/03/exchume.jpg 1000w" sizes="(max-width: 819px) 100vw, 819px" /></a><figcaption class="wp-element-caption">Exhume (2022, p5.js)</figcaption></figure>
+<figcaption class="blocks-gallery-caption wp-element-caption">A couple of things I&#8217;ve made with domain warping.</figcaption></figure>
+
+
+
+<p>At the time, I thought I had come up with something new and original. However, domain warping has been in use for decades, and <a rel="noreferrer noopener" href="https://www.iquilezles.org/www/articles/warp/warp.htm" target="_blank">this 2002 article</a> by Inigo Quilez sums things up nicely. While its definition varies from one source to another, I like to think of it as any method that involves using noise functions (like <a rel="noreferrer noopener" href="https://en.wikipedia.org/wiki/Perlin_noise" target="_blank">Perlin</a> and <a href="https://en.wikipedia.org/wiki/Simplex_noise">simplex noise</a>) to displace positions. Mathematically, this can be expressed as</p>
+
+
+
+<div class="wp-block-katex-display-block katex-eq" data-katex-display="true"><pre>(x, y)\mapsto(x + f(x, y), y + g(x, y)),</pre></div>
+
+
+
+<p>where <span class="katex-eq" data-katex-display="false">f</span> and <span class="katex-eq" data-katex-display="false">g</span> are noise functions. (Note: Domain warping can be applied in any number of dimensions, but we&#8217;ll focus on the two-dimensional case.) </p>
+
+
+
+<p>To give you an idea of what this looks like, here&#8217;s what happens when you apply domain warping to a nice, regular grid of points:</p>
+
+
+
+<figure class="wp-block-image size-large difference-blend-mode"><img loading="lazy" decoding="async" width="1024" height="550" src="https://st4yho.me/wp-content/uploads/2022/03/image5-2-1024x550.png" alt="" class="wp-image-895" srcset="https://st4yho.me/wp-content/uploads/2022/03/image5-2-1024x550.png 1024w, https://st4yho.me/wp-content/uploads/2022/03/image5-2-300x161.png 300w, https://st4yho.me/wp-content/uploads/2022/03/image5-2-768x412.png 768w, https://st4yho.me/wp-content/uploads/2022/03/image5-2-1536x825.png 1536w, https://st4yho.me/wp-content/uploads/2022/03/image5-2-1568x842.png 1568w, https://st4yho.me/wp-content/uploads/2022/03/image5-2.png 1862w" sizes="auto, (max-width: 1024px) 100vw, 1024px" /><figcaption class="wp-element-caption">Before/after</figcaption></figure>
+
+
+
+<p>It&#8217;s easy to see where the name of the technique comes from: it warps the underlying space/domain!</p>
+
+
+
+<p>Codewise, the above setup is not very complicated. We want to warp a position <span class="katex-eq" data-katex-display="false">(x, y)</span> using two noise functions, one for each coordinate:</p>
+
+
+
+<pre class="EnlighterJSRAW" data-enlighter-language="js" data-enlighter-theme="" data-enlighter-highlight="" data-enlighter-linenumbers="" data-enlighter-lineoffset="" data-enlighter-title="" data-enlighter-group="">function getWarpedPosition(x, y) {
+  const dx = noiseFunctionX(x, y);
+  const dy = noiseFunctionY(x, y);
+
+  x += dx;
+  y += dy;
+
+  return [x, y];
+}</pre>
+
+
+
+<p>The noise functions can be generated in any way you desire. For the grid warping above, the package <a rel="noreferrer noopener" href="https://www.npmjs.com/package/open-simplex-noise" target="_blank">open-simplex-noise</a> was used. Users of Processing and p5.js can access Perlin noise directly through the <a href="https://p5js.org/reference/#/p5/noise">&#8220;noise&#8221;</a> function. For those working in other languages, there are <a rel="noreferrer noopener" href="https://github.com/caseman/noise" target="_blank">plenty</a> <a rel="noreferrer noopener" href="https://github.com/thomasp85/ambient" target="_blank">of</a> <a rel="noreferrer noopener" href="https://github.com/keijiro/PerlinNoise" target="_blank">implementations</a> <a rel="noreferrer noopener" href="https://github.com/SRombauts/SimplexNoise" target="_blank">available</a> for both Perlin and simplex noise.</p>
+
+
+
+<p>Let&#8217;s assume that our noise functions return values between -1 and 1, and introduce some parameters to our function:</p>
+
+
+
+<pre class="EnlighterJSRAW" data-enlighter-language="js" data-enlighter-theme="" data-enlighter-highlight="" data-enlighter-linenumbers="" data-enlighter-lineoffset="" data-enlighter-title="" data-enlighter-group="">let numWarps = 2;
+let warpSizeX = warpSizeY = 0.1;
+let falloff = 0.5; // Should be between 0 and 1
+
+function getWarpedPosition(x, y) {
+  let scale = 1;
+
+  for (let i = 0; i &lt; numWarps; i++) {
+    // Scale from [-1, 1] to [-warpSize, warpSize]
+    const dx = warpSizeX * noiseFunctionX(x, y);
+    const dy = warpSizeY * noiseFunctionY(x, y);
+
+    x += scale * dx;
+    y += scale * dy;
+
+    scale *= falloff;
+  }
+
+  return [x, y];
+}</pre>
+
+
+
+<p>The changes are:</p>
+
+
+
+<ul class="wp-block-list">
+<li>The procedure is repeated a certain number of times, specified by <code>numWarps</code>. Applying domain warping repeatedly, or warping positions that have already been warped, often leads to interesting results.</li>
+
+
+
+<li>The parameters <code>warpSizeX</code> and <code>warpSizeY</code> control the amount of warping that is applied to each coordinate.</li>
+
+
+
+<li><code>falloff</code> is used to ensure that the amount of warping decreases from one iteration to the next. It should therefore have a value between 0 and 1.</li>
+</ul>
+
+
+
+<p>Below, you can explore how different parameter values affect the regular grid. The grid covers a square with side length 2, and clicking &#8220;Generate new&#8221; generates a new set of noise functions.</p>
+
+
+
+<div>
+<iframe loading="lazy" width="100%" height="750" class="blend-with-background" src="//jsfiddle.net/mathiasisaksen/468fhvt2/15/embedded/result/dark/?fontColor=000000&amp;accentColor=000000&amp;bodyColor=000000&amp;menuColor=000000" allowfullscreen="allowfullscreen" allowpaymentrequest="" frameborder="0"></iframe>
+</div>
+
+
+
+<p>Neat! Playing around with this should give some useful intuition, but it doesn&#8217;t fully demonstrate the beauty of domain warping. For our next example, we&#8217;ll need a couple more functions. The first, <code>getColorAtPosition</code>, maps positions to colors by feeding a noise function into a colormap: </p>
+
+
+
+<pre class="EnlighterJSRAW" data-enlighter-language="js" data-enlighter-theme="" data-enlighter-highlight="" data-enlighter-linenumbers="" data-enlighter-lineoffset="" data-enlighter-title="" data-enlighter-group="">function getColorAtPosition(x, y) {
+  // (1 + value)/2 maps from [-1, 1] to [0, 1]
+  const value = (1 + noiseFunctionColor(x, y)) / 2;
+  const color = colormap(value);
+  return color;
+}</pre>
+
+
+
+<p>A colormap is a function that interpolates between colors, like in a gradient. In exact terms, it takes in a number between 0 and 1 and returns a color. This is useful for showing how the value of a function changes. In JS, colormaps can be created with <a rel="noreferrer noopener" href="https://culorijs.org/api/#interpolate" target="_blank">culori</a> and <a rel="noreferrer noopener" href="https://www.npmjs.com/package/rgbetween" target="_blank">RGBetween</a> (a compact colormap package made by yours truly). </p>
+
+
+
+<p>Combining this with domain warping, we end up with the function <code>getWarpedColor</code>:</p>
+
+
+
+<pre class="EnlighterJSRAW" data-enlighter-language="js" data-enlighter-theme="" data-enlighter-highlight="" data-enlighter-linenumbers="" data-enlighter-lineoffset="" data-enlighter-title="" data-enlighter-group="">function getWarpedColor(x, y) {
+  [x, y] = getWarpedPosition(x, y);
+  const warpedColor = getColorAtPosition(x, y);
+  return warpedColor;
+}</pre>
+
+
+
+<p>Below, the output from <code>getWarpedColor</code> is drawn over a rectangle of width 2. As in the grid demo, the parameters can be adjusted, and the un-warped image can be shown by toggling &#8220;Disable warp&#8221;.</p>
+
+
+
+<div>
+
+<iframe loading="lazy" width="100%" height="750" src="//jsfiddle.net/mathiasisaksen/a78pobns/19/embedded/result/dark/" allowfullscreen="allowfullscreen" allowpaymentrequest="" frameborder="0"></iframe>
+</div>
+
+
+
+<p>By increasing the number of warps and the warp sizes you&#8217;ll get complex, painting-like pieces with beautiful, marbled features. For good reason, this is probably the most popular way to use domain warping in the generative arts.</p>
+
+
+
+<p>As mentioned in the first paragraph, domain warping is highly versatile, and this article barely scratches the surface of what&#8217;s possible, both in how the method can be modified and how it can be applied. This is something we&#8217;ll have to explore further in the next article. Nevertheless, I believe that you are ready to start experimenting with domain warping! Feel free to share your work with me on <a rel="noreferrer noopener" href="https://twitter.com/st4yhome_art" target="_blank">Twitter</a> or <a rel="noreferrer noopener" href="https://www.instagram.com/st4yhome/" target="_blank">Instagram</a>, I would love to see what you come up with. </p>
+
+
+
+<p>Also, requests and suggestions for topics to write about are greatly appreciated, and can be left in the comment section below. We&#8217;ll round things off with &#8220;Mulholland&#8221;, which combines <a rel="noreferrer noopener" href="https://github.com/kchapelier/poisson-disk-sampling" target="_blank">Poisson disk sampling</a> and domain warping for a very interesting effect:</p>
+
+
+
+<div>
+<iframe loading="lazy" src="https://openprocessing.org/sketch/1488948/embed/" width="100%" height="500"></iframe>
+</div>
+
+
+
+<figure class="wp-block-image size-large dark-invert"><img loading="lazy" decoding="async" width="1024" height="92" src="https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-1024x92.png" alt="" class="wp-image-1052" srcset="https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-1024x92.png 1024w, https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-300x27.png 300w, https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-768x69.png 768w, https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-1536x138.png 1536w, https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-2048x183.png 2048w, https://st4yho.me/wp-content/uploads/2022/03/footer-2-4-1568x140.png 1568w" sizes="auto, (max-width: 1024px) 100vw, 1024px" /></figure>
+	</div><!-- .entry-content -->
+
+	<footer class="entry-footer default-max-width">
+		<div class="posted-by"><span class="posted-on">Published <time class="entry-date published updated" datetime="2022-03-18T14:48:33+00:00">March 18, 2022</time></span><span class="byline">By <a href="https://st4yho.me/author/mathias/" rel="author">Mathias</a></span></div><div class="post-taxonomies"><span class="cat-links">Categorized as <a href="https://st4yho.me/category/generative-art/" rel="category tag">Generative art</a>, <a href="https://st4yho.me/category/generative-art/techniques-and-methods/" rel="category tag">Techniques and methods</a> </span></div>	</footer><!-- .entry-footer -->
+
+				
+</article><!-- #post-678 -->
+
+<div id="comments" class="comments-area default-max-width show-avatars">
+
+			<h2 class="comments-title">
+							4 comments					</h2><!-- .comments-title -->
+
+		<ol class="comment-list">
+					<li id="comment-4" class="comment even thread-even depth-1 parent">
+			<article id="div-comment-4" class="comment-body">
+				<footer class="comment-meta">
+					<div class="comment-author vcard">
+						<img alt='' src='https://secure.gravatar.com/avatar/34ee558a61d49150647fdd902e8db80b7a37971c6096d927e14d7f933cf47b96?s=60&#038;d=mm&#038;r=g' srcset='https://secure.gravatar.com/avatar/34ee558a61d49150647fdd902e8db80b7a37971c6096d927e14d7f933cf47b96?s=120&#038;d=mm&#038;r=g 2x' class='avatar avatar-60 photo' height='60' width='60' loading='lazy' decoding='async'/>						<b class="fn"><a href="http://jeromeherr.space" class="url" rel="ugc external nofollow">Jerome</a></b> <span class="says">says:</span>					</div><!-- .comment-author -->
+
+					<div class="comment-metadata">
+						<a href="https://st4yho.me/domain-warping-an-interactive-introduction/#comment-4"><time datetime="2022-04-03T17:35:29+00:00">April 3, 2022 at 5:35 pm</time></a>					</div><!-- .comment-metadata -->
+
+									</footer><!-- .comment-meta -->
+
+				<div class="comment-content">
+					<p>Very interesting, especially the Mulholland piece. Makes me want to explore domain wrapping again. Thanks a lot for the write-up!</p>
+				</div><!-- .comment-content -->
+
+				<div class="reply"><a rel="nofollow" class="comment-reply-link" href="https://st4yho.me/domain-warping-an-interactive-introduction/?replytocom=4#respond" data-commentid="4" data-postid="678" data-belowelement="div-comment-4" data-respondelement="respond" data-replyto="Reply to Jerome" aria-label="Reply to Jerome">Reply</a></div>			</article><!-- .comment-body -->
+		<ol class="children">
+		<li id="comment-5" class="comment byuser comment-author-mathias bypostauthor odd alt depth-2">
+			<article id="div-comment-5" class="comment-body">
+				<footer class="comment-meta">
+					<div class="comment-author vcard">
+						<img alt='' src='https://secure.gravatar.com/avatar/ec2394966b5a0e4b6767ade04a7acc1296658d09cd9f93283a49ce7558886ac2?s=60&#038;d=mm&#038;r=g' srcset='https://secure.gravatar.com/avatar/ec2394966b5a0e4b6767ade04a7acc1296658d09cd9f93283a49ce7558886ac2?s=120&#038;d=mm&#038;r=g 2x' class='avatar avatar-60 photo' height='60' width='60' loading='lazy' decoding='async'/>						<b class="fn">Mathias</b> <span class="says">says:</span>					</div><!-- .comment-author -->
+
+					<div class="comment-metadata">
+						<a href="https://st4yho.me/domain-warping-an-interactive-introduction/#comment-5"><time datetime="2022-04-06T19:03:09+00:00">April 6, 2022 at 7:03 pm</time></a>					</div><!-- .comment-metadata -->
+
+									</footer><!-- .comment-meta -->
+
+				<div class="comment-content">
+					<p>Thanks for reading, and for the kind words! Would love to see your take on it.</p>
+				</div><!-- .comment-content -->
+
+				<div class="reply"><a rel="nofollow" class="comment-reply-link" href="https://st4yho.me/domain-warping-an-interactive-introduction/?replytocom=5#respond" data-commentid="5" data-postid="678" data-belowelement="div-comment-5" data-respondelement="respond" data-replyto="Reply to Mathias" aria-label="Reply to Mathias">Reply</a></div>			</article><!-- .comment-body -->
+		</li><!-- #comment-## -->
+</ol><!-- .children -->
+</li><!-- #comment-## -->
+		<li id="comment-9" class="comment even thread-odd thread-alt depth-1">
+			<article id="div-comment-9" class="comment-body">
+				<footer class="comment-meta">
+					<div class="comment-author vcard">
+						<img alt='' src='https://secure.gravatar.com/avatar/e4275b13de0d0709cee49ed692f50677b6ddcc141097a78283bb41aa26ce50bc?s=60&#038;d=mm&#038;r=g' srcset='https://secure.gravatar.com/avatar/e4275b13de0d0709cee49ed692f50677b6ddcc141097a78283bb41aa26ce50bc?s=120&#038;d=mm&#038;r=g 2x' class='avatar avatar-60 photo' height='60' width='60' loading='lazy' decoding='async'/>						<b class="fn">Artem</b> <span class="says">says:</span>					</div><!-- .comment-author -->
+
+					<div class="comment-metadata">
+						<a href="https://st4yho.me/domain-warping-an-interactive-introduction/#comment-9"><time datetime="2023-03-05T14:00:21+00:00">March 5, 2023 at 2:00 pm</time></a>					</div><!-- .comment-metadata -->
+
+									</footer><!-- .comment-meta -->
+
+				<div class="comment-content">
+					<p>Mathis, could you please clarify two things:<br />
+&#8211; Whats the difference between two noise fx for each coordinate (x, y)? I guess it should have different implementation to return different values with the same input.<br />
+&#8211; Why I assumed that noise fx returns -1 to 1 result? Im using p5.js and it says in docs it always returns 0 to 1 values.</p>
+<p>Any advice would be appreciated!</p>
+				</div><!-- .comment-content -->
+
+				<div class="reply"><a rel="nofollow" class="comment-reply-link" href="https://st4yho.me/domain-warping-an-interactive-introduction/?replytocom=9#respond" data-commentid="9" data-postid="678" data-belowelement="div-comment-9" data-respondelement="respond" data-replyto="Reply to Artem" aria-label="Reply to Artem">Reply</a></div>			</article><!-- .comment-body -->
+		</li><!-- #comment-## -->
+		<li id="comment-10" class="comment odd alt thread-even depth-1">
+			<article id="div-comment-10" class="comment-body">
+				<footer class="comment-meta">
+					<div class="comment-author vcard">
+						<img alt='' src='https://secure.gravatar.com/avatar/e4275b13de0d0709cee49ed692f50677b6ddcc141097a78283bb41aa26ce50bc?s=60&#038;d=mm&#038;r=g' srcset='https://secure.gravatar.com/avatar/e4275b13de0d0709cee49ed692f50677b6ddcc141097a78283bb41aa26ce50bc?s=120&#038;d=mm&#038;r=g 2x' class='avatar avatar-60 photo' height='60' width='60' loading='lazy' decoding='async'/>						<b class="fn">Artem</b> <span class="says">says:</span>					</div><!-- .comment-author -->
+
+					<div class="comment-metadata">
+						<a href="https://st4yho.me/domain-warping-an-interactive-introduction/#comment-10"><time datetime="2023-03-06T14:15:36+00:00">March 6, 2023 at 2:15 pm</time></a>					</div><!-- .comment-metadata -->
+
+									</footer><!-- .comment-meta -->
+
+				<div class="comment-content">
+					<p>Gm Mathias,<br />
+Thank you for detailed explanation, you getting great results!<br />
+I am totally new to generated art, trying to find out how this beautiful method works. In theory everything sound clear (formula and approach). But when I am trying to apply DW to regular points grid, the algorithm gives me different result. It seems like neighbour warped coordinates not related to each other, so the output looks pretty messed.<br />
+What could be wrong? </p>
+<p>Would be much appreciate to any advice from you</p>
+				</div><!-- .comment-content -->
+
+				<div class="reply"><a rel="nofollow" class="comment-reply-link" href="https://st4yho.me/domain-warping-an-interactive-introduction/?replytocom=10#respond" data-commentid="10" data-postid="678" data-belowelement="div-comment-10" data-respondelement="respond" data-replyto="Reply to Artem" aria-label="Reply to Artem">Reply</a></div>			</article><!-- .comment-body -->
+		</li><!-- #comment-## -->
+		</ol><!-- .comment-list -->
+
+		
+			
+		<div id="respond" class="comment-respond">
+		<h2 id="reply-title" class="comment-reply-title">Leave a comment <small><a rel="nofollow" id="cancel-comment-reply-link" href="/domain-warping-an-interactive-introduction/#respond" style="display:none;">Cancel reply</a></small></h2><form action="https://st4yho.me/wp-comments-post.php" method="post" id="commentform" class="comment-form"><p class="comment-notes"><span id="email-notes">Your email address will not be published.</span> <span class="required-field-message">Required fields are marked <span class="required">*</span></span></p><p class="comment-form-comment"><label for="comment">Comment <span class="required">*</span></label> <textarea id="comment" name="comment" cols="45" rows="5" maxlength="65525" required></textarea></p><p class="comment-form-author"><label for="author">Name</label> <input id="author" name="author" type="text" value="" size="30" maxlength="245" autocomplete="name" /></p>
+<p class="comment-form-email"><label for="email">Email</label> <input id="email" name="email" type="email" value="" size="30" maxlength="100" aria-describedby="email-notes" autocomplete="email" /></p>
+<p class="comment-form-url"><label for="url">Website</label> <input id="url" name="url" type="url" value="" size="30" maxlength="200" autocomplete="url" /></p>
+<p class="comment-form-cookies-consent"><input id="wp-comment-cookies-consent" name="wp-comment-cookies-consent" type="checkbox" value="yes" /> <label for="wp-comment-cookies-consent">Save my name, email, and website in this browser for the next time I comment.</label></p>
+<p class="form-submit"><input name="submit" type="submit" id="submit" class="submit" value="Post Comment" /> <input type='hidden' name='comment_post_ID' value='678' id='comment_post_ID' />
+<input type='hidden' name='comment_parent' id='comment_parent' value='0' />
+</p><p style="display: none !important;"><label>&#916;<textarea name="ak_hp_textarea" cols="45" rows="8" maxlength="100"></textarea></label><input type="hidden" id="ak_js" name="ak_js" value="108"/><script>document.getElementById( "ak_js" ).setAttribute( "value", ( new Date() ).getTime() );</script></p></form>	</div><!-- #respond -->
+	
+</div><!-- #comments -->
+			</main><!-- #main -->
+		</div><!-- #primary -->
+	</div><!-- #content -->
+
+	
+	<footer id="colophon" class="site-footer" role="contentinfo">
+
+				<div class="site-info">
+			<div class="site-name">
+																						<a href="https://st4yho.me/">MATHIAS ISAKSEN / st4yhome</a>
+																		</div><!-- .site-name -->
+			<div class="powered-by">
+				Proudly powered by <a href="https://wordpress.org/">WordPress</a>.			</div><!-- .powered-by -->
+
+		</div><!-- .site-info -->
+	</footer><!-- #colophon -->
+
+</div><!-- #page -->
+
+<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"\/*"},{"not":{"href_matches":["\/wp-*.php","\/wp-admin\/*","\/wp-content\/uploads\/*","\/wp-content\/*","\/wp-content\/plugins\/*","\/wp-content\/themes\/st4yhome\/*","\/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+        <script>
+            function _katexRender(rootElement) {
+                const eles = rootElement.querySelectorAll(".katex-eq:not(.katex-rendered)");
+                for(let idx=0; idx < eles.length; idx++) {
+                    const ele = eles[idx];
+                    ele.classList.add("katex-rendered");
+                    try {
+                        katex.render(
+                            ele.textContent,
+                            ele,
+                            {
+                                displayMode: ele.getAttribute("data-katex-display") === 'true',
+                                throwOnError: false
+                            }
+                        );
+                    } catch(n) {
+                        ele.style.color="red";
+                        ele.textContent = n.message;
+                    }
+                }
+            }
+
+            function katexRender() {
+                _katexRender(document);
+            }
+
+            document.addEventListener("DOMContentLoaded", function() {
+                katexRender();
+
+                // Perform a KaTeX rendering step when the DOM is mutated.
+                const katexObserver = new MutationObserver(function(mutations) {
+                    [].forEach.call(mutations, function(mutation) {
+                        if (mutation.target && mutation.target instanceof Element) {
+                            _katexRender(mutation.target);
+                        }
+                    });
+                });
+
+                const katexObservationConfig = {
+                    subtree: true,
+                    childList: true,
+                    attributes: true,
+                    characterData: true
+                };
+
+                katexObserver.observe(document.body, katexObservationConfig);
+            });
+
+        </script>
+        <script type="text/javascript">
+        jQuery(function(){
+        var arrLiveStats=[];
+        var WSM_PREFIX="wsm";
+		
+        jQuery(".if-js-closed").removeClass("if-js-closed").addClass("closed");
+                var wsmFnSiteLiveStats=function(){
+                           jQuery.ajax({
+                               type: "POST",
+                               url: wsm_ajaxObject.ajax_url,
+                               data: { action: 'liveSiteStats', requests: JSON.stringify(arrLiveStats), r: Math.random() }
+                           }).done(function( strResponse ) {
+                                if(strResponse!="No"){
+                                    arrResponse=JSON.parse(strResponse);
+                                    jQuery.each(arrResponse, function(key,value){
+                                    
+                                        $element= document.getElementById(key);
+                                        oldValue=parseInt($element.getAttribute("data-value").replace(/,/g, ""));
+                                        diff=parseInt(value.replace(/,/g, ""))-oldValue;
+                                        $class="";
+                                        
+                                        if(diff>=0){
+                                            diff="+"+diff;
+                                        }else{
+                                            $class="wmcRedBack";
+                                        }
+
+                                        $element.setAttribute("data-value",value);
+                                        $element.innerHTML=diff;
+                                        jQuery("#"+key).addClass($class).show().siblings(".wsmH2Number").text(value);
+                                        
+                                        if(key=="SiteUserOnline")
+                                        {
+                                            var onlineUserCnt = arrResponse.wsmSiteUserOnline;
+                                            if(jQuery("#wsmSiteUserOnline").length)
+                                            {
+                                                jQuery("#wsmSiteUserOnline").attr("data-value",onlineUserCnt);   jQuery("#wsmSiteUserOnline").next(".wsmH2Number").html("<a target=\"_blank\" href=\"?page=wsm_traffic&subPage=UsersOnline&subTab=summary\">"+onlineUserCnt+"</a>");
+                                            }
+                                        }
+                                    });
+                                    setTimeout(function() {
+                                        jQuery.each(arrResponse, function(key,value){
+                                            jQuery("#"+key).removeClass("wmcRedBack").hide();
+                                        });
+                                    }, 1500);
+                                }
+                           });
+                       }
+                       if(arrLiveStats.length>0){
+                          setInterval(wsmFnSiteLiveStats, 10000);
+                       }});
+        </script><script>document.body.classList.remove("no-js");</script><button id="dark-mode-toggler" class="fixed-bottom" aria-pressed="false" onClick="toggleDarkMode()">Dark Mode: <span aria-hidden="true"></span></button>		<style>
+			#dark-mode-toggler > span {
+				margin-left: 5px;
+			}
+			#dark-mode-toggler > span::before {
+				content: 'Off';
+			}
+			#dark-mode-toggler[aria-pressed="true"] > span::before {
+				content: 'On';
+			}
+					</style>
+
+		<script>function toggleDarkMode() { // jshint ignore:line
+	var toggler = document.getElementById( 'dark-mode-toggler' );
+
+	if ( 'false' === toggler.getAttribute( 'aria-pressed' ) ) {
+		toggler.setAttribute( 'aria-pressed', 'true' );
+		document.documentElement.classList.add( 'is-dark-theme' );
+		document.body.classList.add( 'is-dark-theme' );
+		window.localStorage.setItem( 'twentytwentyoneDarkMode', 'yes' );
+	} else {
+		toggler.setAttribute( 'aria-pressed', 'false' );
+		document.documentElement.classList.remove( 'is-dark-theme' );
+		document.body.classList.remove( 'is-dark-theme' );
+		window.localStorage.setItem( 'twentytwentyoneDarkMode', 'no' );
+	}
+}
+
+function twentytwentyoneIsDarkMode() {
+	var isDarkMode = window.matchMedia( '(prefers-color-scheme: dark)' ).matches;
+
+	if ( 'yes' === window.localStorage.getItem( 'twentytwentyoneDarkMode' ) ) {
+		isDarkMode = true;
+	} else if ( 'no' === window.localStorage.getItem( 'twentytwentyoneDarkMode' ) ) {
+		isDarkMode = false;
+	}
+
+	return isDarkMode;
+}
+
+function darkModeInitialLoad() {
+	var toggler = document.getElementById( 'dark-mode-toggler' ),
+		isDarkMode = twentytwentyoneIsDarkMode();
+
+	if ( isDarkMode ) {
+		document.documentElement.classList.add( 'is-dark-theme' );
+		document.body.classList.add( 'is-dark-theme' );
+	} else {
+		document.documentElement.classList.remove( 'is-dark-theme' );
+		document.body.classList.remove( 'is-dark-theme' );
+	}
+
+	if ( toggler && isDarkMode ) {
+		toggler.setAttribute( 'aria-pressed', 'true' );
+	}
+}
+
+function darkModeRepositionTogglerOnScroll() {
+
+	var toggler = document.getElementById( 'dark-mode-toggler' ),
+		prevScroll = window.scrollY || document.documentElement.scrollTop,
+		currentScroll,
+
+		checkScroll = function() {
+			currentScroll = window.scrollY || document.documentElement.scrollTop;
+			if (
+				currentScroll + ( window.innerHeight * 1.5 ) > document.body.clientHeight ||
+				currentScroll < prevScroll
+			) {
+				toggler.classList.remove( 'hide' );
+			} else if ( currentScroll > prevScroll && 250 < currentScroll ) {
+				toggler.classList.add( 'hide' );
+			}
+			prevScroll = currentScroll;
+		};
+
+	if ( toggler ) {
+		window.addEventListener( 'scroll', checkScroll );
+	}
+}
+
+darkModeInitialLoad();
+darkModeRepositionTogglerOnScroll();
+</script>	<script>
+	if ( -1 !== navigator.userAgent.indexOf( 'MSIE' ) || -1 !== navigator.appVersion.indexOf( 'Trident/' ) ) {
+		document.body.classList.add( 'is-IE' );
+	}
+	</script>
+	<style id='core-block-supports-inline-css'>
+.wp-block-gallery.wp-block-gallery-1{--wp--style--unstable-gallery-gap:var( --wp--style--gallery-gap-default, var( --gallery-block--gutter-size, var( --wp--style--block-gap, 0.5em ) ) );gap:var( --wp--style--gallery-gap-default, var( --gallery-block--gutter-size, var( --wp--style--block-gap, 0.5em ) ) );}
+</style>
+<script src="https://st4yho.me/wp-content/plugins/accordion-blocks/js/accordion-blocks.min.js?ver=1.5.0" id="pb-accordion-blocks-frontend-script-js"></script>
+<script src="https://st4yho.me/wp-includes/js/comment-reply.min.js?ver=6.8.13" id="comment-reply-js" async data-wp-strategy="async"></script>
+<script id="twenty-twenty-one-ie11-polyfills-js-after">
+( Element.prototype.matches && Element.prototype.closest && window.NodeList && NodeList.prototype.forEach ) || document.write( '<script src="https://st4yho.me/wp-content/themes/st4yhome/assets/js/polyfills.js?ver=1.4"></scr' + 'ipt>' );
+</script>
+<script src="https://st4yho.me/wp-content/themes/st4yhome/assets/js/primary-navigation.js?ver=1.4" id="twenty-twenty-one-primary-navigation-script-js"></script>
+<script src="https://st4yho.me/wp-content/themes/st4yhome/assets/js/responsive-embeds.js?ver=1.4" id="twenty-twenty-one-responsive-embeds-script-js"></script>
+<script src="https://st4yho.me/wp-content/plugins/katex/assets/katex-0.13.13/katex.min.js?ver=6.8.13" id="katex-js"></script>
+<script src="https://st4yho.me/wp-content/plugins/enlighter/cache/enlighterjs.min.js?ver=my72vWTI8DIE4GV" id="enlighterjs-js"></script>
+<script id="enlighterjs-js-after">
+!function(e,n){if("undefined"!=typeof EnlighterJS){var o={"selectors":{"block":"pre.EnlighterJSRAW","inline":"code.EnlighterJSRAW"},"options":{"indent":2,"ampersandCleanup":true,"linehover":true,"rawcodeDbclick":false,"textOverflow":"scroll","linenumbers":true,"theme":"dracula","language":"generic","retainCssClasses":false,"collapse":false,"toolbarOuter":"","toolbarTop":"{BTN_RAW}{BTN_COPY}{BTN_WINDOW}{BTN_WEBSITE}","toolbarBottom":""}};(e.EnlighterJSINIT=function(){EnlighterJS.init(o.selectors.block,o.selectors.inline,o.options)})()}else{(n&&(n.error||n.log)||function(){})("Error: EnlighterJS resources not loaded yet!")}}(window,console);
+</script>
+	<script>
+	/(trident|msie)/i.test(navigator.userAgent)&&document.getElementById&&window.addEventListener&&window.addEventListener("hashchange",(function(){var t,e=location.hash.substring(1);/^[A-z0-9_-]+$/.test(e)&&(t=document.getElementById(e))&&(/^(?:a|select|input|button|textarea)$/i.test(t.tagName)||(t.tabIndex=-1),t.focus())}),!1);
+	</script>
+	
+</body>
+</html>

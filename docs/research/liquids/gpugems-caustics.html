@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang='en' class='h-100' data-color-scheme='light'>
+  <head>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="csrf-param" content="authenticity_token" />
+<meta name="csrf-token" content="xtksZzUU288DMSzdbtgFsNKi_eV68j7mvkVOpgkCpscD3K1u51JGV8994LVkO4SSn2iKTgrD1qFsKSlpxmLaPA" />
+    <meta name="csp-nonce" />
+    <title>Chapter 2. Rendering Water Caustics | NVIDIA Developer</title>
+<meta property="og:site_name" content="NVIDIA Developer">
+<meta property="og:title" content="Chapter 2. Rendering Water Caustics">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://developer.download.nvidia.com/images/og-default.jpg">
+<meta property="og:url" content="https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics">
+<meta name="twitter:title" content="Chapter 2. Rendering Water Caustics">
+<meta name="twitter:image" content="https://developer.download.nvidia.com/images/og-default.jpg">
+<meta name="twitter:site" content="@NVIDIA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@NVIDIA">
+    
+
+    <link rel="stylesheet" href="https://developer.nvidia.com/assets/application-d30f32b94f5626288cef54239f1e404832252dfbf7aa41a8a2a53442a665cb67.css" media="all" />
+      <link rel="stylesheet" href="https://developer.nvidia.com/assets/highlight-7c6157fe69da4cc401cddeb387737d6991b2012dc14e90f3d52764a3a58fd3da.css" />
+
+    <script>
+  const NvAssets = {
+    CSS: {
+      highlightJs: "https://developer.nvidia.com/assets/highlight-7c6157fe69da4cc401cddeb387737d6991b2012dc14e90f3d52764a3a58fd3da.css",
+    }
+  }
+</script>
+
+
+    
+  <link rel="stylesheet" href="https://developer.nvidia.com/assets/one-trust-bea625cf16a072ce5fdb0707a19f2645daf63c05eb1a016db72773eba008fc07.css" />
+  <script src="https://cdn.cookielaw.org/scripttemplates/otSDKStub.js" charset="UTF-8" data-document-language="true" data-domain-script="3e2b62ff-7ae7-4ac5-87c8-d5949ecafff5"></script>
+
+<script src="https://images.nvidia.com/aem-dam/Solutions/ot-js/ot-custom.js"></script>
+
+<script>
+  function OptanonWrapper() {
+    let event = new Event('bannerLoaded');
+    window.dispatchEvent(event);
+
+      if (window.OnetrustActiveGroups && window.OnetrustActiveGroups.includes("C0002")) {
+        window.DD_RUM && window.DD_RUM.init({
+          clientToken: 'pub0430c74fae5d2b467bcb8d48b13e5b32',
+          applicationId: '9fc963c7-14e6-403d-bdec-ee671550bb7f',
+          site: 'datadoghq.com',
+          service: 'devzone',
+          env: 'prod',
+          version: 'v2.60.0',
+          sessionSampleRate: 10,
+          sessionReplaySampleRate: 5,
+          trackUserInteractions: true,
+          trackResources: true,
+          trackLongTasks: true,
+          defaultPrivacyLevel: 'mask-user-input',
+        });
+      }
+  }
+</script>
+
+
+    <script>
+  (function() {
+    var didInit = false;
+    function initMunchkin() {
+      if(didInit === false) {
+        didInit = true;
+        Munchkin.init('156-OFN-742');
+      }
+    }
+    function loadMunchkin() {
+      // Munchkin falls under the OneTrust "Advertising" category (C0004); only
+      // load it once the user has consented to that category.
+      if (!window.OnetrustActiveGroups || !window.OnetrustActiveGroups.includes("C0004")) {
+        return;
+      }
+      // bannerLoaded re-fires on every consent change; once we have consent we
+      // only need to inject the script tag once.
+      window.removeEventListener('bannerLoaded', loadMunchkin);
+      var s = document.createElement('script');
+      s.type = 'text/javascript';
+      s.async = true;
+      s.src = '//munchkin.marketo.net/munchkin.js';
+      s.onreadystatechange = function() {
+        if (this.readyState == 'complete' || this.readyState == 'loaded') {
+          initMunchkin();
+        }
+      };
+      s.onload = initMunchkin;
+      document.getElementsByTagName('head')[0].appendChild(s);
+    }
+    // OnetrustActiveGroups is populated asynchronously after the OneTrust SDK
+    // loads, which dispatches "bannerLoaded" (see layouts/_one_trust). Wait for
+    // that signal so consenting users still get Munchkin, then re-check on each
+    // consent change (the didInit guard keeps init idempotent).
+    window.addEventListener('bannerLoaded', loadMunchkin);
+})();
+</script>
+
+    <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "NVIDIA Developer",
+    "url": "https://developer.nvidia.com",
+    "logo": "https://www.nvidia.com/en-us/about-nvidia/legal-info/logo-brand-usage/_jcr_content/root/responsivegrid/nv_container_392921705/nv_container_412055486/nv_image.coreimg.100.630.png/1703060329095/nvidia-logo-horz.png",
+    "sameAs": [
+      "https://github.com/nvidia",
+      "https://www.linkedin.com/company/nvidia/",
+      "https://x.com/nvidiadeveloper"
+    ]
+  }
+</script>
+
+      <link rel="stylesheet" href="https://developer.nvidia.com/assets/gpu_gems-a881bfce95294488891610c871683bdc3a6792c1c85df1bbe502a32d4a9e4d2c.css" media="all" />
+
+    <script src="https://assets.adobedtm.com/5d4962a43b79/c1061d2c5e7b/launch-191c2462b890.min.js" data-ot-ignore="true"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.3/jquery.min.js" integrity="sha512-STof4xm1wgkfm7heWqFJVn58Hm3EtS31XFaagaa8VMReCXAkQnJZ+jEy8PCC/iT18dFy95WcExNHFTqLyp72eQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <script src="https://developer.nvidia.com/assets/bootstrap/5.1.3/bootstrap.bundle.min-51ad1d8cab4ebd9873a0429f5e67ca717a71fd96daf8025bc04a88848e5b375c.js"></script>
+
+
+    <link rel="icon" type="image/x-icon" href="https://developer.nvidia.com/assets/favicon-81bff16cada05fcff11e5711f7e6212bdc2e0a32ee57cd640a8cf66c87a6cbe6.ico" />
+  </head>
+
+  <body class='d-flex flex-column h-100'>
+    
+    
+
+      <div id='header'></div>
+
+
+
+
+    <div class='container page gpugems_page'>
+  <div class='row'>
+    <div class='col-md-8'>
+      <div id="book_switch">
+  <a href="/gpugems/gpugems" class="btn-cta">GPUGems</a>
+  <a href="/gpugems/gpugems2" class="btn-cta">GPUGems2</a>
+  <a href="/gpugems/gpugems3" class="btn-cta">GPUGems3</a>
+</div>
+
+
+<div id="book_header">
+  <a href="https://developer.nvidia.com/gpugems">
+    <img alt="GPU Gems" src="https://developer.nvidia.com/assets/gpu_gems/gpugems/GPU_Gems_1-05ce31ba3264eb243ccb01b4dc2e86d38bb2df9c3cc6b200a69f7b293b1179fd.jpg" />
+  </a>
+
+  <h2 class="h--huge">
+    <a href="https://developer.nvidia.com/gpugems">GPU Gems</a>
+  </h2>
+
+  <p>
+    <b>GPU Gems</b> is now available, right here, online. You can <a href="https://www.informit.com/promotion/136275">purchase a beautifully printed version of this book</a>, and others in the series, at a 30% discount courtesy of InformIT and Addison-Wesley.
+  </p>
+
+  <p>
+    The CD content, including demos and content, is available on the <a target="_blank" href="https://http.download.nvidia.com/developer/GPU_Gems/CD_Image/Index.html">web</a> and for <a href="https://http.download.nvidia.com/developer/GPU_Gems/CD_Image/GPU_Gems_code.zip">download</a>.
+  </p>
+</div>
+
+      <h1 class="docChapterTitle" data-parent="Part I: Natural Effects">Chapter 2. Rendering Water Caustics</h1>
+
+      <p><em>Juan Guardado<br>
+        NVIDIA</em></p>
+
+      <p><em>Daniel Sánchez-Crespo<br>
+        Universitat Pompeu Fabra/Novarama Technology</em></p>
+
+      <h2>2.1 Introduction</h2>
+
+      <p>There is something hypnotic about the way water interacts with light: the subtle reflections and refractions,
+        the way light bends to form dancing caustics on the bottom of the sea, and the infinitely varied look of the
+        ocean surface. See Figure 2-1. These phenomena and their complexity have attracted many researchers from the
+        fields of physics and, in recent years, computer graphics. Simulating and rendering realistic water is, like
+        simulating fire, a fascinating task. It is not easy to achieve good results at interactive frame rates, and thus
+        creative approaches must often be taken.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-01a.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-01a.jpg" alt="fig02-01a.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-01a.jpg">Figure 2-1</a> Examples of Water
+          Caustics</p>
+      </div>
+
+      <p><em>Caustics</em> result from light rays reflecting or refracting from a curved surface and hence focusing only
+        in certain areas of the receiving surface. This chapter explains an aesthetics-driven method for rendering
+        underwater caustics in real time. Our purely aesthetics-driven approach simply leaves realism out of
+        consideration. The result is a scene that looks good, but may not correctly simulate the physics of the setting.
+        As we show in this chapter, the results of our approach look remarkably realistic, and the method can be
+        implemented easily on most graphics hardware. This simplified approach has proven very successful in many
+        fractal-related disciplines, such as mountain and cloud rendering or tree modeling.</p>
+
+      <p>The purpose of this chapter is to expose a new technique for rendering real-time caustics, describing the
+        method from its physical foundations to its implementation details. Because the technique is procedural, it
+        yields elegantly to an implementation using a high-level shading language.</p>
+
+      <h2>2.2 Computing Caustics</h2>
+
+      <p>Computing underwater caustics accurately is a complex process: millions of individual photons are involved,
+        with many interactions taking place. To simulate it properly, we must begin by shooting photons from the light
+        source (for example, for a sea scene, the Sun). A fraction of these photons eventually collide with the ocean
+        surface, which either reflects or refracts them. Let's forget about reflection for a moment and see how
+        transmitted photons are refracted according to Snell's Law, which states that:</p>
+
+      <p><sub>1</sub> sin <sub>1</sub> = <sub>2</sub> sin <sub>2</sub>,</p>
+
+      <p>otherwise written as:</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/032equ02.jpg" alt="032equ02.jpg"></p>
+
+      <p>In the preceding equations, <em></em> <sub>1</sub> and <em></em> <sub>2</sub> are the indices of refraction for
+        the respective materials, and <em></em> <sub>1</sub> and <em></em> <sub>2</sub> are the incident and refraction
+        angles, as shown in Figure 2-2. The index of refraction, <em>IOR</em>, can then simply be written as the ratio
+        of the sines of the angles of the incident and refracted rays.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-02.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-02.jpg" alt="fig02-02.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-02.jpg">Figure 2-2</a> Computing
+          Refraction</p>
+      </div>
+
+      <p>Snell's Law is not easy to code with this formulation, because it only imposes one restriction, making the
+        computation of the refracted ray nontrivial. Assuming that the incident, transmitted, and surface normal rays
+        are co-planar, a variety of coder-friendly formulas can be used, such as the one in Foley et al. 1996:</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/033equ01.jpg" alt="033equ01.jpg"></p>
+
+      <p>Here <em>T</em> is the transmitted ray, <em>N</em> is the surface normal, <em>E</em> is the incident ray, and
+        <em></em> <sub>1</sub>, <em></em> <sub>2</sub> are the indices of refraction.</p>
+
+      <p>Once bent, photons advance through the water, their intensity attenuating as they get deeper. Eventually, some
+        of these photons will strike the ocean floor, lighting it. Due to the ocean surface's waviness, photons entering
+        the water from different paths can end up lighting the same area of the ocean floor. Whenever this happens, we
+        see a bright spot created by the concentration of light in a caustic, similar to the way a lens focuses
+        light.</p>
+
+      <p>From a simulation standpoint, caustics are usually computed by either forward or backward ray tracing. In
+        forward ray tracing, photons are sent from light sources and followed through the scene, accumulating their
+        contribution over discrete areas of the ground. The problem with this approach is that many photons do not even
+        collide with the ocean surface, and from those that actually collide with it, very few actually contribute to
+        caustic formation. Thus, it is a brute-force method, even with some speed-ups thanks to spatial subdivision.</p>
+
+      <p>Backward ray tracing works in the opposite direction. It begins at the ocean floor and traces rays backward in
+        reverse chronological order, trying to compute the sum of all incoming lighting for a given point. Ideally, this
+        would be achieved by solving the hemispherical integral of all light coming from above the point being lit.
+        Still, for practical reasons, the result of the integral is resolved via Monte Carlo sampling. Thus, a beam of
+        candidate rays is sent in all directions over the hemisphere, centered at the sampling point. Those that hit
+        other objects (such as a whale, a ship, or a stone) are discarded. On the other hand, rays that hit the ocean
+        surface definitely came from the outside, making them good candidates. Thus, they must be refracted, using the
+        inverse of Snell's Law. These remaining rays must be propagated in the air, to test whether each hypothetical
+        ray actually emanated from a light source or was simply a false hypothesis. Again, only those rays that actually
+        end up hitting a light source do contribute to the caustic, and the rest of the rays are just discarded as false
+        hypotheses.</p>
+
+      <p>Both approaches are thus very costly: only a tiny portion of the computation time actually contributes to the
+        end result. In commercial caustic processors, it is common to see ratios of useful rays versus total rays of
+        between 1 and 5 percent.</p>
+
+      <p>Real-time caustics were first explored by Jos Stam (Stam 1996). Stam's approach involved computing an animated
+        caustic texture using wave theory, so it could be used to light the ground floor. This texture was additively
+        blended with the object's base textures, giving a nice, convincing look, as shown in Figure 2-3.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-03.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-03.jpg" alt="fig02-03.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-03.jpg">Figure 2-3</a> Caustics Created
+          Using Jos Stam's Projective Caustic Texture</p>
+      </div>
+
+      <p>Another interesting approach was explored by Lasse Staff Jensen and Robert Golias in their excellent Gamasutra
+        paper (Jensen and Golias 2001). The paper covers not only caustics, but also a complete water animation and
+        rendering framework. The platform is based upon Fast Fourier Transforms (FFTs) for wave function modeling. On
+        top of that, their method handles reflection, refraction, and caustics in an attempt to reach physically
+        accurate models for each one. It is unsurprising, then, that Jensen and Golias's approach to caustics tries to
+        model the actual process: Rays are traced from the Sun to each vertex in the wave mesh. Those rays are refracted
+        using Snell's Law, and thus new rays are created.</p>
+
+      <h2>2.3 Our Approach</h2>
+
+      <p>The algorithm we use to simulate underwater caustics is just a simplification of the backward Monte Carlo ray
+        tracing idea explained in the previous section. We make some aggressive assumptions about good candidates for
+        caustics, and we compute only a subset of the arriving rays. Thus, the method has very low computational cost,
+        and it produces something that, although "incorrect" physically, very closely resembles a real caustic's look
+        and behavior. The overall effect looks very convincing, and the superior image quality given by the caustics
+        makes it worthwhile to implement.</p>
+
+      <p>To begin with, we assume that we are computing caustics at noon on the Equator. This implies that the Sun is
+        directly above us. For the sake of our algorithm, we need to compute the angle of the sky covered by the Sun
+        disk. The Sun is between 147 and 152 million kilometers away from Earth, depending on the time of year, and its
+        diameter is 1.42 million kilometers, which yields an angle for the Sun disk of 0.53 degrees, as shown in Figure
+        2-4.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-04.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-04.jpg" alt="fig02-04.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-04.jpg">Figure 2-4</a> The Angle of the
+          Sun Disk</p>
+      </div>
+
+      <p>The second assumption we make is that the ocean floor is lit by rays emanating vertically above the point of
+        interest. The transparency of water is between 77 and 80 percent per linear meter, thus between 20 and 23
+        percent of incident light per meter is absorbed by the medium, which is spent heating it up. Logically, this
+        means that caustics will be formed easily when light rays travel the shortest distance from the moment they
+        enter the water to the moment they hit the ocean floor. Thus, caustics will be maximal for vertical rays and
+        will not be as visible for rays entering water sideways. This is an aggressive assumption, but it is key to the
+        success of the algorithm.</p>
+
+      <p>Our algorithm then works as follows. We start at the bottom of the sea, right after we have painted the ground
+        plane. Then, a second, additive blended pass is used to render the caustic on top of that. To do so, we create a
+        mesh with the same granularity as the wave mesh and which will be colored per-vertex with the caustic value: 0
+        means no lighting; 1 means a beam of very focused light hit the sea bottom. To construct this lighting, backward
+        ray tracing is used: for each vertex of our mesh, we project it vertically until we reach the wave point located
+        directly above it. Then, we compute the normal of the wave at that point, using finite differences. With the
+        vector and the normal, and using Snell's Law (the index of refraction for water is 1.33), we can create
+        secondary rays, which travel from the wave into the air. These rays are potential candidates for bringing
+        illumination onto the ocean floor. To test them, we compute the angle between each one and the vertical. Because
+        the Sun disk is very far away, we can simply use this angle as a measure of illumination: the closer to the
+        vertical, the more light that comes from that direction into the ocean, as illustrated in Figure 2-5.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-05.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-05.jpg" alt="fig02-05.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-05.jpg">Figure 2-5</a> The Intensity of
+          the Sun Disk Versus the Angle of Incidence</p>
+      </div>
+
+      <h2>2.4 Implementation Using OpenGL</h2>
+
+      <p>The initial implementation of the algorithm is just plain OpenGL code, with the only exception being the use of
+        multipass texturing. A first pass renders the ocean floor as a regular textured quad. Then, the same floor is
+        painted again using a fine mesh, which is lit per-vertex using our caustic generator, as shown in Figure 2-6b.
+        For each vertex in the fine mesh, we shoot a ray vertically, collide it with the ocean surface, generate the
+        bent ray using Snell's Law, and use that ray to perform a ray-quad test, which we use to index the texture map,
+        as in Figure 2-6a. In the end, the operation is not very different from a planar environment mapping pass. The
+        third and final pass renders the ocean waves using our waveform generator. These triangles will be textured with
+        a planar environment map, so we get a nice sky reflection on them. Other effects, such as Fresnel's equation,
+        can be implemented on top of that.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-06a.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-06a.jpg" alt="fig02-06a.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-06a.jpg">Figure 2-6</a> The OpenGL
+          Implementation</p>
+      </div>
+
+      <p>The pseudocode for this technique is as follows:</p>
+
+      <ol>
+        <li>Paint the ocean floor.</li>
+
+        <li>For each vertex in the fine mesh:
+          <ol type="a">
+            <li>Send a vertical ray.</li>
+
+            <li>Collide the ray with the ocean's mesh.</li>
+
+            <li>Compute the refracted ray using Snell's Law in reverse.</li>
+
+            <li>Use the refracted ray to compute texture coordinates for the "Sun" map.</li>
+
+            <li>Apply texture coordinates to vertices in the finer mesh.</li>
+          </ol>
+        </li>
+
+        <li>Render the ocean surface.</li>
+      </ol>
+
+      <h2>2.5 Implementation Using a High-Level Shading Language</h2>
+
+      <p>Implementing this technique fully on the GPU gives even better visual quality and improves its performance. A
+        high-level shading language, such as Microsoft's HLSL or NVIDIA's Cg, allows us quickly to move all these
+        computations to the GPU, using a C-like syntax. In fact, the same wave function previously executed on the CPU
+        in the basic OpenGL implementation was simply copied into the pixel and vertex shaders using an include file,
+        with only minor modifications to accommodate the vector-based structures in these high-level languages.</p>
+
+      <p>Calculating the caustics per-pixel instead of per-vertex improves the overall visual quality and decouples the
+        effect from geometric complexity. Two approaches were considered when porting the technique to the GPU's pixel
+        shaders, and both use the partial derivatives of the wave function to generate a normal, unlike the original
+        method, which relies on finite differences.</p>
+
+      <p>The first method takes advantage of the fact that a procedural texture can be rendered in screen space, thereby
+        saving render time when only a small portion of the pixels are visible. Unfortunately, this also means that when
+        a large number of pixels are visible, a lot of work is being done for each one, even though the added detail may
+        not be appreciable. Sometimes this large amount of work can slow down the frame rate enough to be undesirable,
+        so another method is needed to overcome this limitation.</p>
+
+      <p>This second method renders in texture space to a fixed-resolution render target. Although rendering in texture
+        space has the advantage of maintaining a constant workload at every frame, the benefit of rendering only visible
+        pixels is lost. Additionally, it becomes difficult to gauge what render target resolution most adequately suits
+        the current scene, to the point where relying on texture filtering may introduce the tell-tale bilinear
+        filtering cross pattern if the texel-to-pixel ratio drops too low.</p>
+
+      <p>We can further optimize the algorithm by observing that there is little visual difference between refracting
+        the incoming rays using Snell's Law and simply performing environment mapping based on the distance from the
+        water surface to the floor surface along the wave normal. See Figure 2-7. As a result, vertical rays access the
+        center of the texture, which is bright, while angled rays produce a progressively attenuated light source.
+        Moreover, at larger depths, the relative size of the environment map—and hence the relative size of the light
+        source—is reduced, creating sharper caustics that can also be attenuated by distance. Note that this approach
+        allows us to have a nonuniform ground plane, and this variable depth can easily be encoded into a scalar
+        component of a vertex attribute.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-07.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-07.jpg" alt="fig02-07.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-07.jpg">Figure 2-7</a> Environment Map of
+          the Sun Overhead</p>
+      </div>
+
+      <p>The effect therefore calculates the normal of the wave function to trace the path of the ray to the intercept
+        point on a plane—the ocean floor, in this example. To generate the normal, the partial derivatives of the wave
+        function, in <em>x</em> and <em>y</em>, can easily be found.</p>
+
+      <p>Let's write the wave function used in the original approach as:</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/039equ01.jpg" alt="039equ01.jpg"></p>
+
+      <p>where <em>i</em> indicates the number of octaves used to generate the wave; <em>c</em> <sub>1</sub>, <em>c</em>
+        <sub>2</sub>, and <em>c</em> <sub>3</sub> are constants to give the wave frequency, amplitude, and speed,
+        respectively; and <em>x</em> and <em>y</em>, which range from 0 to 1, inclusive, indicate a point on a unit
+        square.</p>
+
+      <p>Applying the chain and product rules yields two functions, the partial derivatives, which are written as:
+        <sup><a href="https://developer.download.nvidia.com/books/gpugems/ch02fn01.html">[1]</a></sup></p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/039equ02.jpg" alt="039equ02.jpg"></p>
+
+      <p>and</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/040equ01.jpg" alt="040equ01.jpg"></p>
+
+      <p>The partial derivatives are actually components of the gradient vectors at the point where they are evaluated.
+        Because the function actually represents height, or <em>z</em>, the partial derivative with respect to
+        <em>z</em> is simply 1. The normal is then the cross product of the gradient vectors, which yields:</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/040equ02.jpg" alt="040equ02.jpg"></p>
+
+      <p>The last equation required to render the caustics is the line-plane intercept. We can calculate the distance
+        from a point on a line to the interception point on the plane using:</p>
+
+      <p><img src="https://developer.download.nvidia.com/books/gpugems/040equ03.jpg" alt="040equ03.jpg"></p>
+
+      <p>where <em>D<sub>pl</sub></em> is the distance from the water plane to the origin, <em>n<sub>pl</sub></em> is
+        the normal of the ground plane, <em>v<sub>l</sub></em> is the vector describing the direction of the refracted
+        light (effectively along the normal of the wave surface), and <em>p<sub>l</sub></em> is the intersection point
+        of the refracted ray and the ocean floor. See Figure 2-8.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-08.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-08.jpg" alt="fig02-08.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-08.jpg">Figure 2-8</a> Accessing the
+          Environment Map</p>
+      </div>
+
+      <p>Evidently the new calculations done per-pixel are quite complex, but given the flexibility of higher-level
+        shading languages and the pixel-processing power available in current-generation hardware devices, they are
+        trivial to implement and quick to render. The sample code in Listing 2-1 shows the implementation in Cg.</p>
+
+      <h4>Example 2-1. Code Sample for the Wave Function, the Gradient of the Wave Function, and the Line-Plane
+        Intercept Equation</h4>
+
+      <pre><code class="language-cpp">// Caustics
+// Copyright (c) NVIDIA Corporation. All rights reserved.
+//
+// NOTE:
+// This shader is based on the original work by Daniel Sanchez-Crespo
+// of the Universitat Pompeu Fabra, Barcelona, Spain.
+#define VTXSIZE 0.01f
+// Amplitude
+#define WAVESIZE 10.0f
+// Frequency
+#define FACTOR 1.0f
+#define SPEED 2.0f
+#define OCTAVES 5
+// Example of the same wave function used in the vertex engine
+float wave(float x, float y, float timer)
+{
+  float z = 0.0f;
+  float octaves = OCTAVES;
+  float factor = FACTOR;
+  float d = sqrt(x * x + y * y);
+  do
+  {
+    z -= factor * cos(timer * SPEED + (1 / factor) * x * y * WAVESIZE);
+    factor = factor / 2;
+    octaves--;
+  } while (octaves &gt; 0);
+  return 2 * VTXSIZE * d * z;
+} // This is a derivative of the above wave function.
+// It returns the d(wave)/dx and d(wave)/dy partial derivatives.
+float2 gradwave(float x, float y, float timer)
+{
+  float dZx = 0.0f;
+  float dZy = 0.0f;
+  float octaves = OCTAVES;
+  float factor = FACTOR;
+  float d = sqrt(x * x + y * y);
+  do
+  {
+    dZx +=
+        d * sin(timer * SPEED + (1 / factor) * x * y * WAVESIZE) * y *
+            WAVESIZE -
+        factor * cos(timer * SPEED + (1 / factor) * x * y * WAVESIZE) * x / d;
+    dZy +=
+        d * sin(timer * SPEED + (1 / factor) * x * y * WAVESIZE) * x *
+            WAVESIZE -
+        factor * cos(timer * SPEED + (1 / factor) * x * y * WAVESIZE) * y / d;
+    factor = factor / 2;
+    octaves--;
+  } while (octaves &gt; 0);
+  return float2(2 * VTXSIZE * dZx, 2 * VTXSIZE * dZy);
+}
+float3 line_plane_intercept(float3 lineP, float3 lineN, float3 planeN,
+                            float planeD)
+{
+  // Unoptimized
+  float distance = (planeD - dot(planeN, lineP)) / dot(lineN, planeN);
+  // Optimized (assumes planeN always points up)
+  float distance = (planeD - lineP.z) / lineN.z;
+  return lineP + lineN * distance;
+}</code></pre>
+
+      <p></p>
+
+      <p>Once we have calculated the interception point, we can use this to fetch our caustic light map using a
+        dependent texture read, and we can then add the caustic contribution to our ground texture, as shown in Listing
+        2-2.</p>
+
+      <h4>Example 2-2. Code Sample for the Final Render Pass, Showing the Dependent Texture Read Operations</h4>
+
+      <pre><code class="language-cpp">float4 main(VS_OUTPUT vert, uniform sampler2D LightMap
+            : register(s0), uniform sampler2D GroundMap
+            : register(s1), uniform float Timer)
+    : COLOR
+{
+  // Generate a normal (line direction) from the gradient
+  // of the wave function and intercept with the water plane.
+  // We use screen-space z to attenuate the effect to avoid aliasing.
+  float2 dxdy = gradwave(vert.Position.x, vert.Position.y, Timer);
+  float3 intercept = line_plane_intercept(
+      vert.Position.xyz, float3(dxdy, saturate(vert.Position.w)),
+      float3(0, 0, 1), -0.8);
+  // OUTPUT
+  float4 colour;
+  colour.rgb = (float3)tex2D(LightMap, intercept.xy * 0.8);
+  colour.rgb += (float3)tex2D(GroundMap, vert.uv);
+  colour.a = 1;
+  return colour;
+}</code></pre>
+
+      <p>The results in Figure 2-9 show the quality improvement achieved by doing the calculations per-pixel instead of
+        per-vertex. As can be seen, a sufficiently large resolution texture has quality as good as screen-space
+        rendering, without the performance impact when large numbers of pixels are displayed. Additionally, when using a
+        render target texture, we can take advantage of automatic mipmap generation and anisotropic filtering to reduce
+        aliasing of the caustics, which cannot be done when rendering to screen space.</p>
+
+      <div class="figure">
+        <a href="https://developer.download.nvidia.com/books/gpugems/fig02-09a.jpg"><img src="https://developer.download.nvidia.com/books/gpugems/fig02-09a.jpg" alt="fig02-09a.jpg"></a>
+        <p><a href="https://developer.download.nvidia.com/books/gpugems/fig02-09a.jpg">Figure 2-9</a> Rendered Caustics
+        </p>
+      </div>
+
+      <h2>2.6 Conclusion</h2>
+
+      <p>The effect described in this chapter shows how a classic algorithm can be upgraded and enhanced to take
+        advantage of shader-based techniques. As shader-processing power increases, the full Monte Carlo approach will
+        eventually run entirely on graphics hardware, and thus computing physically correct caustics will become a
+        reality.</p>
+
+      <p>For a complete, aesthetically pleasing model of underwater rendering, another effect worth investigating is
+        <em>crepuscular rays</em>. This effect, also known as <em>god rays</em>, looks like visible rays of light, which
+        are caused by reflections from underwater particles.</p>
+
+      <h2>2.7 References</h2>
+
+      <p><a name="ch02bib01_01" id="ch02bib01_01"></a>Foley, James, Andries van Dam, Steven Feiner, and John Hughes.
+        1996. <em>Computer Graphics: Principles and Practice</em>, 2nd ed. Addison-Wesley.</p>
+
+      <p><a name="ch02bib01_02" id="ch02bib01_02"></a>Jensen, Lasse Staff, and Robert Golias. 2001. "Deep-Water
+        Animation and Rendering." Gamasutra article. Available online at
+        <strong><a href="http://www.gamasutra.com/gdce/2001/jensen/jensen_01.htm">http://www.gamasutra.com/gdce/2001/jensen/jensen_01.htm</a></strong>
+      </p>
+
+      <p><a name="ch02bib01_03" id="ch02bib01_03"></a>Stam, Jos. 1996. "Random Caustics: Wave Theory and Natural
+        Textures Revisited." Technical sketch. In <em>Proceedings of SIGGRAPH 1996</em>, p. 151. Available online at
+        <strong><a href="http://www.dgp.toronto.edu/people/stam/INRIA/caustics.html">http://www.dgp.toronto.edu/people/stam/INRIA/caustics.html</a></strong>
+      </p>
+      <!-- generated html end -->       <!-- Copyright info for The Cg Tutorial -->
+      <hr>
+      <h4>Copyright</h4>
+
+      <p>Many of the designations used by manufacturers and sellers to distinguish their products are claimed as
+        trademarks. Where those designations appear in this book, and Addison-Wesley was aware of a trademark claim, the
+        designations have been printed with initial capital letters or in all capitals.</p>
+
+      <p>The authors and publisher have taken care in the preparation of this book, but make no expressed or implied
+        warranty of any kind and assume no responsibility for errors or omissions. No liability is assumed for
+        incidental or consequential damages in connection with or arising out of the use of the information or programs
+        contained herein.</p>
+
+      <p>The publisher offers discounts on this book when ordered in quantity for bulk purchases and special sales. For
+        more information, please contact:</p>
+
+      <p> U.S. Corporate and Government Sales<br>
+        (800) 382-3419<br>
+        <a href="mailto:corpsales@pearsontechgroup.com">corpsales@pearsontechgroup.com</a></p>
+
+      <p>For sales outside of the U.S., please contact:</p>
+
+      <p> International Sales<br>
+        <a href="mailto:international@pearsoned.com">international@pearsoned.com</a></p>
+
+      <p>Visit Addison-Wesley on the Web: <a href="http://www.awprofessional.com">www.awprofessional.com</a></p>
+
+      <p>Library of Congress Control Number: 2004100582</p>
+
+      <p>GeForce™ and NVIDIA Quadro<sup>®</sup> are trademarks or registered trademarks of NVIDIA Corporation.<br>
+        RenderMan<sup>®</sup> is a registered trademark of Pixar Animation Studios.<br>
+        "Shadow Map Antialiasing" © 2003 NVIDIA Corporation and Pixar Animation Studios.<br>
+        "Cinematic Lighting" © 2003 Pixar Animation Studios.<br>
+        Dawn images © 2002 NVIDIA Corporation. Vulcan images © 2003 NVIDIA Corporation.</p>
+
+      <p>Copyright © 2004 by NVIDIA Corporation.</p>
+
+      <p>All rights reserved. No part of this publication may be reproduced, stored in a retrieval system, or
+        transmitted, in any form, or by any means, electronic, mechanical, photocopying, recording, or otherwise,
+        without the prior consent of the publisher. Printed in the United States of America. Published simultaneously in
+        Canada.</p>
+
+      <p>For information on obtaining permission for use of material from this work, please submit a written request
+        to:</p>
+
+      <p> Pearson Education, Inc.<br>
+        Rights and Contracts Department<br>
+        One Lake Street<br>
+        Upper Saddle River, NJ 07458</p>
+
+      <p>Text printed on recycled and acid-free paper.</p>
+
+      <p>5 6 7 8 9 10 QWT 09 08 07</p>
+
+      <p>5th Printing September 2007</p>
+      <!-- <div align="right" style=" color:#999999;">Last Update: 15:05 05/12/2008</div> -->
+    </div>
+    <div class='col-md-4'>
+      
+<ul class="nv-list">
+    <li class="">
+      <a href="/gpugems/gpugems/contributors">Contributors</a>
+    </li>
+    <li class="">
+      <a href="/gpugems/gpugems/copyright">Copyright</a>
+    </li>
+    <li class="">
+      <a href="/gpugems/gpugems/foreword">Foreword</a>
+    </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-i-natural-effects">Part I: Natural Effects</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models">Chapter 1. Effective Water Simulation from Physical Models</a>
+          </li>
+          <li class="active">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics">Chapter 2. Rendering Water Caustics</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-3-skin-dawn-demo">Chapter 3. Skin in the &quot;Dawn&quot; Demo</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-4-animation-dawn-demo">Chapter 4. Animation in the &quot;Dawn&quot; Demo</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-5-implementing-improved-perlin-noise">Chapter 5. Implementing Improved Perlin Noise</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-6-fire-vulcan-demo">Chapter 6. Fire in the &quot;Vulcan&quot; Demo</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass">Chapter 7. Rendering Countless Blades of Waving Grass</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-i-natural-effects/chapter-8-simulating-diffraction">Chapter 8. Simulating Diffraction</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-ii-lighting-and-shadows">Part II: Lighting and Shadows</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-9-efficient-shadow-volume-rendering">Chapter 9. Efficient Shadow Volume Rendering</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-10-cinematic-lighting">Chapter 10. Cinematic Lighting</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-11-shadow-map-antialiasing">Chapter 11. Shadow Map Antialiasing</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-12-omnidirectional-shadow-mapping">Chapter 12. Omnidirectional Shadow Mapping</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-13-generating-soft-shadows-using-occlusion">Chapter 13. Generating Soft Shadows Using Occlusion Interval Maps</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-14-perspective-shadow-maps-care-and-feeding">Chapter 14. Perspective Shadow Maps: Care and Feeding</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-15-managing-visibility-pixel-lighting">Chapter 15. Managing Visibility for Per-Pixel Lighting</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-iii-materials">Part III: Materials</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering">Chapter 16. Real-Time Approximations to Subsurface Scattering</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion">Chapter 17. Ambient Occlusion</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iii-materials/chapter-18-spatial-brdfs">Chapter 18. Spatial BRDFs</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iii-materials/chapter-19-image-based-lighting">Chapter 19. Image-Based Lighting</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iii-materials/chapter-20-texture-bombing">Chapter 20. Texture Bombing</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-iv-image-processing">Part IV: Image Processing</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-21-real-time-glow">Chapter 21. Real-Time Glow</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-22-color-controls">Chapter 22. Color Controls</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-23-depth-field-survey-techniques">Chapter 23. Depth of Field: A Survey of Techniques</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-24-high-quality-filtering">Chapter 24. High-Quality Filtering</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-25-fast-filter-width-estimates-texture-maps">Chapter 25. Fast Filter-Width Estimates with Texture Maps</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-26-openexr-image-file-format">Chapter 26. The OpenEXR Image File Format</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-iv-image-processing/chapter-27-framework-image-processing">Chapter 27. A Framework for Image Processing</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-v-performance-and-practicalities">Part V: Performance and Practicalities</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-28-graphics-pipeline-performance">Chapter 28. Graphics Pipeline Performance</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-29-efficient-occlusion-culling">Chapter 29. Efficient Occlusion Culling</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-30-design-fx-composer">Chapter 30. The Design of FX Composer</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-31-using-fx-composer">Chapter 31. Using FX Composer</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-32-introduction-shader-interfaces">Chapter 32. An Introduction to Shader Interfaces</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-33-converting-production-renderman">Chapter 33. Converting Production RenderMan Shaders to Real-Time</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-34-integrating-hardware-shading-cinema">Chapter 34. Integrating Hardware Shading into Cinema 4D</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-35-leveraging-high-quality-software">Chapter 35. Leveraging High-Quality Software Rendering Effects in Real-Time Applications</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-v-performance-and-practicalities/chapter-36-integrating-shaders-applications">Chapter 36. Integrating Shaders into Applications</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/part-vi-beyond-triangles">Part VI: Beyond Triangles</a>
+    </li>
+      <li>
+        <ul>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/appendix">Appendix</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-37-toolkit-computation-gpus">Chapter 37. A Toolkit for Computation on GPUs</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu">Chapter 38. Fast Fluid Dynamics Simulation on the GPU</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-39-volume-rendering-techniques">Chapter 39. Volume Rendering Techniques</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-40-applying-real-time-shading-3d-ultrasound">Chapter 40. Applying Real-Time Shading to 3D Ultrasound Visualization</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-41-real-time-stereograms">Chapter 41. Real-Time Stereograms</a>
+          </li>
+          <li class="">
+            <a href="/gpugems/gpugems/part-vi-beyond-triangles/chapter-42-deformers">Chapter 42. Deformers</a>
+          </li>
+        </ul>
+      </li>
+    <li class="">
+      <a href="/gpugems/gpugems/preface">Preface</a>
+    </li>
+</ul>
+
+    </div>
+  </div>
+</div>
+
+
+
+    
+    <script src="https://developer.nvidia.com/assets/nv-developer-menu-ffcf3a9fbbcfa44378cd142c94c3fde35df0913b9c406758e34ccbdb59004471.js"></script>
+  <div id='footer' class='mt-auto'></div>
+  <script src="https://www.nvidia.com/content/dam/en-zz/Solutions/librarian/bundle-search-prod-pub-v3.1.js"></script>
+  <div id="librarian-overlay"></div>
+  <script defer>
+    setTimeout(() => {
+      LIBRARIAN.Home.mount({
+        elementId: 'librarian-overlay',
+        searchPage: false,
+        placeholder: '',
+        site: 'https://developer.nvidia.com',
+        retainFilters: true,
+        overlay: true,
+        pillsOpen: true,
+        suggestedSearchPills: ["CUDA Toolkit","cuDNN Installation Guide","Computer Vision for Self-Driving Cars","DGX SuperPOD","NVIDIA Container Toolkit","Documentation for Triton Inference Server","NeMo Framework Fundamentals","TensorRT","Download SDK Manager","NVIDIA API Guides","Omniverse Renderer Microservice","CUDA Programming Guide","vGPU","Networking Solutions","Building a RAG Powered AI Chatbot"]
+      })
+    }, 1000)
+  </script>
+<script>
+  // Locales the menu library has a header and footer for (NVIDIA::Locales::MENU).
+  // Any other available locale falls back to en-US rather than lose the nav.
+  const MENU_LOCALES = ["en-US","zh-CN","ja-JP"];
+
+  const pageLocale = 'en';
+  let menuLocale = pageLocale;
+
+  if (menuLocale == 'en') {
+    menuLocale = 'en-US';
+  }
+
+  if (!MENU_LOCALES.includes(menuLocale)) {
+    menuLocale = 'en-US';
+    keepPageLang(pageLocale);
+  }
+
+  // The menu library writes its own locale into <html lang> each time the
+  // header or footer mounts. Serving the en-US fallback, that would relabel a
+  // Korean page as English for screen readers, crawlers and CSS :lang(), so
+  // the page's own locale is put back whenever it changes — and once up front,
+  // in case the library already wrote it while loading.
+  function keepPageLang(lang) {
+    const html = document.documentElement;
+    const restore = () => {
+      if (html.getAttribute('lang') !== lang) {
+        html.setAttribute('lang', lang);
+      }
+    };
+
+    restore();
+    new MutationObserver(restore).observe(html, { attributes: true, attributeFilter: ['lang'] });
+  }
+
+  function mountHeader(data = false) {
+    const headerTarget = document.getElementById('header');
+    if (!headerTarget) {
+      return;
+    }
+    let options = {
+      baseURL: window.location.origin,
+      signedIn: false,
+      locale: menuLocale
+    };
+
+    if (data) {
+      options.secondaryMenu = data;
+    }
+
+
+    options.showMembershipCardLink = true;
+
+    new NVDeveloperHeader({
+      target: headerTarget,
+      props: options
+    });
+  }
+
+  function mountFooter(data = false) {
+    const footerTarget = document.getElementById('footer');
+    if (!footerTarget) {
+      return;
+    }
+    let options = {
+      locale: menuLocale
+    };
+
+    if (data) {
+      options.menu = data;
+    }
+
+    new NVDeveloperFooter({
+      target: document.getElementById('footer'),
+      props: options
+    });
+  }
+
+  let url = 'd29g4g2dyqv443.cloudfront.net';
+  let headerMenuURL = "https://d29g4g2dyqv443.cloudfront.net/menu/en-US/header-secondary.json";
+
+  if (headerMenuURL) {
+    fetch(headerMenuURL)
+      .then(response => response.json())
+      .then(data => {
+        mountHeader(data);
+      })
+      .catch((error) => {
+        mountHeader();
+        window.nv.tracing.addError('menu', error);
+      });
+  } else {
+    mountHeader();
+  }
+
+  // The CDN's ja-JP footer is the JP TechBlog's; DevZone's ja-JP footer is the
+  // one built into the menu library.
+  if (menuLocale == 'ja-JP') {
+    mountFooter();
+  } else {
+    fetch(`https://${url}/menu/${menuLocale}/footer.json`)
+      .then(response => response.json())
+      .then(data => {
+        mountFooter(data);
+      })
+      .catch((error) => {
+        mountFooter();
+        window.nv.tracing.addError('menu', error);
+      });
+  }
+</script>
+
+      <script src="https://www.datadoghq-browser-agent.com/us1/v5/datadog-rum.js"></script>
+
+    
+    
+      <script>
+  let silentAuthHost = 'www.nvidia.com';
+  let crossOriginPageUrl = `https://${silentAuthHost}/auth/hints/`;
+
+  function readHint() {
+    return new Promise((resolve) => {
+      const { origin: targetOrigin } = new URL(crossOriginPageUrl);
+
+      const iframe = document.createElement('iframe');
+      iframe.hidden = true;
+      iframe.src = crossOriginPageUrl;
+
+      function responseHandler(event) {
+        if (event.origin === targetOrigin) {
+          iframe.parentNode.removeChild(iframe);
+          return resolve(event.data);
+        }
+      }
+
+      window.addEventListener('message', responseHandler, { once: true });
+
+      iframe.onload = () => {
+        iframe.contentWindow.postMessage({ type: 'read' }, targetOrigin);
+      }
+
+      document.body.appendChild(iframe);
+    });
+  }
+
+  function writeHint(login_hint, idp_id, timestamp, sub) {
+    const { origin: targetOrigin } = new URL(crossOriginPageUrl);
+
+    const iframe = document.createElement('iframe');
+    iframe.hidden = true;
+    iframe.src = crossOriginPageUrl;
+
+    iframe.onload = () => {
+      const message = { type: 'write', login_hint, idp_id, timestamp, sub };
+      iframe.contentWindow.postMessage(message, targetOrigin);
+    }
+
+    document.body.appendChild(iframe);
+  }
+
+  function deleteHint() {
+    const { origin: targetOrigin } = new URL(crossOriginPageUrl);
+
+    const iframe = document.createElement('iframe');
+    iframe.hidden = true;
+    iframe.src = crossOriginPageUrl;
+
+    iframe.onload = () => {
+      iframe.contentWindow.postMessage({ type: 'delete' }, targetOrigin);
+    }
+
+    document.body.appendChild(iframe);
+  }
+
+
+</script>
+
+      <script>_satellite.pageBottom();</script>
+    <script src="https://api-prod.nvidia.com/search/nvidia-search-library.js"></script>
+
+    <script src="https://developer.nvidia.com/assets/nv-gallery-widget-6a00c19d1c4505340dc00a786f5084d30a5b775b2c9fd3c091439e8d79a8721a.js"></script>
+    <script src="https://developer.nvidia.com/packs/js/runtime-131d2aba625c2462943c.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/4692-e2ed051c68e93113bb58.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/2681-6ac336ff34441936c0fb.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/2778-e8f3c5f27fbb1956fdb2.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/9878-baa65d618824b708a55b.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/8465-f321c9c28242e4383fa8.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/4622-1cd0dbd2a0f0b5243900.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/531-33cd478f5521b2e37d99.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/486-2975fec32bf8f25fd78c.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/8311-71b2da0387dad11f356f.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/1252-6d8bb3f37b33aca41843.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/8823-1e19fd7f5fb8f55e64fe.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/775-d87f675967da2387e3fa.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/6900-455fa34296fe1853bae7.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/application-26051136c6f73d843003.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/ls_track-d4505a41101e752062c8.js" defer="defer"></script>
+<script src="https://developer.nvidia.com/packs/js/highlight-94c491bbd748f7a71f70.js" defer="defer"></script>
+  </body>
+</html>
