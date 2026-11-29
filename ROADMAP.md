@@ -685,6 +685,22 @@ keep/cut.
     video path.
 Ops (not code): none — the build ships unsigned by decision (see below).
 
+### v2.16 — LIQUID effects (planned, reversible, owner-approved 2026-11-28)
+
+Three pre-dither liquid looks with the current stack (Pillow+numpy,
+CPU, offline): `liquid_warp` (domain warp, ink/marble), `goo`
+(metaballs luminance field), `caustic` (traveling-sine filaments).
+Dedicated LIQUID accordion page (pattern `panels/morph.py`); recipe
+in preset as `pre_*`; strict 0=off; seeded; loop-perfect via new
+`RenderSpec.liquid_progress` (still = peak, O1/O2 approved).
+Reversible by design: branch `feat/liquids` (kept, never deleted),
+one isolated footprint per effect (pure module, no `app.*` imports —
+liftable to future projects), revert drill before merge.
+Prior art in `docs/research/liquids/`, design in
+`docs/superpowers/specs/2026-11-28-liquids-design.md`, plan in
+`docs/superpowers/plans/2026-11-28-liquids.md`. Order E1→E2→E3, each
+engine→wiring/UI→docs+gates green before the next.
+
 ## 4. Decisions made (do not reopen without reason)
 
 - Original code based on public-domain math (GPL-3.0-only; see `LICENSING.md` for pre-2026-11-23 terms).
