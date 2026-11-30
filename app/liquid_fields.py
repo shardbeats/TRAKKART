@@ -72,16 +72,15 @@ def composite(base: np.ndarray, top: np.ndarray,
 
 
 def liquid_frac(progress: float | None, flow: str = "sine",
-                speed: int = 1, hold: float = 0.0) -> float | None:
+                speed: int = 1) -> float | None:
     """Envelope-mapped liquid phase. None -> None (engines render peak).
 
     speed s: fs = (f*s) % 1 (integer 1-4 enforced, else 1: fractional
     speeds break the joint). flow: sine -> fs (legacy); linear ->
     constant-speed traverse via asin de-sine; pingpong -> tri(fs)/4
-    (there-and-back per clip). hold h (0-3 s nominal): dwell
-    d = clamp(h/3)*0.85, fe = (fe - d*sin(2π·fe)/2π) % 1 (lingers at
-    joints, no extra frames). All branches loop-perfect; (sine, 1, 0)
-    is the identity.
+    (there-and-back per clip). Loop-perfect; (sine, 1) is the identity.
+    Hold is NOT here: still-frame copies at the loop joint (MORPH-style,
+    see gif_frames), because dwell can slow but never fully pause.
     """
     if progress is None:
         return None
@@ -103,10 +102,4 @@ def liquid_frac(progress: float | None, flow: str = "sine",
         fe = (1.0 - abs(1.0 - 2.0 * fs)) / 4.0
     else:
         fe = fs
-    try:
-        d = max(0.0, min(1.0, float(hold) / 3.0)) * 0.85
-    except (TypeError, ValueError):
-        d = 0.0
-    if d > 0.0:
-        fe = (fe - d * math.sin(2.0 * math.pi * fe) / (2.0 * math.pi)) % 1.0
     return fe

@@ -411,6 +411,24 @@ def frac_loop_ok(ctx):
     assert len(set(ctx["frac_speed"][:-1])) > 1
 
 
+@when("I render 4 frames with hold 1s at 2fps")
+def hold_frames(ctx):
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+
+    base = dict(name="h", method="bayer8", palette="SLIME",
+                liquid_method="water_oil", liquid_hold=1.0)
+    ctx["held"] = gif_frames(ctx["img"], Preset(**base), frames=4,
+                             mode="both", fps=2)
+
+
+@then("I get 6 frames and the tail matches the head")
+def hold_frames_ok(ctx):
+    assert len(ctx["held"]) == 6
+    assert ctx["held"][4].tobytes() == ctx["held"][0].tobytes()
+    assert ctx["held"][5].tobytes() == ctx["held"][0].tobytes()
+
+
 # -- motion.feature: still-image animation (no layers, no clip import) --
 @when("I apply snow drift twice with phase 0 and once with phase 3")
 def drift_phases(ctx):

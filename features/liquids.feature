@@ -28,3 +28,8 @@ Feature: LIQUID pre-dither effects
     Given a 48x48 gradient image
     When I map progress with default, speed 3 and pingpong flow
     Then defaults match the raw progress and all variants loop
+
+  Scenario: Liquid hold freezes the joint
+    Given a 48x48 gradient image
+    When I render 4 frames with hold 1s at 2fps
+    Then I get 6 frames and the tail matches the head

@@ -208,8 +208,8 @@ def gif_frames(
     every frame is deterministic (seed + frame index, no random).
     dissolve/morph dispatch to the particle engine (morph without img_b
     falls back to a dissolve of img so strict 0=off still holds).
-    `fps` only sets end-hold durations for dissolve/morph (uniform fps
-    playback); transition frames ignore it.
+    `fps` only sets hold durations (dissolve/morph end-holds, LIQUID
+    joint-hold; uniform fps playback); transition frames ignore it.
     `envelopes` (session-only, never in presets) modulates motion_amount,
     drift_amount and grain over t=i/n; empty/None renders byte-identical.
     """
@@ -316,8 +316,7 @@ def gif_frames(
 
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
-            speed=getattr(preset, "liquid_speed", 1),
-            hold=getattr(preset, "liquid_hold", 0.0))
+            speed=getattr(preset, "liquid_speed", 1))
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)
@@ -430,6 +429,20 @@ def gif_frames(
                 frame = grain_dust(frame, amount=max(0.0, d_eff), seed=d_seed)
 
         out.append(frame)
+
+    # LIQUID hold (MORPH-style): still copies of the loop-joint frame
+    # (out[0], progress 0 closes the loop). `fps` only sets hold
+    # durations here (dissolve/morph keep their own); stills, batch and
+    # the clip path are untouched. Transitions always win (cap).
+    hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
+    if hold_s > 0.0 and out:
+        if fps is None:
+            fps_v = int(getattr(preset, "gif_fps", 8) or 8) if preset is not None else 8
+        else:
+            fps_v = int(fps)
+        fps_v = max(1, fps_v)
+        h = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
+        out.extend([out[0]] * h)
 
     if pp:
         out = _pingpong(out)

@@ -7,8 +7,8 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   la cadena warp/caustic: el aceite levanta los píxeles de la propia imagen
   + menisco oscuro, SIN tinte — el color lo ponen imagen y paleta) con
   timeline propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong),
-  `Speed` entero 1–4×, `Hold` dwell nominal 0–3 s (sin frames extra, sin
-  tocar `Length`). Motor nuevo `app/liquid_mix.py` (receta congelada
+  `Speed` entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH
+  (pausa total; `Length` derivado como en Hold-manda). Motor nuevo `app/liquid_mix.py` (receta congelada
   `WATER_OIL`: 4 blobs, thresh 0.55, lift 0.7, menisco 0.35) sobre toolkit
   compartido `app/liquid_fields.py` (goo refactorizado encima, byte-idéntico;
   warp/caustic intactos). Receta en preset (`liquid_method`, `pre_liquid_flow`,

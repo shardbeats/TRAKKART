@@ -95,7 +95,7 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     frow.addStretch()
     g.addLayout(frow)
     win.sld_liquid_hold, _ = labeled_slider(win, g, "Hold:", 0, 30, 0,
-                                            "Joint dwell 0-3.0s nominal (no extra frames)",
+                                            "Joint stills 0-3.0s (total pause, like MORPH hold)",
                                             div=10.0, unit="s")
     srow = QHBoxLayout()
     _slab = QLabel("Speed:")

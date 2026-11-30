@@ -713,7 +713,7 @@ fuzzer 120 ok, flake8 0.
 
 First frozen LIQUID method (Water+Oil: two-phase oil relief, no tint)
 plus a shared liquid timeline (Flow Sine/Linear/Ping-pong, integer
-Speed 1–4×, Hold dwell 0–3 s nominal). New `app/liquid_mix.py` over
+Speed 1–4×, Hold joint stills 0–3 s MORPH-style). New `app/liquid_mix.py` over
 shared `app/liquid_fields.py` (structure B: goo refactored onto the
 toolkit byte-identical; warp/caustic untouched). Recipe in preset
 (`liquid_method`, `pre_liquid_flow`, `liquid_speed`, `liquid_hold`,

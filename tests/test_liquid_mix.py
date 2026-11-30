@@ -171,8 +171,31 @@ def test_mix_clip_spec_uses_envelope():
     p = Preset(name="c", pre_liquid_flow="linear", liquid_speed=2)
     spec = _spec_for(p, 0, 4)
     assert spec.drift_progress == 0.0
-    assert spec.liquid_progress == liquid_frac(0.0, flow="linear", speed=2, hold=0.0)
+    assert spec.liquid_progress == liquid_frac(0.0, flow="linear", speed=2)
     assert spec.liquid_progress != 0.0  # linear remaps the joint (loop-safe)
+
+
+def test_mix_hold_zero_is_legacy():
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    a = gif_frames(img, Preset(name="h", liquid_method="water_oil"),
+                   frames=4, mode="both")
+    assert len(a) == 4
+
+
+def test_mix_hold_appends_joint_stills():
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    p = Preset(name="h", liquid_method="water_oil", liquid_hold=1.0)
+    a = gif_frames(img, p, frames=4, mode="both", fps=2)
+    assert len(a) == 6  # 4 transitions + round(1.0s * 2fps) joint stills
+    assert a[4].tobytes() == a[0].tobytes()
+    assert a[5].tobytes() == a[0].tobytes()
+    assert a[-1].tobytes() == a[0].tobytes()  # loop closes on the joint
 
 
 def test_mix_widgets_drive_params(window):

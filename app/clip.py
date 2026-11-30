@@ -337,8 +337,7 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
 
     progress = float(index) / max(1, int(n) - 1) if int(n) > 1 else 0.0
     eprog = liquid_frac(progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
-                        speed=getattr(preset, "liquid_speed", 1),
-                        hold=getattr(preset, "liquid_hold", 0.0))
+                        speed=getattr(preset, "liquid_speed", 1))
     spec = RenderSpec.from_preset(preset, phase=0,
                                   drift_progress=progress,
                                   liquid_progress=eprog, dpi=dpi)

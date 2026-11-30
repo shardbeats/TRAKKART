@@ -101,19 +101,6 @@ def test_frac_flows_loop_and_differ():
     assert liquid_frac(0.125, flow="pingpong") != liquid_frac(0.125)
 
 
-def test_frac_hold_dwell():
-    assert liquid_frac(0.0, hold=3.0) == liquid_frac(0.0)
-    assert abs(liquid_frac(0.5, hold=3.0) - liquid_frac(0.5)) < 1e-12
-    plain = abs(liquid_frac(0.1) - 0.1)
-    dwelled = abs(liquid_frac(0.1, hold=3.0) - 0.1)
-    assert dwelled > plain
-    prev = 0.0
-    for i in range(1, 50):
-        cur = liquid_frac(i / 100.0, hold=3.0)
-        assert cur > prev  # monotonic on (0, 0.5): no time reversal
-        prev = cur
-
-
 def test_frac_sanitizes():
     assert liquid_frac(0.3, flow="swirl") == liquid_frac(0.3)
     assert liquid_frac(0.3, speed=7) == liquid_frac(0.3)
