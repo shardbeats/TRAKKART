@@ -7,9 +7,9 @@ controls; the recipe lives in the preset as pre_*.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
 
-from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row
+from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, tight
 
 
 def build_liquid_section(win, g: QVBoxLayout) -> None:
@@ -62,3 +62,51 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic wave directions (same seed = same water)",
              "Re-roll the wave directions",
              lambda: roll_seed(win, "spn_caustic_seed", "Caustic"))
+    hlab(g, "Method (two-phase recipe):")
+    mrow = QHBoxLayout()
+    _mlab = QLabel("Method:")
+    _mlab.setFixedWidth(56)
+    mrow.addWidget(_mlab)
+    win.cmb_liquid_method = QComboBox()
+    win.cmb_liquid_method.addItems(["water", "water_oil"])
+    win.cmb_liquid_method.setToolTip("water = legacy chain; water_oil adds the frozen "
+                                     "Water+Oil relief (no tint: palette owns the color)")
+    tight(win.cmb_liquid_method)
+    win.cmb_liquid_method.currentTextChanged.connect(lambda _: win._schedule_refresh())
+    mrow.addWidget(win.cmb_liquid_method)
+    mrow.addStretch()
+    g.addLayout(mrow)
+    seed_row(g, win, "spn_mix_seed", "btn_mix_dice", "Seed:", 0x6D17,
+             "Deterministic oil layout (same seed = same relief)",
+             "Re-roll the oil layout",
+             lambda: roll_seed(win, "spn_mix_seed", "Mix"))
+    hlab(g, "Motion (liquid timeline):")
+    frow = QHBoxLayout()
+    _flab = QLabel("Flow:")
+    _flab.setFixedWidth(56)
+    frow.addWidget(_flab)
+    win.cmb_liquid_flow = QComboBox()
+    win.cmb_liquid_flow.addItems(["sine", "linear", "pingpong"])
+    win.cmb_liquid_flow.setToolTip("Timeline envelope: sine (legacy), linear "
+                                   "(constant-speed), pingpong (there-and-back)")
+    tight(win.cmb_liquid_flow)
+    win.cmb_liquid_flow.currentTextChanged.connect(lambda _: win._schedule_refresh())
+    frow.addWidget(win.cmb_liquid_flow)
+    frow.addStretch()
+    g.addLayout(frow)
+    win.sld_liquid_hold, _ = labeled_slider(win, g, "Hold:", 0, 30, 0,
+                                            "Joint dwell 0-3.0s nominal (no extra frames)",
+                                            div=10.0, unit="s")
+    srow = QHBoxLayout()
+    _slab = QLabel("Speed:")
+    _slab.setFixedWidth(56)
+    srow.addWidget(_slab)
+    win.spn_liquid_speed = QSpinBox()
+    win.spn_liquid_speed.setRange(1, 4)
+    win.spn_liquid_speed.setValue(1)
+    win.spn_liquid_speed.setFixedWidth(56)
+    win.spn_liquid_speed.setToolTip("Traversals per clip 1-4 (integer: the joint stays shut)")
+    win.spn_liquid_speed.valueChanged.connect(lambda _: win._schedule_refresh())
+    srow.addWidget(win.spn_liquid_speed)
+    srow.addStretch()
+    g.addLayout(srow)

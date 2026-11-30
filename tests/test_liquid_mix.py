@@ -173,3 +173,14 @@ def test_mix_clip_spec_uses_envelope():
     assert spec.drift_progress == 0.0
     assert spec.liquid_progress == liquid_frac(0.0, flow="linear", speed=2, hold=0.0)
     assert spec.liquid_progress != 0.0  # linear remaps the joint (loop-safe)
+
+
+def test_mix_widgets_drive_params(window):
+    window.cmb_liquid_method.setCurrentText("water_oil")
+    window.cmb_liquid_flow.setCurrentText("pingpong")
+    window.spn_liquid_speed.setValue(3)
+    window.sld_liquid_hold.setValue(15)
+    window.spn_mix_seed.setValue(41)
+    p = window.current_params()
+    assert (p.liquid_method, p.pre_liquid_flow, p.liquid_speed,
+            p.liquid_hold, p.mix_seed) == ("water_oil", "pingpong", 3, 1.5, 41)
