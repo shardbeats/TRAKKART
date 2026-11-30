@@ -711,6 +711,12 @@ fuzzer 120 ok, flake8 0.
 
 ## 4. Decisions made (do not reopen without reason)
 
+- Clean, maintainable, modular code is a priority: the apps must stay
+  maintainable by small teams or a single person. No unnecessary
+  duplication (shared pure-numpy modules over copy-paste), one
+  isolated footprint per effect, small reviewable commits with gates
+  green. Elegance never buys risk against this rule (decided 2026-11-30,
+  liquids-mix structure: shared `liquid_fields` over copied blobs).
 - Original code based on public-domain math (GPL-3.0-only; see `LICENSING.md` for pre-2026-11-23 terms).
 - Market references never ship: no competitor names, copy, or assets in code, UI, features, or docs (oct-2026 originality pass: Motif/Halo/Signal Drift/Paste-Up).
 - No OpenCV / GPU in the core. Numba only as an OPTIONAL accelerator with numpy fallback (the base exe does not include it).
