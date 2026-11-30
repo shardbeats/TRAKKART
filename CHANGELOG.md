@@ -2,7 +2,24 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [Unreleased] — Relicense to GPL-3.0-only + LIQUID effects (v2.16, rama `feat/liquids`)
+## [Unreleased] — Relicense to GPL-3.0-only + LIQUID effects (v2.16, rama `feat/liquids`) + Water+Oil method & timeline (v2.17)
+- v2.17: primer método LIQUID congelado `Water+Oil` (relieve bifásico sobre
+  la cadena warp/caustic: el aceite levanta los píxeles de la propia imagen
+  + menisco oscuro, SIN tinte — el color lo ponen imagen y paleta) con
+  timeline propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong),
+  `Speed` entero 1–4×, `Hold` dwell nominal 0–3 s (sin frames extra, sin
+  tocar `Length`). Motor nuevo `app/liquid_mix.py` (receta congelada
+  `WATER_OIL`: 4 blobs, thresh 0.55, lift 0.7, menisco 0.35) sobre toolkit
+  compartido `app/liquid_fields.py` (goo refactorizado encima, byte-idéntico;
+  warp/caustic intactos). Receta en preset (`liquid_method`, `pre_liquid_flow`,
+  `liquid_speed`, `liquid_hold`, `mix_seed`) con roundtrip + key-less defaults
+  + BINDINGS; batch hereda el pico (stills); fallback GPU intacto.
+  Pines: `tests/test_liquid_fields.py`, `tests/test_liquid_mix.py`
+  (incl. no-tint) + 2 escenarios en `features/liquids.feature`.
+  Reversible por efecto (motores puros sin imports `app.*`; `fields` es infra
+  compartida); drill de reversión mix verificado antes del closeout.
+  Diseño en `docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`,
+  plan en `docs/superpowers/plans/2026-11-30-liquids-water-oil.md`.
 - LIQUID: tres deformaciones pre-dither reversibles con 0 = off cada una
   (byte-idéntico apagado), deterministas (seed) y loop-perfect
   (`RenderSpec.liquid_progress`; still = pico): `liquid_warp`

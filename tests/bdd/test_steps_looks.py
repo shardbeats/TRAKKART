@@ -367,6 +367,50 @@ def caustic_amount_ok(ctx):
     assert abs(float(ctx["flat"].mean()) - 128.0) < 2.0
 
 
+# -- liquids.feature: LIQUID two-phase method + timeline (v2.17) --
+@when("I mix twice with the Water+Oil recipe and once with amount 0")
+def mix_amounts(ctx):
+    import numpy as _np
+
+    from app.liquid_mix import WATER_OIL, liquid_mix
+
+    arr = _np.asarray(ctx["img"])
+    amount = float(WATER_OIL["amount"])
+    kw = {k: v for k, v in WATER_OIL.items() if k != "amount"}
+    ctx["out_a"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    ctx["out_b"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    ctx["out_c"] = liquid_mix(arr, 0.0, progress=None, seed=21, **kw)
+    gray = _np.full((48, 48, 3), 128, dtype=_np.uint8)
+    ctx["flat"] = liquid_mix(gray, amount, progress=None, seed=21, **kw)
+
+
+@then("the mixes match, amount 0 is the input, and gray stays gray")
+def mix_amount_ok(ctx):
+    import numpy as _np
+
+    assert ctx["out_a"].tobytes() == ctx["out_b"].tobytes()
+    assert ctx["out_c"].tobytes() == _np.asarray(ctx["img"]).tobytes()
+    assert (ctx["flat"][..., 0] == ctx["flat"][..., 1]).all()
+    assert (ctx["flat"][..., 1] == ctx["flat"][..., 2]).all()
+
+
+@when("I map progress with default, speed 3 and pingpong flow")
+def frac_variants(ctx):
+    from app.liquid_fields import liquid_frac
+
+    ctx["frac_default"] = [liquid_frac(i / 8.0) for i in range(9)]
+    ctx["frac_speed"] = [liquid_frac(i / 8.0, speed=3) for i in range(9)]
+    ctx["frac_pingpong"] = [liquid_frac(i / 8.0, flow="pingpong") for i in range(9)]
+
+
+@then("defaults match the raw progress and all variants loop")
+def frac_loop_ok(ctx):
+    assert ctx["frac_default"] == [(i / 8.0) % 1.0 for i in range(9)]
+    assert ctx["frac_speed"][0] == ctx["frac_speed"][-1]
+    assert ctx["frac_pingpong"][0] == ctx["frac_pingpong"][-1]
+    assert len(set(ctx["frac_speed"][:-1])) > 1
+
+
 # -- motion.feature: still-image animation (no layers, no clip import) --
 @when("I apply snow drift twice with phase 0 and once with phase 3")
 def drift_phases(ctx):

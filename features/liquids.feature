@@ -18,3 +18,13 @@ Feature: LIQUID pre-dither effects
     Given a 48x48 gradient image
     When I caustic twice with amount 0.6 and once on flat gray
     Then the 0.6 caustics match and flat gray barely moves
+
+  Scenario: Mix is deterministic and adds no color
+    Given a 48x48 gradient image
+    When I mix twice with the Water+Oil recipe and once with amount 0
+    Then the mixes match, amount 0 is the input, and gray stays gray
+
+  Scenario: Liquid timeline closes the loop
+    Given a 48x48 gradient image
+    When I map progress with default, speed 3 and pingpong flow
+    Then defaults match the raw progress and all variants loop

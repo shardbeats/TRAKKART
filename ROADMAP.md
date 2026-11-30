@@ -709,6 +709,21 @@ removed module errors only, `test_layout`+`test_presets` 26/26 green,
 goo/warp intact. Full gates green (`C:\venvs\dev`): quality 5/5,
 fuzzer 120 ok, flake8 0.
 
+### v2.17 — Water+Oil method + liquid timeline (in progress 2026-11-30, on `feat/liquids`)
+
+First frozen LIQUID method (Water+Oil: two-phase oil relief, no tint)
+plus a shared liquid timeline (Flow Sine/Linear/Ping-pong, integer
+Speed 1–4×, Hold dwell 0–3 s nominal). New `app/liquid_mix.py` over
+shared `app/liquid_fields.py` (structure B: goo refactored onto the
+toolkit byte-identical; warp/caustic untouched). Recipe in preset
+(`liquid_method`, `pre_liquid_flow`, `liquid_speed`, `liquid_hold`,
+`mix_seed`); hook in `render_spec` after caustic; envelope mapped at
+the `liquid_progress` producers (`anim/frames.py`, `clip.py`); batch
+stills inherit the peak; GPU falls back for method != water. Design in
+`docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`, plan in
+`docs/superpowers/plans/2026-11-30-liquids-water-oil.md`. Custom mixer
+parked for v2.18.
+
 ## 4. Decisions made (do not reopen without reason)
 
 - Clean, maintainable, modular code is a priority: the apps must stay
