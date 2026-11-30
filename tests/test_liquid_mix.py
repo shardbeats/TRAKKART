@@ -125,3 +125,51 @@ def test_mix_off_is_legacy_render():
     base = render_spec(img, RenderSpec.from_preset(Preset(name="b")))
     assert base.tobytes() == render_spec(img, RenderSpec.from_preset(
         Preset(name="b", liquid_method="water"))).tobytes()
+
+
+def test_mix_hook_oil_changes_render():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img())
+    base = render_spec(img, RenderSpec.from_preset(Preset(name="b")))
+    oiled = render_spec(img, RenderSpec.from_preset(
+        Preset(name="b", liquid_method="water_oil")))
+    assert oiled.tobytes() != base.tobytes()
+
+
+def test_mix_still_is_peak():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img())
+    p = Preset(name="b", liquid_method="water_oil")
+    still = render_spec(img, RenderSpec.from_preset(p))
+    frac = render_spec(img, RenderSpec.from_preset(p, liquid_progress=0.25))
+    assert still.tobytes() == frac.tobytes()
+
+
+def test_mix_anim_frames_oil_and_deterministic():
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    pw = Preset(name="w", liquid_method="water")
+    po = Preset(name="o", liquid_method="water_oil")
+    a = gif_frames(img, po, frames=2, mode="both")
+    b = gif_frames(img, po, frames=2, mode="both")
+    c = gif_frames(img, pw, frames=2, mode="both")
+    flat = lambda frames: [f.tobytes() for f in frames]  # noqa: E731
+    assert flat(a) == flat(b)
+    assert flat(a) != flat(c)
+
+
+def test_mix_clip_spec_uses_envelope():
+    from app.clip import _spec_for
+    from app.liquid_fields import liquid_frac
+    from app.presets import Preset
+    p = Preset(name="c", pre_liquid_flow="linear", liquid_speed=2)
+    spec = _spec_for(p, 0, 4)
+    assert spec.drift_progress == 0.0
+    assert spec.liquid_progress == liquid_frac(0.0, flow="linear", speed=2, hold=0.0)
+    assert spec.liquid_progress != 0.0  # linear remaps the joint (loop-safe)

@@ -443,6 +443,20 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
+    if str(getattr(s, "liquid_method", "water") or "water") == "water_oil":
+        from app.liquid_mix import WATER_OIL, liquid_mix
+
+        import numpy as _np
+
+        canvas = Image.fromarray(liquid_mix(
+            _np.asarray(canvas),
+            amount=float(WATER_OIL["amount"]),
+            blobs=int(WATER_OIL["blobs"]),
+            thresh=float(WATER_OIL["thresh"]),
+            edge=float(WATER_OIL["edge"]),
+            seed=int(getattr(s, "mix_seed", 0x6D17) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:
         canvas = apply_pre(canvas, blur=s.pre_blur, sharpen=s.pre_sharpen, hue=s.pre_hue,
                            denoise=s.pre_denoise, smooth=s.pre_smooth)
