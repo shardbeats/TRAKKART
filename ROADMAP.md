@@ -709,7 +709,7 @@ removed module errors only, `test_layout`+`test_presets` 26/26 green,
 goo/warp intact. Full gates green (`C:\venvs\dev`): quality 5/5,
 fuzzer 120 ok, flake8 0.
 
-### v2.17 — Water+Oil method + liquid timeline (in progress 2026-11-30, on `feat/liquids`)
+### v2.17 — Water+Oil method + liquid timeline (DONE 2026-11-30, on `feat/liquids`)
 
 First frozen LIQUID method (Water+Oil: two-phase oil relief, no tint)
 plus a shared liquid timeline (Flow Sine/Linear/Ping-pong, integer
