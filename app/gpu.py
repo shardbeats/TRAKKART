@@ -94,6 +94,9 @@ def available() -> bool:
 
 def supports(p) -> bool:
     """GPU dither covers ordered/cmyk/edges; ED/hilbert/ascii stay on CPU."""
+    if any(float(_get(p, k, 0.0) or 0.0) > 0 for k in
+           ("pre_warp", "pre_goo", "pre_caustic")):
+        return False  # liquids run pre-dither on CPU; preview falls back
     return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
 
 

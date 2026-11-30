@@ -336,7 +336,8 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
 
     progress = float(index) / max(1, int(n) - 1) if int(n) > 1 else 0.0
     spec = RenderSpec.from_preset(preset, phase=0,
-                                  drift_progress=progress, dpi=dpi)
+                                  drift_progress=progress,
+                                  liquid_progress=progress, dpi=dpi)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env

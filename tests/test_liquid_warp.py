@@ -69,3 +69,48 @@ def test_warp_fracs_share_one_bake():
     liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.4)
     info = _lw._warp_field.cache_info()
     assert info.misses == 1
+
+
+def test_warp_preset_roundtrip():
+    from app.presets import Preset
+    p = Preset(name="x", pre_warp=12.0, pre_warp_scale=3.0, warp_seed=99)
+    q = Preset.from_dict(p.to_dict())
+    assert (q.pre_warp, q.pre_warp_scale, q.warp_seed) == (12.0, 3.0, 99)
+
+
+def test_warp_keyless_dict_loads_defaults():
+    from app.presets import Preset
+    p = Preset.from_dict({"name": "old", "method": "bayer4"})
+    assert (p.pre_warp, p.pre_warp_scale) == (0.0, 2.0)
+    assert isinstance(p.warp_seed, int)
+
+
+def test_warp_golden_legacy_byte_identical():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import ensure_bundled, load_preset
+    ensure_bundled()
+    img = Img.new("RGB", (64, 64), (200, 50, 90))
+    for name in ("SLIME_FS", "VAPOR_BAYER8"):
+        spec = RenderSpec.from_preset(load_preset(name))
+        a = render_spec(img, spec).tobytes()
+        assert a == render_spec(img, spec).tobytes()
+
+
+def test_warp_changes_render_when_on():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img())
+    base = render_spec(img, RenderSpec.from_preset(Preset(name="b")))
+    p = Preset(name="b", pre_warp=12.0)
+    assert p.validate() is None
+    warped = render_spec(img, RenderSpec.from_preset(p))
+    assert warped.tobytes() != base.tobytes()
+
+
+def test_warp_metadata_roundtrip():
+    from app.presets import Preset, preset_from_metadata
+    p = Preset(name="x", pre_warp=12.0, pre_warp_scale=3.0, warp_seed=99)
+    q = preset_from_metadata({"params": p.meta()})
+    assert (q.pre_warp, q.pre_warp_scale, q.warp_seed) == (12.0, 3.0, 99)

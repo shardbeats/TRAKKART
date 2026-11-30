@@ -311,6 +311,8 @@ def gif_frames(
         kwargs["phase"] = march_offset(march_method, i, n, amt) if want_phase else 0
         # Drift owns its timeline: full traverse per clip, not dither march.
         kwargs["drift_progress"] = progress
+        # LIQUID: same timeline as drift (loop-perfect via sin envelope).
+        kwargs["liquid_progress"] = progress
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)

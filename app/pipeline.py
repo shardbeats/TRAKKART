@@ -68,6 +68,10 @@ class RenderSpec:
     pre_hue: float = 0.0
     pre_denoise: int = 0
     pre_smooth: float = 0.0
+    pre_warp: float = 0.0
+    pre_warp_scale: float = 2.0
+    warp_seed: int = 0x51A7
+    liquid_progress: float | None = None
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
     grain: float = 0.0
@@ -125,6 +129,7 @@ class RenderSpec:
 
     @staticmethod
     def from_preset(preset, phase: int = 0, drift_progress: float | None = None,
+                    liquid_progress: float | None = None,
                     dpi: int = 300) -> "RenderSpec":
         """Preset -> normalized spec. Single conversion (see render_params)."""
         from app.render_params import (
@@ -158,6 +163,10 @@ class RenderSpec:
             pre_hue=float(preset.pre_hue),
             pre_denoise=int(preset.pre_denoise),
             pre_smooth=float(preset.pre_smooth),
+            pre_warp=float(getattr(preset, "pre_warp", 0.0) or 0.0),
+            pre_warp_scale=float(getattr(preset, "pre_warp_scale", 2.0) or 2.0),
+            warp_seed=int(getattr(preset, "warp_seed", 0x51A7) or 0),
+            liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
             glow_radius=float(preset.glow_radius),
             glow_intensity=float(preset.glow_intensity),
             grain=float(preset.grain),
@@ -300,6 +309,11 @@ class RenderSpec:
                 "position": float(getattr(self, "drift_position", 50.0)),
                 "seed": int(getattr(self, "drift_seed", 0xD81F) or 0),
             },
+            "liquids": {
+                "warp": float(getattr(self, "pre_warp", 0.0) or 0.0),
+                "warp_scale": float(getattr(self, "pre_warp_scale", 2.0) or 2.0),
+                "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
+            },
             "paste": {
                 "mode": str(getattr(self, "paste_mode", "off") or "off"),
                 "opacity": float(getattr(self, "paste_opacity", 0.0) or 0.0),
@@ -344,6 +358,18 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
                                       amount=float(s.drift_amount), progress=pos,
                                       seed=int(getattr(s, "drift_seed", 0xD81F) or 0),
                                       loops=1.0)
+    if float(getattr(s, "pre_warp", 0.0) or 0.0) > 0:
+        from app.liquid_warp import liquid_warp
+
+        import numpy as _np
+
+        canvas = Image.fromarray(liquid_warp(
+            _np.asarray(canvas),
+            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0),
+            scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
+            seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:
         canvas = apply_pre(canvas, blur=s.pre_blur, sharpen=s.pre_sharpen, hue=s.pre_hue,
                            denoise=s.pre_denoise, smooth=s.pre_smooth)

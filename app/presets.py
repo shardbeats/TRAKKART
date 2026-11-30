@@ -298,6 +298,9 @@ FIELDS: tuple[_Field, ...] = (
     _Field("paste_seed", "int", ("range", 0, 999999)),
     _Field("pal_seed", "int", ("range", 0, 999999)),
     _Field("chaos_seed", "int", ("range", 0, 999999)),
+    _Field("pre_warp", "float", ("range", 0.0, 200.0)),
+    _Field("pre_warp_scale", "float", ("range", 0.5, 8.0)),
+    _Field("warp_seed", "int", ("range", 0, 999999)),
 )
 
 
@@ -345,6 +348,9 @@ class Preset:
     pre_hue: float = 0.0
     pre_denoise: int = 0
     pre_smooth: float = 0.0
+    pre_warp: float = 0.0  # LIQUID E1: domain-warp px, 0 = off
+    pre_warp_scale: float = 2.0  # warp noise frequency
+    warp_seed: int = 0x51A7  # warp field pattern (re-rollable)
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
     grain: float = 0.0
@@ -572,6 +578,11 @@ class Preset:
             "blur": float(getattr(self, "post_blur", 0.0) or 0.0),
             "sharpen": int(getattr(self, "post_sharpen", 0) or 0),
         }
+        m["liquids"] = {
+            "warp": float(self.pre_warp),
+            "warp_scale": float(self.pre_warp_scale),
+            "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
+        }
         m["gif"]["motion_amount"] = float(getattr(self, "motion_amount", 1.0))
         m["dissolve"] = {
             "amount": float(getattr(self, "dissolve_amount", 1.0)),
@@ -734,6 +745,7 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
     dissolve = _get(params, "dissolve", {}) or {}
     drift = _get(params, "drift", {}) or {}
     paste = _get(params, "paste", {}) or {}
+    liquids = _get(params, "liquids", {}) or {}
     seeds = _get(params, "seeds", {}) or {}
     duotone = _get(grade, "duotone", ["", "", 50.0]) or ["", "", 50.0]
 
@@ -779,6 +791,9 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_hue": _get(pre, "hue", 0.0),
         "pre_denoise": _get(pre, "denoise", 0),
         "pre_smooth": _get(pre, "smooth", 0.0),
+        "pre_warp": _get(liquids, "warp", 0.0),
+        "pre_warp_scale": _get(liquids, "warp_scale", 2.0),
+        "warp_seed": _get(liquids, "warp_seed", 0x51A7),
         "custom_palette": _get(params, "custom_palette", None),
         "glitch_chroma": _get(glitch, "chroma", 0),
         "glitch_slice_bands": _get(glitch, "slice_bands", 0),
