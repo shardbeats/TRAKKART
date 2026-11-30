@@ -80,3 +80,48 @@ def test_mix_changes_image_when_on():
     amount, kw = _recipe()
     out = liquid_mix(arr, amount, progress=None, seed=21, **kw)
     assert out.tobytes() != arr.tobytes()
+
+
+def test_mix_preset_roundtrip():
+    from app.presets import Preset
+    p = Preset(name="x", liquid_method="water_oil", pre_liquid_flow="pingpong",
+               liquid_speed=3, liquid_hold=1.5, mix_seed=41)
+    q = Preset.from_dict(p.to_dict())
+    assert (q.liquid_method, q.pre_liquid_flow, q.liquid_speed,
+            q.liquid_hold, q.mix_seed) == ("water_oil", "pingpong", 3, 1.5, 41)
+
+
+def test_mix_keyless_dict_loads_defaults():
+    from app.presets import Preset
+    p = Preset.from_dict({"name": "old", "method": "bayer4"})
+    assert (p.liquid_method, p.pre_liquid_flow, p.liquid_speed,
+            p.liquid_hold) == ("water", "sine", 1, 0.0)
+    assert isinstance(p.mix_seed, int)
+
+
+def test_mix_metadata_roundtrip():
+    from app.presets import Preset, preset_from_metadata
+    p = Preset(name="x", liquid_method="water_oil", pre_liquid_flow="linear",
+               liquid_speed=2, liquid_hold=0.5, mix_seed=42)
+    q = preset_from_metadata({"params": p.meta()})
+    assert (q.liquid_method, q.pre_liquid_flow, q.liquid_speed,
+            q.liquid_hold, q.mix_seed) == ("water_oil", "linear", 2, 0.5, 42)
+
+
+def test_mix_invalid_flow_speed_sanitized():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+    p = Preset(name="x")
+    p.pre_liquid_flow, p.liquid_speed = "swirl", 7
+    s = RenderSpec.from_preset(p)
+    assert (s.liquid_flow, s.liquid_speed) == ("sine", 1)
+
+
+def test_mix_off_is_legacy_render():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img())
+    base = render_spec(img, RenderSpec.from_preset(Preset(name="b")))
+    assert base.tobytes() == render_spec(img, RenderSpec.from_preset(
+        Preset(name="b", liquid_method="water"))).tobytes()

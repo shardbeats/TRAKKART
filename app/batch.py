@@ -22,7 +22,7 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
 SEED_FIELDS = ("grain_seed", "dust_seed", "glitch_slice_seed", "pixelsort_seed",
                "wave_seed", "mosh_seed", "drift_seed", "paste_seed",
                "dissolve_seed", "pal_seed", "chaos_seed", "warp_seed", "goo_seed",
-               "caustic_seed")
+               "caustic_seed", "mix_seed")
 
 
 def seeded_preset(preset: Preset, index: int, mode: str) -> Preset:

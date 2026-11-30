@@ -97,6 +97,8 @@ def supports(p) -> bool:
     if any(float(_get(p, k, 0.0) or 0.0) > 0 for k in
            ("pre_warp", "pre_goo", "pre_caustic")):
         return False  # liquids run pre-dither on CPU; preview falls back
+    if str(_get(p, "liquid_method", "water") or "water") != "water":
+        return False  # Water+Oil relief is CPU-only too
     return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
 
 

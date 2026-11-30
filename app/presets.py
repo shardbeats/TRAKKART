@@ -308,6 +308,11 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pre_caustic", "float", ("range", 0.0, 1.0)),
     _Field("pre_caustic_scale", "float", ("range", 0.5, 8.0)),
     _Field("caustic_seed", "int", ("range", 0, 999999)),
+    _Field("liquid_method", "str", ("oneof", ("water", "water_oil"))),
+    _Field("pre_liquid_flow", "str", ("oneof", ("sine", "linear", "pingpong"))),
+    _Field("liquid_speed", "int", ("oneof", (1, 2, 3, 4))),
+    _Field("liquid_hold", "float", ("range", 0.0, 3.0)),
+    _Field("mix_seed", "int", ("range", 0, 999999)),
 )
 
 
@@ -365,6 +370,11 @@ class Preset:
     pre_caustic: float = 0.0  # LIQUID E3: water filaments, 0 = off
     pre_caustic_scale: float = 2.0  # filament frequency 0.5-8
     caustic_seed: int = 0xCA57  # wave directions (re-rollable)
+    liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
+    pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
+    liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
+    liquid_hold: float = 0.0  # joint dwell 0-3 s nominal (no extra frames)
+    mix_seed: int = 0x6D17  # oil blob layout (re-rollable)
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
     grain: float = 0.0
@@ -603,6 +613,11 @@ class Preset:
             "caustic": float(self.pre_caustic),
             "caustic_scale": float(self.pre_caustic_scale),
             "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+            "method": str(getattr(self, "liquid_method", "water") or "water"),
+            "flow": str(getattr(self, "pre_liquid_flow", "sine") or "sine"),
+            "speed": int(getattr(self, "liquid_speed", 1) or 1),
+            "hold": float(getattr(self, "liquid_hold", 0.0) or 0.0),
+            "mix_seed": int(getattr(self, "mix_seed", 0x6D17) or 0),
         }
         m["gif"]["motion_amount"] = float(getattr(self, "motion_amount", 1.0))
         m["dissolve"] = {
@@ -822,6 +837,11 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_caustic": _get(liquids, "caustic", 0.0),
         "pre_caustic_scale": _get(liquids, "caustic_scale", 2.0),
         "caustic_seed": _get(liquids, "caustic_seed", 0xCA57),
+        "liquid_method": _get(liquids, "method", "water"),
+        "pre_liquid_flow": _get(liquids, "flow", "sine"),
+        "liquid_speed": _get(liquids, "speed", 1),
+        "liquid_hold": _get(liquids, "hold", 0.0),
+        "mix_seed": _get(liquids, "mix_seed", 0x6D17),
         "custom_palette": _get(params, "custom_palette", None),
         "glitch_chroma": _get(glitch, "chroma", 0),
         "glitch_slice_bands": _get(glitch, "slice_bands", 0),

@@ -79,6 +79,11 @@ class RenderSpec:
     pre_caustic_scale: float = 2.0
     caustic_seed: int = 0xCA57
     liquid_progress: float | None = None
+    liquid_method: str = "water"
+    liquid_flow: str = "sine"
+    liquid_speed: int = 1
+    liquid_hold: float = 0.0
+    mix_seed: int = 0x6D17
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
     grain: float = 0.0
@@ -184,6 +189,16 @@ class RenderSpec:
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
+            liquid_method=(str(getattr(preset, "liquid_method", "water") or "water")
+                           if str(getattr(preset, "liquid_method", "water") or "water")
+                           in ("water", "water_oil") else "water"),
+            liquid_flow=(str(getattr(preset, "pre_liquid_flow", "sine") or "sine")
+                         if str(getattr(preset, "pre_liquid_flow", "sine") or "sine")
+                         in ("sine", "linear", "pingpong") else "sine"),
+            liquid_speed=(int(getattr(preset, "liquid_speed", 1) or 1)
+                          if int(getattr(preset, "liquid_speed", 1) or 1) in (1, 2, 3, 4) else 1),
+            liquid_hold=max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0))),
+            mix_seed=int(getattr(preset, "mix_seed", 0x6D17) or 0),
             glow_radius=float(preset.glow_radius),
             glow_intensity=float(preset.glow_intensity),
             grain=float(preset.grain),
@@ -339,6 +354,11 @@ class RenderSpec:
                 "caustic_scale": float(2.0 if getattr(self, "pre_caustic_scale", 2.0) is None
                                        else getattr(self, "pre_caustic_scale", 2.0)),
                 "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+                "method": str(getattr(self, "liquid_method", "water") or "water"),
+                "flow": str(getattr(self, "liquid_flow", "sine") or "sine"),
+                "speed": int(getattr(self, "liquid_speed", 1) or 1),
+                "hold": float(getattr(self, "liquid_hold", 0.0) or 0.0),
+                "mix_seed": int(getattr(self, "mix_seed", 0x6D17) or 0),
             },
             "paste": {
                 "mode": str(getattr(self, "paste_mode", "off") or "off"),
