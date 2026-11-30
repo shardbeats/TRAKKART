@@ -8,3 +8,8 @@ Feature: LIQUID pre-dither effects
     Given a 48x48 gradient image
     When I warp twice with progress 0.3 and once with progress 1.3
     Then the 0.3 warps match and the loop closes
+
+  Scenario: Goo is deterministic and off is identity
+    Given a 48x48 gradient image
+    When I goo twice with amount 0.6 and once with amount 0
+    Then the 0.6 goos match and amount 0 is the input

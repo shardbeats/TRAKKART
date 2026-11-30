@@ -71,6 +71,10 @@ class RenderSpec:
     pre_warp: float = 0.0
     pre_warp_scale: float = 2.0
     warp_seed: int = 0x51A7
+    pre_goo: float = 0.0
+    pre_goo_blobs: int = 6
+    pre_goo_thresh: float = 0.5
+    goo_seed: int = 0x607
     liquid_progress: float | None = None
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
@@ -166,6 +170,11 @@ class RenderSpec:
             pre_warp=float(getattr(preset, "pre_warp", 0.0) or 0.0),
             pre_warp_scale=float(getattr(preset, "pre_warp_scale", 2.0) or 2.0),
             warp_seed=int(getattr(preset, "warp_seed", 0x51A7) or 0),
+            pre_goo=float(getattr(preset, "pre_goo", 0.0) or 0.0),
+            pre_goo_blobs=int(getattr(preset, "pre_goo_blobs", 6) or 6),
+            pre_goo_thresh=float(0.5 if getattr(preset, "pre_goo_thresh", 0.5) is None
+                                 else getattr(preset, "pre_goo_thresh", 0.5)),
+            goo_seed=int(getattr(preset, "goo_seed", 0x607) or 0),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
             glow_radius=float(preset.glow_radius),
             glow_intensity=float(preset.glow_intensity),
@@ -313,6 +322,11 @@ class RenderSpec:
                 "warp": float(getattr(self, "pre_warp", 0.0) or 0.0),
                 "warp_scale": float(getattr(self, "pre_warp_scale", 2.0) or 2.0),
                 "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
+                "goo": float(getattr(self, "pre_goo", 0.0) or 0.0),
+                "goo_blobs": int(getattr(self, "pre_goo_blobs", 6) or 6),
+                "goo_thresh": float(0.5 if getattr(self, "pre_goo_thresh", 0.5) is None
+                                    else getattr(self, "pre_goo_thresh", 0.5)),
+                "goo_seed": int(getattr(self, "goo_seed", 0x607) or 0),
             },
             "paste": {
                 "mode": str(getattr(self, "paste_mode", "off") or "off"),
@@ -368,6 +382,20 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0),
             scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
             seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
+    if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
+        from app.liquid_goo import liquid_goo
+
+        import numpy as _np
+
+        _th = getattr(s, "pre_goo_thresh", 0.5)
+        canvas = Image.fromarray(liquid_goo(
+            _np.asarray(canvas),
+            amount=float(getattr(s, "pre_goo", 0.0) or 0.0),
+            blobs=int(getattr(s, "pre_goo_blobs", 6) or 6),
+            thresh=float(0.5 if _th is None else _th),
+            seed=int(getattr(s, "goo_seed", 0x607) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:

@@ -328,6 +328,26 @@ def warp_loop_ok(ctx):
     assert ctx["out_a"].tobytes() == ctx["out_c"].tobytes()
 
 
+@when("I goo twice with amount 0.6 and once with amount 0")
+def goo_amounts(ctx):
+    import numpy as _np
+
+    from app.liquid_goo import liquid_goo
+
+    arr = _np.asarray(ctx["img"])
+    ctx["out_a"] = liquid_goo(arr, 0.6, 6, 0.5, 99, None)
+    ctx["out_b"] = liquid_goo(arr, 0.6, 6, 0.5, 99, None)
+    ctx["out_c"] = liquid_goo(arr, 0.0, 6, 0.5, 99, None)
+
+
+@then("the 0.6 goos match and amount 0 is the input")
+def goo_amount_ok(ctx):
+    import numpy as _np
+
+    assert ctx["out_a"].tobytes() == ctx["out_b"].tobytes()
+    assert ctx["out_c"].tobytes() == _np.asarray(ctx["img"]).tobytes()
+
+
 # -- motion.feature: still-image animation (no layers, no clip import) --
 @when("I apply snow drift twice with phase 0 and once with phase 3")
 def drift_phases(ctx):

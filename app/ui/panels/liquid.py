@@ -7,7 +7,7 @@ controls; the recipe lives in the preset as pre_*.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
 
 from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row
 
@@ -25,3 +25,28 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic warp field (same seed = same marble)",
              "Re-roll the warp field",
              lambda: roll_seed(win, "spn_warp_seed", "Warp"))
+    hlab(g, "Goo (merging metaballs):")
+    win.sld_goo, _ = labeled_slider(win, g, "Goo:", 0, 100, 0,
+                                    "Mercury-merge lift 0-1.0 (0 = off)",
+                                    div=100.0, unit="×")
+    win.sld_goo_thresh, _ = labeled_slider(
+        win, g, "Merge:", 0, 100, 50,
+        "Merge threshold 0-1.0 (low = everything melts, high = lone drops)",
+        div=100.0, unit="×")
+    brow = QHBoxLayout()
+    _blob_lab = QLabel("Blobs:")
+    _blob_lab.setFixedWidth(56)
+    brow.addWidget(_blob_lab)
+    win.spn_goo_blobs = QSpinBox()
+    win.spn_goo_blobs.setRange(1, 24)
+    win.spn_goo_blobs.setValue(6)
+    win.spn_goo_blobs.setFixedWidth(56)
+    win.spn_goo_blobs.setToolTip("Blob count 1-24 (more = livelier merge)")
+    win.spn_goo_blobs.valueChanged.connect(lambda _: win._schedule_refresh())
+    brow.addWidget(win.spn_goo_blobs)
+    brow.addStretch()
+    g.addLayout(brow)
+    seed_row(g, win, "spn_goo_seed", "btn_goo_dice", "Seed:", 0x607,
+             "Deterministic blob layout (same seed = same merge)",
+             "Re-roll the blob layout",
+             lambda: roll_seed(win, "spn_goo_seed", "Goo"))

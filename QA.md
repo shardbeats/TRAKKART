@@ -560,8 +560,8 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 - Warp off (0px) = byte-identical render; on = displaces with the seeded
   field; loop closes (frac 0 == 1); still shows the peak (None == 0.25).
 - LIQUID page drives the preset (slider → current_params roundtrip);
-  Warp: displacement px + scale + seed. Old JSON without liquids keys loads
-  with defaults (0/2.0/seed).
+  Warp: displacement px + scale + seed; Goo: lift + blobs + merge + seed.
+  Old JSON without liquids keys loads with defaults (0/2.0/seed).
 - GPU preview falls back to CPU when any liquid amount > 0 (no GPU code).
 
 ## Manual GUI checklist (before each release)

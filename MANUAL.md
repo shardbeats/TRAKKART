@@ -39,7 +39,7 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 | FX | pre/grade/texture/glitch + reorderable effect stack (incl. multi-stop gradient map) |
 | DATAMOSH | 10 mosh flavors (incl. codec-style bleed/hold/tear) + amount + size + seed |
 | MORPH | particle chain (Add/Remove/Up/Down) + per-leg Repeat ×1-8 + "Loop (last → first)" for a seamless loop. Dissolve controls: Field, Stagger, Ease, Dots, Travel, Path, Match (smooth/hilbert/radial/morton), Dots shape (square/round), Tint (fades as dots disperse), Trail, Amount, Speed, Wind, Seed, Hold, Shade |
-| LIQUID | pre-dither liquid deformation (0 = off each): Warp (domain-warp px + Scale 0.5-8× + Seed; still shows the peak, loop joints rest at 0) |
+| LIQUID | pre-dither liquid deformation (0 = off each): Warp (domain-warp px + Scale 0.5-8× + Seed; still shows the peak, loop joints rest at 0) + Goo (metaball lift 0-1 + Blobs 1-24 + Merge threshold + Seed) |
 | MOTION | one line, one source: Animate still (procedural) XOR Clip footage (imported, dithered) + Details (timing/proxy/envelopes) + ⚠ Rebuild when the preview is stale |
 
 **Viewport** (View): Full = instant render; Live = debounced (fast
