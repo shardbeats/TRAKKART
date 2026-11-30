@@ -1,0 +1,71 @@
+"""LIQUID warp: domain-warp pre-effect (E1). Pure numpy, no app.* imports."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from app import liquid_warp as _lw
+from app.liquid_warp import liquid_warp
+
+
+def _img(h=32, w=32, seed=7):
+    return np.random.default_rng(seed).integers(0, 256, (h, w, 3)).astype(np.uint8)
+
+
+def test_warp_zero_is_identity():
+    arr = _img()
+    assert liquid_warp(arr, 0.0, 2.0, 0x51A7, None).tobytes() == arr.tobytes()
+
+
+def test_warp_deterministic():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_seed_varies():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A8, None)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_warp_loop():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 1.0)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_frac_zero_is_identity():
+    arr = _img()
+    out = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.0)
+    assert out.tobytes() == arr.tobytes()
+
+
+def test_warp_none_is_peak():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.25)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_edge_clamp_nonsquare():
+    h, w = 48, 32
+    arr = np.tile(np.arange(w, dtype=np.uint8), (h, 1))
+    arr = np.repeat(arr[:, :, None], 3, axis=2)
+    out = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    assert out.shape == arr.shape and out.dtype == np.uint8
+    # Edge clamp, never wrap: left column only sees near-left source values.
+    assert int(out[:, 0].max()) <= 12
+    assert int(out[:, -1].min()) >= w - 1 - 12
+
+
+def test_warp_fracs_share_one_bake():
+    _lw._warp_field.cache_clear()
+    arr = _img()
+    liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.1)
+    liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.4)
+    info = _lw._warp_field.cache_info()
+    assert info.misses == 1
