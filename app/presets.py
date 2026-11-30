@@ -305,6 +305,9 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pre_goo_blobs", "int", ("range", 1, 24)),
     _Field("pre_goo_thresh", "float", ("range", 0.0, 1.0)),
     _Field("goo_seed", "int", ("range", 0, 999999)),
+    _Field("pre_caustic", "float", ("range", 0.0, 1.0)),
+    _Field("pre_caustic_scale", "float", ("range", 0.5, 8.0)),
+    _Field("caustic_seed", "int", ("range", 0, 999999)),
 )
 
 
@@ -359,6 +362,9 @@ class Preset:
     pre_goo_blobs: int = 6  # blob count 1-24
     pre_goo_thresh: float = 0.5  # merge threshold 0-1
     goo_seed: int = 0x607  # blob layout (re-rollable)
+    pre_caustic: float = 0.0  # LIQUID E3: water filaments, 0 = off
+    pre_caustic_scale: float = 2.0  # filament frequency 0.5-8
+    caustic_seed: int = 0xCA57  # wave directions (re-rollable)
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
     grain: float = 0.0
@@ -594,6 +600,9 @@ class Preset:
             "goo_blobs": int(self.pre_goo_blobs),
             "goo_thresh": float(self.pre_goo_thresh),
             "goo_seed": int(getattr(self, "goo_seed", 0x607) or 0),
+            "caustic": float(self.pre_caustic),
+            "caustic_scale": float(self.pre_caustic_scale),
+            "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
         }
         m["gif"]["motion_amount"] = float(getattr(self, "motion_amount", 1.0))
         m["dissolve"] = {
@@ -810,6 +819,9 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_goo_blobs": _get(liquids, "goo_blobs", 6),
         "pre_goo_thresh": _get(liquids, "goo_thresh", 0.5),
         "goo_seed": _get(liquids, "goo_seed", 0x607),
+        "pre_caustic": _get(liquids, "caustic", 0.0),
+        "pre_caustic_scale": _get(liquids, "caustic_scale", 2.0),
+        "caustic_seed": _get(liquids, "caustic_seed", 0xCA57),
         "custom_palette": _get(params, "custom_palette", None),
         "glitch_chroma": _get(glitch, "chroma", 0),
         "glitch_slice_bands": _get(glitch, "slice_bands", 0),

@@ -75,6 +75,9 @@ class RenderSpec:
     pre_goo_blobs: int = 6
     pre_goo_thresh: float = 0.5
     goo_seed: int = 0x607
+    pre_caustic: float = 0.0
+    pre_caustic_scale: float = 2.0
+    caustic_seed: int = 0xCA57
     liquid_progress: float | None = None
     glow_radius: float = 0.0
     glow_intensity: float = 0.0
@@ -175,6 +178,11 @@ class RenderSpec:
             pre_goo_thresh=float(0.5 if getattr(preset, "pre_goo_thresh", 0.5) is None
                                  else getattr(preset, "pre_goo_thresh", 0.5)),
             goo_seed=int(getattr(preset, "goo_seed", 0x607) or 0),
+            pre_caustic=float(getattr(preset, "pre_caustic", 0.0) or 0.0),
+            pre_caustic_scale=float(
+                2.0 if getattr(preset, "pre_caustic_scale", 2.0) is None
+                else getattr(preset, "pre_caustic_scale", 2.0)),
+            caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
             glow_radius=float(preset.glow_radius),
             glow_intensity=float(preset.glow_intensity),
@@ -327,6 +335,10 @@ class RenderSpec:
                 "goo_thresh": float(0.5 if getattr(self, "pre_goo_thresh", 0.5) is None
                                     else getattr(self, "pre_goo_thresh", 0.5)),
                 "goo_seed": int(getattr(self, "goo_seed", 0x607) or 0),
+                "caustic": float(getattr(self, "pre_caustic", 0.0) or 0.0),
+                "caustic_scale": float(2.0 if getattr(self, "pre_caustic_scale", 2.0) is None
+                                       else getattr(self, "pre_caustic_scale", 2.0)),
+                "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
             },
             "paste": {
                 "mode": str(getattr(self, "paste_mode", "off") or "off"),
@@ -396,6 +408,19 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             blobs=int(getattr(s, "pre_goo_blobs", 6) or 6),
             thresh=float(0.5 if _th is None else _th),
             seed=int(getattr(s, "goo_seed", 0x607) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
+    if float(getattr(s, "pre_caustic", 0.0) or 0.0) > 0:
+        from app.liquid_caustic import liquid_caustic
+
+        import numpy as _np
+
+        canvas = Image.fromarray(liquid_caustic(
+            _np.asarray(canvas),
+            amount=float(getattr(s, "pre_caustic", 0.0) or 0.0),
+            scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
+                        else getattr(s, "pre_caustic_scale", 2.0)),
+            seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:

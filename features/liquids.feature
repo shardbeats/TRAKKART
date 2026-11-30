@@ -13,3 +13,8 @@ Feature: LIQUID pre-dither effects
     Given a 48x48 gradient image
     When I goo twice with amount 0.6 and once with amount 0
     Then the 0.6 goos match and amount 0 is the input
+
+  Scenario: Caustic is deterministic and flat stays flat
+    Given a 48x48 gradient image
+    When I caustic twice with amount 0.6 and once on flat gray
+    Then the 0.6 caustics match and flat gray barely moves

@@ -50,3 +50,15 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic blob layout (same seed = same merge)",
              "Re-roll the blob layout",
              lambda: roll_seed(win, "spn_goo_seed", "Goo"))
+    hlab(g, "Caustic (water filaments):")
+    win.sld_caustic, _ = labeled_slider(win, g, "Caustic:", 0, 100, 0,
+                                        "Water-filament shimmer 0-1.0 (0 = off)",
+                                        div=100.0, unit="×")
+    win.sld_caustic_scale, _ = labeled_slider(
+        win, g, "Scale:", 5, 80, 20,
+        "Filament frequency 0.5-8.0 (low = broad webs, high = fine lace)",
+        div=10.0, unit="×")
+    seed_row(g, win, "spn_caustic_seed", "btn_caustic_dice", "Seed:", 0xCA57,
+             "Deterministic wave directions (same seed = same water)",
+             "Re-roll the wave directions",
+             lambda: roll_seed(win, "spn_caustic_seed", "Caustic"))

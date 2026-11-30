@@ -348,6 +348,25 @@ def goo_amount_ok(ctx):
     assert ctx["out_c"].tobytes() == _np.asarray(ctx["img"]).tobytes()
 
 
+@when("I caustic twice with amount 0.6 and once on flat gray")
+def caustic_amounts(ctx):
+    import numpy as _np
+
+    from app.liquid_caustic import liquid_caustic
+
+    arr = _np.asarray(ctx["img"])
+    flat = _np.full((48, 48, 3), 128, dtype=_np.uint8)
+    ctx["out_a"] = liquid_caustic(arr, 0.6, 2.0, 77, None)
+    ctx["out_b"] = liquid_caustic(arr, 0.6, 2.0, 77, None)
+    ctx["flat"] = liquid_caustic(flat, 1.0, 2.0, 77, None)
+
+
+@then("the 0.6 caustics match and flat gray barely moves")
+def caustic_amount_ok(ctx):
+    assert ctx["out_a"].tobytes() == ctx["out_b"].tobytes()
+    assert abs(float(ctx["flat"].mean()) - 128.0) < 2.0
+
+
 # -- motion.feature: still-image animation (no layers, no clip import) --
 @when("I apply snow drift twice with phase 0 and once with phase 3")
 def drift_phases(ctx):
