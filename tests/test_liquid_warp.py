@@ -114,3 +114,11 @@ def test_warp_metadata_roundtrip():
     p = Preset(name="x", pre_warp=12.0, pre_warp_scale=3.0, warp_seed=99)
     q = preset_from_metadata({"params": p.meta()})
     assert (q.pre_warp, q.pre_warp_scale, q.warp_seed) == (12.0, 3.0, 99)
+
+
+def test_warp_widgets_drive_params(window):
+    window.sld_warp.setValue(12)
+    window.sld_warp_scale.setValue(30)
+    window.spn_warp_seed.setValue(99)
+    p = window.current_params()
+    assert (p.pre_warp, p.pre_warp_scale, p.warp_seed) == (12, 3.0, 99)

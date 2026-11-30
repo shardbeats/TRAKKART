@@ -521,7 +521,6 @@ event-loop waits), Gherkin 52.
   stale prefs can no longer smuggle a morph mode into a mix export.
 
 ## v1.7 datamosh codec + segments + export hygiene
-
 ```
 C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments.py tests/test_export_hygiene.py tests/test_v17_release.py -q -p no:cacheprovider --no-cov
 ```
@@ -551,6 +550,19 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   (5) export a short MP4 from the dialog (software `libx264`, playable);
   (6) open a PNG, save a preset and reopen it from the portable
   folder (mosh seed/mode/size + hold/loop survive).
+
+## LIQUID effects (v2.16, E1: warp)
+
+```
+.venv\Scripts\python.exe -m pytest tests/test_liquid_warp.py -q -p no:cacheprovider --no-cov
+```
+
+- Warp off (0px) = byte-identical render; on = displaces with the seeded
+  field; loop closes (frac 0 == 1); still shows the peak (None == 0.25).
+- LIQUID page drives the preset (slider → current_params roundtrip);
+  Warp: displacement px + scale + seed. Old JSON without liquids keys loads
+  with defaults (0/2.0/seed).
+- GPU preview falls back to CPU when any liquid amount > 0 (no GPU code).
 
 ## Manual GUI checklist (before each release)
 

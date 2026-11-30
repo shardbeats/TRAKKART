@@ -161,6 +161,9 @@ def setup_control_panel(win, panel) -> None:
     morph = add_page("MORPH")
     P.build_morph_section(win, morph)
 
+    liquid = add_page("LIQUID")
+    P.build_liquid_section(win, liquid)
+
     motion = add_page("MOTION")
     P.build_video_section(win, motion)
     win._sync_motif_visibility()

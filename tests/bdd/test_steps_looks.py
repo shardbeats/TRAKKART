@@ -12,6 +12,7 @@ scenarios(
     "../../features/fx_stack.feature",
     "../../features/engines3.feature",
     "../../features/motion.feature",
+    "../../features/liquids.feature",
 )
 
 
@@ -306,6 +307,25 @@ def render_motif_both(ctx):
 @then("the two motif outputs differ")
 def motif_differs(ctx):
     assert list(ctx["out_a"].get_flattened_data()) != list(ctx["out_b"].get_flattened_data())
+
+
+# -- liquids.feature: LIQUID pre-dither effects (E1: warp) --
+@when("I warp twice with progress 0.3 and once with progress 1.3")
+def warp_fracs(ctx):
+    import numpy as _np
+
+    from app.liquid_warp import liquid_warp
+
+    arr = _np.asarray(ctx["img"])
+    ctx["out_a"] = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3)
+    ctx["out_b"] = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3)
+    ctx["out_c"] = liquid_warp(arr, 12.0, 2.0, 0x51A7, 1.3)
+
+
+@then("the 0.3 warps match and the loop closes")
+def warp_loop_ok(ctx):
+    assert ctx["out_a"].tobytes() == ctx["out_b"].tobytes()
+    assert ctx["out_a"].tobytes() == ctx["out_c"].tobytes()
 
 
 # -- motion.feature: still-image animation (no layers, no clip import) --

@@ -30,6 +30,7 @@ from app.ui.panels.studio import (
     build_ascii_section,
 )
 from app.ui.panels.animate import build_video_section
+from app.ui.panels.liquid import build_liquid_section
 from app.ui.panels.morph import build_morph_section
 from app.ui.panels.widgets import (
     labeled_slider,
@@ -59,6 +60,7 @@ __all__ = [
     "build_mosh_section",
     "build_drift_section",
     "build_morph_section",
+    "build_liquid_section",
     "build_grade_section",
     "build_tint_section",
     "build_texture_section",
