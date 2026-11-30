@@ -685,7 +685,7 @@ keep/cut.
     video path.
 Ops (not code): none — the build ships unsigned by decision (see below).
 
-### v2.16 — LIQUID effects (planned, reversible, owner-approved 2026-11-28)
+### v2.16 — LIQUID effects (DONE 2026-11-30, reversible, owner-approved 2026-11-28)
 
 Three pre-dither liquid looks with the current stack (Pillow+numpy,
 CPU, offline): `liquid_warp` (domain warp, ink/marble), `goo`
@@ -700,6 +700,14 @@ Prior art in `docs/research/liquids/`, design in
 `docs/superpowers/specs/2026-11-28-liquids-design.md`, plan in
 `docs/superpowers/plans/2026-11-28-liquids.md`. Order E1→E2→E3, each
 engine→wiring/UI→docs+gates green before the next.
+Shipped 2026-11-30 on branch `feat/liquids` (kept, not merged, not
+deleted): warp (`c6047c3`+`d87ded1`+`78c5063`), goo (`f722129`+`0ccc35b`),
+caustic (`e97066f`+`69cbd65`). Revert drill 2026-11-30 in a scratch
+worktree: `git revert -n 69cbd65 e97066f` (newest→oldest; the plan's
+oldest→newest order conflicts on the shared test file) applies clean —
+removed module errors only, `test_layout`+`test_presets` 26/26 green,
+goo/warp intact. Full gates green (`C:\venvs\dev`): quality 5/5,
+fuzzer 120 ok, flake8 0.
 
 ## 4. Decisions made (do not reopen without reason)
 

@@ -2,7 +2,19 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [Unreleased] — Relicense to GPL-3.0-only
+## [Unreleased] — Relicense to GPL-3.0-only + LIQUID effects (v2.16, rama `feat/liquids`)
+- LIQUID: tres deformaciones pre-dither reversibles con 0 = off cada una
+  (byte-idéntico apagado), deterministas (seed) y loop-perfect
+  (`RenderSpec.liquid_progress`; still = pico): `liquid_warp`
+  (domain-warp px + Scale 0.5-8× + Seed), `goo` (metaballs: lift 0-1 +
+  Blobs 1-24 + Merge + Seed) y `caustic` (filamentos de agua 0-1 +
+  Scale + Seed, multiplicativo para no reventar blancos).
+  Página LIQUID propia (patrón MORPH), receta en preset `pre_*` con
+  roundtrip + key-less defaults, fallback CPU en preview.
+  Pines: `tests/test_liquid_{warp,goo,caustic}.py` + `features/liquids.feature`.
+  Reversible por efecto (motores puros sin imports `app.*`, rama conservada);
+  drill de reversión E3 verificado 2026-11-30.
+- Gates 5/5, fuzzer 120 ok, flake8 0 (venv `C:\venvs\dev`).
 - License change (not retroactive): from commit b36653af0d14175b270d44424b99c5cd1830d5a6
   (2026-11-23) onward the code is GPL-3.0-only (`LICENSE`, `LICENSING.md`).
   Versions up to and including v1.7.0 remain MIT.
