@@ -73,12 +73,13 @@ solvers por un efecto decorativo de pines.
 - Flow-map (Valve 2010) es la técnica correcta si el movimiento
   vuelve: deriva real con loop por doble fase, sin solver.
 - `sheen_flow` entero = arcoíris viajero con loop gratis.
-- El hold debe congelar la IMAGEN, no el líquido (regla MORPH),
-  Y en cada junta, no solo al final: la junta del loop es imagen
-  limpia por construcción (`liquid_env = |sin(π·Speed·raw)|` en
-  `pipeline`, stills intactos) y el hold reparte copias del frame 0
-  (pausa antes de cada junta interior + pausa al final que enmascara
-  el wrap). Speed = nº de ráfagas con pausa limpia entre ellas.
-  Reportado por el dueño 2026-11-30 (dos rondas), pineado en
-  `test_liquid_joint_is_clean` + `test_hold_shows_clean_image` +
-  `test_hold_bursts_split_pauses`.
+- El hold debe congelar el PICO del líquido a mitad de cada ráfaga
+  (cruce ascendente de frac 0.25 = pico del still; copias justo después
+  del frame pico: vecinos casi-pico, cero pops), no la imagen limpia
+  ni solo al final: el movimiento viene en ráfagas (Speed) y ANTES de
+  completar cada ciclo se congela para apreciarlo y sigue. La junta
+  sigue limpia por construcción (`liquid_env = |sin(π·Speed·raw)|`)
+  para un wrap sin costura. Reportado por el dueño 2026-11-30 (tres
+  rondas: limpia → en cada junta → en el pico), pineado en
+  `test_liquid_joint_is_clean` + `test_mix_hold_freezes_peak` +
+  `test_hold_shows_peak_liquid` + `test_hold_bursts_split_pauses`.

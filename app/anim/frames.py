@@ -443,12 +443,11 @@ def gif_frames(
 
         out.append(frame)
 
-    # LIQUID hold (MORPH-style): still copies masking each motion joint.
-    # Interior joints (raw = j/bursts) get their pause inserted BEFORE the
-    # joint frame; the closing joint (frame 0, clean by construction) gets
-    # its pause appended at the END so the wrap lands clean -> clean.
-    # The loop plays in `liquid_speed` bursts with clean pauses between
-    # them so the image can be appreciated; transitions always win (cap).
+    # LIQUID hold (MORPH-style): freeze the PEAK frame(s) mid-cycle so the
+    # liquid can be appreciated, then motion resumes. Peaks = upward
+    # crossings of frac 0.25 (the still-peak) per traversal; copies go
+    # right AFTER the peak frame, so neighbors are near-peak: no pops.
+    # The closing joint stays clean (env 0) so the wrap needs no mask.
     # `fps` only sets hold durations here (dissolve/morph keep their own);
     # stills, batch and the clip path are untouched.
     hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
@@ -465,20 +464,27 @@ def gif_frames(
         if _bursts not in (1, 2, 3, 4):
             _bursts = 1
         total = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
-        raw_joints = sorted({min(n - 1, int(round(j * (n - 1) / _bursts)))
-                             for j in range(_bursts)})
-        interior = [ij for ij in raw_joints if ij != 0]
-        base, rem = divmod(total, len(interior) + 1)
-        per = {ij: base for ij in interior}
-        held = []
-        for i, frame in enumerate(out):
-            if i in per:
-                # Pause BEFORE the joint with the clean frame (out[0]
-                # has env exactly 0): the image rests, then motion resumes.
-                held.extend([out[0]] * per[i])
-            held.append(frame)
-        held.extend([out[0]] * (base + rem))
-        out = held
+        from app.liquid_fields import liquid_frac as _lf
+
+        _flow = str(getattr(preset, "pre_liquid_flow", "sine") or "sine")
+        peaks = []
+        _prev = None
+        for _i in range(n):
+            _e = _lf(float(_i) / float(n), flow=_flow, speed=_bursts)
+            if _prev is not None and _prev < 0.25 <= _e:
+                peaks.append(_i)
+            _prev = _e
+        if not peaks:
+            peaks = [n // 2]
+        if total > 0:
+            base, rem = divmod(total, len(peaks))
+            per = {p: base + (1 if k < rem else 0) for k, p in enumerate(peaks)}
+            held = []
+            for i, frame in enumerate(out):
+                held.append(frame)
+                if i in per:
+                    held.extend([frame] * per[i])
+            out = held
 
     if pp:
         out = _pingpong(out)

@@ -456,11 +456,11 @@ def hold_frames(ctx):
                              mode="both", fps=2)
 
 
-@then("I get 6 frames and the tail matches the head")
+@then("I get 6 frames and the peak frame is frozen")
 def hold_frames_ok(ctx):
     assert len(ctx["held"]) == 6
-    assert ctx["held"][4].tobytes() == ctx["held"][0].tobytes()
-    assert ctx["held"][5].tobytes() == ctx["held"][0].tobytes()
+    assert ctx["held"][2].tobytes() == ctx["held"][1].tobytes()
+    assert ctx["held"][3].tobytes() == ctx["held"][1].tobytes()
 
 
 # -- motion.feature: still-image animation (no layers, no clip import) --
