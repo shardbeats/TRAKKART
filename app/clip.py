@@ -361,11 +361,17 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
                                   dpi=dpi)
     # Full-random seeds (opt-in, one flag per engine): fresh field per
     # clip frame (video path). Stills keep the seeded peak.
+    # Warp + Rise re-rolls only the fast detail (twist_seed): the slow
+    # flow stays on the preset seed, stable and rising.
     from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
 
+    _warp_calm = float(getattr(preset, "pre_warp_rise", 0.0) or 0.0) > 0.0
     for _flag, _seed_attr in _RAND_SEEDS:
         if getattr(preset, _flag, False):
-            setattr(spec, _seed_attr, _random.randint(0, 999999))
+            if _seed_attr == "warp_seed" and _warp_calm:
+                setattr(spec, "twist_seed", _random.randint(0, 999999))
+            else:
+                setattr(spec, _seed_attr, _random.randint(0, 999999))
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env

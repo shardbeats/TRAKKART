@@ -74,6 +74,7 @@ class RenderSpec:
     pre_warp_rise: float = 0.0
     pre_warp_drift: float = 1.0
     pre_warp_twist: float = 1.0
+    twist_seed: int | None = None  # per-frame fast-detail seed (full random + Rise; never recipe/meta)
     pre_goo: float = 0.0
     pre_goo_blobs: int = 6
     pre_goo_thresh: float = 0.5
@@ -440,6 +441,8 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
                         else getattr(s, "pre_warp_drift", 1.0)),
             twist=float(1.0 if getattr(s, "pre_warp_twist", 1.0) is None
                         else getattr(s, "pre_warp_twist", 1.0)),
+            twist_seed=(None if getattr(s, "twist_seed", None) is None
+                        else int(getattr(s, "twist_seed"))),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:

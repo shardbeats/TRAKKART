@@ -19,6 +19,13 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   default 1.0 = look actual; recetas viejas intactas); `0,0` = identidad;
   `Rise=0` sigue ignorándolos (legacy byte-exacto). Pines en
   `tests/test_liquid_warp.py`.
+- v2.17: full-random calmado 2026-12-01 (a petición del dueño: el random
+  re-rolaba también el flujo lento y las masas se teletransportaban,
+  1.5–1.7× más salto inter-frame que seeded): con `Rise>0` el random solo
+  re-rola el detalle rápido (`twist_seed` por frame, nunca receta/meta) y
+  lo lento queda en la semilla del preset, estable y subiendo; `Twist`
+  manda cuánto baila; `Rise=0` random intacto. Pines en
+  `tests/test_liquid_warp.py` + `tests/test_liquid_mix.py`.
 - v2.17: turbulencia seeded en Warp 2026-11-30 (a petición del dueño;
   solo warp, goo/caustic intactos): el campo deforma su FORMA entre dos
   bakes seeded (peso `(1-cos(2π·frac))/2`, loop-perfect, determinista

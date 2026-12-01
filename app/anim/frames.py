@@ -331,11 +331,17 @@ def gif_frames(
         # Full-random seeds (opt-in, one flag per engine): a fresh field
         # every animated frame. Stills keep the seeded peak. NOT
         # loop-perfect, NOT reproducible: the tradeoff, documented.
+        # Warp + Rise re-rolls only the fast detail (twist_seed): the slow
+        # flow stays on the preset seed, stable and rising.
         from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
 
+        _warp_calm = float(getattr(preset, "pre_warp_rise", 0.0) or 0.0) > 0.0
         for _flag, _seed_attr in _RAND_SEEDS:
             if getattr(preset, _flag, False):
-                kwargs[_seed_attr] = _random.randint(0, 999999)
+                if _seed_attr == "warp_seed" and _warp_calm:
+                    kwargs["twist_seed"] = _random.randint(0, 999999)
+                else:
+                    kwargs[_seed_attr] = _random.randint(0, 999999)
         # Joint-clean envelope (MORPH-style, only when Hold is ON): 0 at
         # each motion joint (clean image, like assembled dissolve), 1
         # mid-interval. Hold 0 = OFF (env 1: engines run their native

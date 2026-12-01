@@ -82,9 +82,10 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic warp field (same seed = same marble)",
              "Re-roll the warp field",
              lambda: roll_seed(win, "spn_warp_seed", "Warp"))
-    random_checkbox(g, win, "chk_warp_random", "Full random (fresh field every frame)",
-                    "Opt-in chaos: each animated frame gets a new warp field. "
-                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
+    random_checkbox(g, win, "chk_warp_random", "Full random (fresh detail every frame)",
+                    "Opt-in: each animated frame re-rolls the fast detail "
+                    "(slow flow stays stable). NOT loop-perfect, NOT reproducible "
+                    "(still keeps the seeded peak).")
     hlab(g, "Goo (merging metaballs):")
     win.sld_goo, _ = labeled_slider(win, g, "Goo:", 0, 100, 0,
                                     "Mercury-merge lift 0-1.0 (0 = off)",

@@ -458,3 +458,41 @@ def test_liquid_random_flags_unified():
         assert b[1].tobytes() == c[1].tobytes()  # flows through the random module
         d = gif_frames(img, p, frames=4, mode="both", fps=2)
         assert d[1].tobytes() != b[1].tobytes()  # new run, new fields
+
+
+def test_warp_random_calm_twist_zero_matches_seeded():
+    # Full random + Rise re-rolls only the detail: with Twist 0 there is
+    # no detail, so random frames == seeded frames.
+    import random as _pyrandom
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    rnd = dict(pre_warp=16.0, pre_warp_rise=1.0, pre_warp_drift=0.5,
+               pre_warp_twist=0.0, warp_random=True)
+    _pyrandom.seed(7)
+    a = gif_frames(img, Preset(name="w", **rnd), frames=4, mode="both", fps=2)
+    b = gif_frames(img, Preset(name="w", **{k: v for k, v in rnd.items()
+                                            if k != "warp_random"}),
+                   frames=4, mode="both", fps=2)
+    assert [f.tobytes() for f in a] == [f.tobytes() for f in b]
+
+
+def test_warp_random_calm_reproducible_and_fresh():
+    import random as _pyrandom
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    p = Preset(name="w", pre_warp=16.0, pre_warp_rise=1.0, warp_random=True)
+    still = render_spec(img, RenderSpec.from_preset(p))
+    assert render_spec(img, RenderSpec.from_preset(p)).tobytes() == still.tobytes()
+    _pyrandom.seed(99)
+    b = gif_frames(img, p, frames=4, mode="both", fps=2)
+    _pyrandom.seed(99)
+    c = gif_frames(img, p, frames=4, mode="both", fps=2)
+    assert [f.tobytes() for f in b] == [f.tobytes() for f in c]
+    d = gif_frames(img, p, frames=4, mode="both", fps=2)
+    assert [f.tobytes() for f in d] != [f.tobytes() for f in b]
+    assert "twist_seed" not in RenderSpec.from_preset(p).meta()["liquids"]
