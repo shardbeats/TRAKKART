@@ -362,6 +362,8 @@ class RenderSpec:
                 "caustic_scale": float(2.0 if getattr(self, "pre_caustic_scale", 2.0) is None
                                        else getattr(self, "pre_caustic_scale", 2.0)),
                 "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+                "lava": float(getattr(self, "pre_lava", 0.0) or 0.0),
+                "lava_seed": int(getattr(self, "lava_seed", 0x1A6A) or 0),
                 "method": str(getattr(self, "liquid_method", "water") or "water"),
                 "flow": str(getattr(self, "liquid_flow", "sine") or "sine"),
                 "speed": int(getattr(self, "liquid_speed", 1) or 1),

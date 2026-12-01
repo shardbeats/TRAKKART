@@ -101,3 +101,13 @@ def test_lava_joint_is_clean():
     mid = render_spec(img, RenderSpec.from_preset(
         Preset(name="c", pre_lava=0.8), liquid_progress=0.25, liquid_env=1.0))
     assert mid.tobytes() != clean.tobytes()
+
+
+def test_lava_spec_meta_keeps_recipe():
+    # Review fix: RenderSpec.meta() must carry lava like Preset.meta() does,
+    # or the recipe silently reimports as pre_lava = 0.
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+    m = RenderSpec.from_preset(Preset(name="x", pre_lava=0.8, lava_seed=41)).meta()
+    assert m["liquids"]["lava"] == 0.8
+    assert m["liquids"]["lava_seed"] == 41
