@@ -71,6 +71,27 @@ def composite(base: np.ndarray, top: np.ndarray,
     return np.ascontiguousarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
+def remap_bilinear(arr: np.ndarray, oy: np.ndarray, ox: np.ndarray) -> np.ndarray:
+    """Bilinear resample of H×W×3 uint8 at (yy+oy, xx+ox), edge-clamped.
+
+    oy/ox are float H×W offsets in px. Pure numpy, no app.* imports.
+    """
+    h, w = int(arr.shape[0]), int(arr.shape[1])
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    sy = np.clip(yy + oy.astype(np.float32), 0.0, float(h) - 1.001)
+    sx = np.clip(xx + ox.astype(np.float32), 0.0, float(w) - 1.001)
+    y0 = sy.astype(np.int32)
+    x0 = sx.astype(np.int32)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    fy = (sy - y0)[..., None]
+    fx = (sx - x0)[..., None]
+    f = arr.astype(np.float32)
+    out = (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
+           + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx)
+    return np.ascontiguousarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 def liquid_frac(progress: float | None, flow: str = "sine",
                 speed: int = 1) -> float | None:
     """Envelope-mapped liquid phase. None -> None (engines render peak).

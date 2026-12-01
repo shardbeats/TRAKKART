@@ -15,6 +15,7 @@ from app.liquid_fields import (
     meniscus_edge,
     orbit_centers,
     phase_mask,
+    remap_bilinear,
     sample_blobs,
 )
 
@@ -105,3 +106,48 @@ def test_frac_sanitizes():
     assert liquid_frac(0.3, flow="swirl") == liquid_frac(0.3)
     assert liquid_frac(0.3, speed=7) == liquid_frac(0.3)
     assert liquid_frac(0.3, speed=0) == liquid_frac(0.3)
+
+
+def _grad_img(h=32, w=32):
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    v = ((xx + yy * 3) % 256).astype(np.uint8)
+    return np.stack([v, v, v], axis=-1)
+
+
+def test_remap_identity():
+    img = _grad_img()
+    z = np.zeros((32, 32), np.float32)
+    out = remap_bilinear(img, z, z)
+    assert out[:-1, :-1].tobytes() == img[:-1, :-1].tobytes()  # clamp toca el borde
+    assert np.abs(out.astype(np.int32) - img.astype(np.int32)).max() <= 1
+
+
+def test_remap_shift():
+    img = _grad_img()
+    one = np.ones((32, 32), np.float32)
+    out = remap_bilinear(img, one, one)
+    assert out.shape == (32, 32, 3) and out.dtype == np.uint8
+    assert (out[4, 4] == img[5, 5]).all()  # sample from below-right
+    assert (out[0, 0] == img[1, 1]).all()  # edge clamps, never wraps
+
+
+def test_remap_clamps_edges():
+    img = _grad_img()
+    big = np.full((32, 32), 1000.0, np.float32)
+    out = remap_bilinear(img, big, big)
+    assert out.shape == (32, 32, 3) and out.dtype == np.uint8
+    # far corner clamps to last pixel (±1 by the 1.001 margin blend)
+    assert np.abs(out.astype(np.int32) - img[-1, -1].astype(np.int32)).max() <= 1
+    neg = np.full((32, 32), -1000.0, np.float32)
+    assert (remap_bilinear(img, neg, neg) == img[0, 0]).all()
+
+
+def test_remap_subpixel_smooth():
+    img = _grad_img()
+    half = np.full((32, 32), 0.5, np.float32)
+    out = remap_bilinear(img, half, half)
+    a = img.astype(np.int32)
+    lo = np.minimum(a[4, 4], a[5, 5]).max()
+    hi = np.maximum(a[4, 4], a[5, 5]).max()
+    assert lo <= int(out[4, 4].max()) <= hi  # between neighbours, not nearest
+    assert not (out[4, 4] == img[4, 4]).all() or not (out[5, 5] == img[5, 5]).all()
