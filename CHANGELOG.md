@@ -14,12 +14,18 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong), `Speed`
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;
   `Length` derivado como en Hold-manda). Juntas limpias 2026-11-30:
-  envolvente `liquid_env = sin(π·raw)` a cero en la junta (imagen
-  limpia, como MORPH) y 1 a mitad del intervalo; el hold muestra la
+  envolvente de junta (cero en la junta = imagen limpia, como MORPH)
+  y 1 a mitad del intervalo, SOLO con Hold > 0 (Hold 0 = OFF: loop
+  nativo continuo sin juntas); el hold muestra la
   imagen limpia original en cada junta (pausa antes de cada junta
   interior + pausa al final que enmascara el wrap) para apreciarla
-  antes de completar cada ciclo; Speed = nº de ráfagas. Recetas `Water+Oil` (lente v2)
-  y `Motor` (película) APARCADAS 2026-11-30 por decisión del dueño
+  antes de completar cada ciclo. Refactor Hold 2026-11-30 (a peticion
+  del dueno): 0 = OFF estricto — sin envolvente (motores en loop nativo
+  continuo) ni frames extra; pausas solo donde la junta cae (casi-)exacta
+  en un frame (env <= 0.25), si no su parte se pliega a la pausa final
+  (sin pops en rejillas gruesas). Speed = numero de rafagas. Recetas
+  `Water+Oil` (lente v2) y `Motor` (pelicula) APARCADAS 2026-11-30 por
+  decision del dueno
   (nota `docs/superpowers/specs/2026-11-30-liquids-parked.md`):
   sin selector en UI; motores dormidos en `app/liquid_mix.py`.
   Toolkit compartido `app/liquid_fields.py` (goo refactorizado encima,

@@ -74,14 +74,14 @@ solvers por un efecto decorativo de pines.
   vuelve: deriva real con loop por doble fase, sin solver.
 - `sheen_flow` entero = arcoíris viajero con loop gratis.
 - El hold debe mostrar la IMAGEN original limpia, no el pico del líquido
-  (regla MORPH: la forma ensamblada es lo que se aprecia), en cada junta
-  y antes de completar cada ciclo: la junta es imagen limpia por
-  construcción (`liquid_env = |sin(π·Speed·raw)|`) y el hold reparte
-  copias del frame 0 (pausa antes de cada junta interior + pausa al
-  final que enmascara el wrap). Speed = nº de ráfagas con pausa limpia
-  entre ellas; con Speed 1 la pausa vive en la junta del loop (= entre
-  vueltas al ciclar). Congelar el pico a mitad de ráfaga se probó y se
-  descartó a petición del dueño 2026-11-30 (cuatro rondas: limpia →
-  en cada junta → pico → limpia). Pineado en
-  `test_liquid_joint_is_clean` + `test_mix_hold_appends_joint_stills` +
+  (regla MORPH), en cada junta y antes de completar cada ciclo, y 0 = OFF
+  estricto: con Hold 0 no hay envolvente (motores en loop nativo continuo,
+  sin descansos) ni frames extra. Refactor 2026-11-30: la envolvente y las
+  pausas viven y mueren con Hold; las pausas solo se colocan donde la junta
+  cae (casi-)exacta en un frame (env <= 0.25), si no su parte se pliega a
+  la pausa final — en rejillas gruesas ya no hay pops a mitad del movimiento
+  (ese era el "hold raro"). Congelar el pico se probó y descartó a petición
+  del dueño (rondas: limpia → en cada junta → pico → limpia → refactor OFF).
+  Pineado en `test_liquid_joint_is_clean` +
+  `test_mix_hold_appends_joint_stills` + `test_hold_zero_is_off` +
   `test_hold_shows_clean_image` + `test_hold_bursts_split_pauses`.

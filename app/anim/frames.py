@@ -293,6 +293,16 @@ def gif_frames(
 
     out: list[Image.Image] = []
     march_method = str(getattr(preset, "method", "bayer4"))
+    # LIQUID timeline (once per clip): strict 0=off — Hold 0 means OFF:
+    # no joint envelope, no extra frames, the engines run their native
+    # loop. Hold > 0 enables MORPH-style clean joints + dwell pauses.
+    try:
+        _spd = int(getattr(preset, "liquid_speed", 1) or 1)
+    except (TypeError, ValueError):
+        _spd = 1
+    if _spd not in (1, 2, 3, 4):
+        _spd = 1
+    _hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
     for i in range(n):
         progress = float(i) / float(n)
         if _env_on:
@@ -317,19 +327,18 @@ def gif_frames(
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
-        # Joint-clean envelope (MORPH-style): 0 at each motion joint
-        # (clean image, like assembled dissolve), 1 mid-interval. The
-        # loop plays in `speed` bursts with clean joints between them
-        # (speed 1 = legacy single burst). Raw uses i/(n-1) so the last
-        # sampled frame lands exactly on the closing joint. Stills untouched.
-        try:
-            _spd = int(getattr(preset, "liquid_speed", 1) or 1)
-        except (TypeError, ValueError):
-            _spd = 1
-        if _spd not in (1, 2, 3, 4):
-            _spd = 1
-        _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
-        kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
+        # Joint-clean envelope (MORPH-style, only when Hold is ON): 0 at
+        # each motion joint (clean image, like assembled dissolve), 1
+        # mid-interval. The loop plays in `speed` bursts with clean joints
+        # between them (speed 1 = legacy single burst). Raw uses i/(n-1)
+        # so the last sampled frame lands exactly on the closing joint.
+        # Hold 0 = OFF (env 1: engines run their native loop, no resting).
+        # Stills untouched.
+        if _hold_s <= 0.0:
+            kwargs["liquid_env"] = 1.0
+        else:
+            _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
+            kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)
@@ -443,44 +452,49 @@ def gif_frames(
 
         out.append(frame)
 
-    # LIQUID hold (MORPH-style): clean-image pauses at each motion joint so
-    # the original can be appreciated before the cycle completes. The loop
-    # plays in `liquid_speed` bursts (|sin(pi*Speed*raw)| joints); copies
-    # are the clean joint frame (out[0], env exactly 0): interior pauses go
-    # BEFORE their joint frame, the closing pause is appended at the END so
-    # the wrap lands clean -> clean (no pops: neighbors are near-clean).
-    # With Speed 1 the pause sits on the loop joint = between rounds when
-    # looped; raise Speed to 2-4 to see pauses between intervals.
+    # LIQUID hold (MORPH-style, only when Hold is ON): clean-image pauses
+    # at each motion joint so the original can be appreciated before the
+    # cycle completes. Copies are the clean joint frame (out[0], env
+    # exactly 0): interior pauses go BEFORE their joint frame, the closing
+    # pause is appended at the END so the wrap lands clean -> clean.
+    # A pause is only placed where a sampled frame lands (near-)exactly on
+    # the joint (env <= 0.25: neighbors are near-clean, no pops); on a
+    # coarse grid the share folds to the closing pause instead of popping
+    # mid-motion. With Speed 1 the pause sits on the loop joint = between
+    # rounds when looped; raise Speed to 2-4 for pauses between intervals.
     # `fps` only sets hold durations here (dissolve/morph keep their own);
-    # stills, batch and the clip path are untouched.
-    hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
+    # stills, batch and the clip path are untouched. Hold 0 = OFF above.
+    hold_s = _hold_s
     if hold_s > 0.0 and out:
         if fps is None:
             fps_v = int(getattr(preset, "gif_fps", 8) or 8) if preset is not None else 8
         else:
             fps_v = int(fps)
         fps_v = max(1, fps_v)
-        try:
-            _bursts = int(getattr(preset, "liquid_speed", 1) or 1)
-        except (TypeError, ValueError):
-            _bursts = 1
-        if _bursts not in (1, 2, 3, 4):
-            _bursts = 1
+        _bursts = _spd
         total = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
         raw_joints = sorted({min(n - 1, int(round(j * (n - 1) / _bursts)))
                              for j in range(_bursts)})
-        interior = [ij for ij in raw_joints if ij != 0]
-        base, rem = divmod(total, len(interior) + 1)
-        per = {ij: base for ij in interior}
-        held = []
-        for i, frame in enumerate(out):
-            if i in per:
-                # Pause BEFORE the joint with the clean frame (out[0]
-                # has env exactly 0): the image rests, then motion resumes.
-                held.extend([out[0]] * per[i])
-            held.append(frame)
-        held.extend([out[0]] * (base + rem))
-        out = held
+        per: dict[int, int] = {}
+        for ij in raw_joints:
+            if ij == 0:
+                continue
+            _jr = float(ij) / float(n - 1) if n > 1 else 0.0
+            if abs(math.sin(math.pi * _bursts * _jr)) <= 0.25:
+                per[ij] = 0
+        if total > 0:
+            base, rem = divmod(total, len(per) + 1)
+            for ij in per:
+                per[ij] = base
+            held = []
+            for i, frame in enumerate(out):
+                if i in per:
+                    # Pause BEFORE the joint with the clean frame (out[0]
+                    # has env exactly 0): the image rests, then motion resumes.
+                    held.extend([out[0]] * per[i])
+                held.append(frame)
+            held.extend([out[0]] * (base + rem))
+            out = held
 
     if pp:
         out = _pingpong(out)

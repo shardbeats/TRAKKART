@@ -394,8 +394,26 @@ def test_hold_shows_clean_image():
     assert a[4].tobytes() == b[0].tobytes()
 
 
+def test_hold_zero_is_off():
+    # Strict 0=off: Hold 0 adds no frames and enables no clean joints —
+    # the engines run their native loop (frame 0 shows liquid, not clean).
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    wet = Preset(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5,
+                 liquid_hold=0.0)
+    dry = Preset(name="d")
+    a = gif_frames(img, wet, frames=4, mode="both", fps=2)
+    b = gif_frames(img, dry, frames=4, mode="both", fps=2)
+    assert len(a) == 4
+    assert a[0].tobytes() != b[0].tobytes()
+
+
 def test_hold_bursts_split_pauses():
-    # Speed = burst count: clean pauses at every motion joint (0 and mid).
+    # Speed = burst count: clean pauses at each motion joint (0 and mid).
+    # 5 frames so the mid joint lands exactly on a sample (env 0); on a
+    # coarse grid the share folds to the closing pause instead (no pops).
     from PIL import Image as Img
     from app.anim.frames import gif_frames
     from app.presets import Preset
@@ -403,8 +421,8 @@ def test_hold_bursts_split_pauses():
     wet = Preset(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5,
                  liquid_speed=2, liquid_hold=1.0)
     dry = Preset(name="d")
-    a = gif_frames(img, wet, frames=4, mode="both", fps=2)
-    b = gif_frames(img, dry, frames=4, mode="both", fps=2)
-    assert len(a) == 6  # 4 transitions + 1 clean pause per joint
+    a = gif_frames(img, wet, frames=5, mode="both", fps=2)
+    b = gif_frames(img, dry, frames=5, mode="both", fps=2)
+    assert len(a) == 7  # 5 transitions + 1 clean pause per joint
     assert a[2].tobytes() == a[0].tobytes() == b[0].tobytes()  # mid pause
-    assert a[5].tobytes() == a[0].tobytes()  # end pause masks the wrap
+    assert a[6].tobytes() == a[0].tobytes()  # end pause masks the wrap

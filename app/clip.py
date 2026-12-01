@@ -346,10 +346,17 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
         _spd = 1
     if _spd not in (1, 2, 3, 4):
         _spd = 1
+    # Strict 0=off: Hold 0 = OFF (env 1, engines run their native loop);
+    # Hold > 0 enables MORPH-style clean joints (the GIF path adds dwells).
+    try:
+        _hs = float(getattr(preset, "liquid_hold", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        _hs = 0.0
+    _env = 1.0 if _hs <= 0.0 else abs(_math.sin(_math.pi * _spd * progress))
     spec = RenderSpec.from_preset(preset, phase=0,
                                   drift_progress=progress,
                                   liquid_progress=eprog,
-                                  liquid_env=abs(_math.sin(_math.pi * _spd * progress)),
+                                  liquid_env=_env,
                                   dpi=dpi)
     try:
         from app.envelopes import frame_values as _env_vals
