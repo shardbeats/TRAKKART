@@ -17,6 +17,15 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   conserva el pico seeded y OFF por defecto = byte-idéntico. Campos
   `warp_random` / `goo_random` / `caustic_random` (bool, default False)
   con roundtrip + key-less + BINDINGS.
+- v2.17: lava-vía-warp 2026-12-01 (a petición del dueño, revierte el motor
+  E4 del mismo día por duplicar a Goo): la lava es deformación ascendente
+  con warp, sin brillo ni cera — `liquid_warp` gana `Rise` 0–1 (receta
+  `pre_warp_rise`, slider Rise en la sección Warp): atenúa dx, amplifica
+  dy y hace scroll vertical con wrap (1 vuelta por loop, loop-perfect);
+  `Rise=0` es el warp legacy byte-exacto. Se borran `app/liquid_lava.py`,
+  `sample_lava`/`rise_centers`, receta `pre_lava`/`lava_seed`/`lava_random`,
+  sección Lava y `tests/test_liquid_lava.py` (los exports viejos con claves
+  lava cargan defaults). Pines en `tests/test_liquid_warp.py`.
 - v2.17: motor LAVA 2026-12-01 (a petición del dueño, diseño aprobado):
   convección estilo lámpara (12 blobs con satélites que suben/bajan en
   elipses verticales y se funden/separan + calor abajo, solo luminancia)
