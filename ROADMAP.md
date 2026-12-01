@@ -1464,3 +1464,41 @@ orquestando; `theme.qss` unica fuente de tokens; nada entra a
 Estado: DONE nov-2026 (Fases A-D implementadas). Commit: UI + a11y §12.
 Gates: suite rapida verde + flake8 0 + fuzzer 120 casos + `test_layout` verde.
  pins: `tests/test_ui_a11y.py` (8: foco/teclado/buddies/contraste/estados).
+
+### Fase E — a11y follow-ups (pendiente, tras LIQUID; sin GO no hay codigo)
+
+Gaps medidos dic-2026 sobre `feat/liquids` (grep, cero `accessibleName`/
+`accessibleDescription` en `app/`; `PreviewCanvas` sin `keyPressEvent`,
+solo `wheelEvent`; `_video_playing=True` por defecto; sin atajo de
+play/pausa): la Fase A dejo `buddy` + foco + contraste disabled, esto
+es lo que falta para teclado + lector + movimiento reducido.
+
+- [ ] E1 — Nombres accesibles en constructores compartidos (S).
+  `labeled_slider`/`mini_slider`/`seed_row`/`spin_row` + barra de video
+  + canvas: `accessibleName` (= etiqueta visible) +
+  `accessibleDescription` (= tooltip). Un cambio en 2-3 builders cubre
+  los ~40 sliders (incl. Rise/Drift/Twist). Pin: `test_ui_a11y.py` +N
+  (recorrer widgets y exigir nombre no vacio).
+- [ ] E2 — Canvas operable por teclado (S/M). `PreviewCanvas`
+  `StrongFocus` + `keyPressEvent`: `+`/`-` zoom, `0` fit, flechas pan;
+  `accessibleName` "Vista previa del resultado". Hoy todo es raton.
+  Pin: eventos de teclado offscreen (zoom/pan cambian, foco visible).
+- [ ] E3 — Atajo Play/Pausa + no-autoplay con movimiento reducido (S).
+  Accion `video_playpause` en el registry (editable, sugerido `P`);
+  con `TRAKKART_REDUCED_MOTION=1`, Animate arranca pausado en el primer
+  frame (WCAG 2.2.2: pausar/detener). Cubre el boton junto al timeline.
+  Pin: toggle por atajo + arranque pausado con env.
+- [ ] E4 — Guardia fotosensible (S, solo informa, no limita).
+  `march`/`hue` a >=30fps a pantalla casi completa pueden pasar de
+  3 flashes/s (WCAG 2.3.1): una linea honesta en status + nota en
+  MANUAL cuando se da el caso. Sin auto-limites (el dueno manda en
+  el motion). Pin: hint visible con modo+fps dados.
+- [ ] E5 — Re-auditoria de contraste por tema (S, medicion).
+  §12 midio disabled en Dark; falta pasar Dark/Light/Handheld/Pink
+  por la misma vara (incl. `subtitleLabel` gris) con script
+  (parse QSS + ratios), no a ojo. Pin: script + umbrales en test.
+
+Reglas: sin tocar renders/export/batch/CLI; `MainWindow` sigue
+orquestando; `theme.qss` unica fuente de tokens; nada entra a
+`requirements.txt`. Fuera de alcance: rewrite web, nuevos icon packs
+(eso es §11 S3), GPU (eso es §10 4b).
