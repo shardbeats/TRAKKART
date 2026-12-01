@@ -17,6 +17,12 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   conserva el pico seeded y OFF por defecto = byte-idéntico. Campos
   `warp_random` / `goo_random` / `caustic_random` (bool, default False)
   con roundtrip + key-less + BINDINGS.
+- v2.17: motor LAVA 2026-12-01 (a petición del dueño, diseño aprobado):
+  convección estilo lámpara (12 blobs con satélites que suben/bajan en
+  elipses verticales y se funden/separan + calor abajo, solo luminancia)
+  como 4º efecto water (`pre_lava` 0–1, `lava_seed`, `lava_random`);
+  determinista, loop-perfect, still = pico, 0 = off; respeta el aparcado
+  (sin selector). Pines en `tests/test_liquid_lava.py` + tabla random.
 - v2.17: UI MOTION simplificada 2026-12-01 (a petición del dueño): solo
   Length a la vista (FPS interno fijo; Frames oculto salvo en
   dissolve/morph donde es presupuesto de transición) y fuera el readout

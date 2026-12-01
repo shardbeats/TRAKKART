@@ -81,6 +81,14 @@ def test_lava_hook_off_is_legacy():
         Preset(name="b", pre_lava=0.0))).tobytes()
 
 
+def test_lava_widgets_drive_params(window):
+    window.sld_lava.setValue(80)
+    window.spn_lava_seed.setValue(42)
+    window.chk_lava_random.setChecked(True)
+    p = window.current_params()
+    assert (p.pre_lava, p.lava_seed, p.lava_random) == (0.8, 42, True)
+
+
 def test_lava_joint_is_clean():
     from PIL import Image as Img
     from app.pipeline import RenderSpec, render_spec
