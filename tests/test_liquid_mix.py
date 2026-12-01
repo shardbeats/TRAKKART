@@ -19,7 +19,8 @@ def _recipe(**over):
     d = dict(WATER_OIL)
     d.update(over)
     amount = d.pop("amount")
-    return amount, d
+    kw = {k: d[k] for k in ("blobs", "thresh", "edge")}  # optics stay frozen in the module recipe
+    return amount, kw
 
 
 def test_mix_zero_is_identity():
@@ -207,3 +208,65 @@ def test_mix_widgets_drive_params(window):
     p = window.current_params()
     assert (p.liquid_method, p.pre_liquid_flow, p.liquid_speed,
             p.liquid_hold, p.mix_seed) == ("water_oil", "pingpong", 3, 1.5, 41)
+
+
+def test_mix_oil_seed_disables_on_water(window):
+    window.cmb_liquid_method.setCurrentText("water_oil")
+    assert window.spn_mix_seed.isEnabled()
+    assert window.btn_mix_dice.isEnabled()
+    window.cmb_liquid_method.setCurrentText("water")
+    assert not window.spn_mix_seed.isEnabled()
+    assert not window.btn_mix_dice.isEnabled()
+    window.spn_mix_seed.setValue(41)  # params survive the grey-out
+    assert window.current_params().mix_seed == 41
+
+
+def test_lens_keys_frozen():
+    import app.liquid_mix as mx
+
+    assert (mx.WATER_OIL["k"], mx.WATER_OIL["slope"], mx.WATER_OIL["f0"],
+            mx.WATER_OIL["glint_pow"], mx.WATER_OIL["glint_gain"]) == \
+        (18.0, 3.0, 0.05, 180.0, 1.2)
+
+
+def test_lens_refracts(monkeypatch):
+    import app.liquid_mix as mx
+
+    arr = _img(64, 64)
+    amount, kw = _recipe()
+    bent = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    monkeypatch.setitem(mx.WATER_OIL, "k", 0.0)
+    flat = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    assert bent.tobytes() != flat.tobytes()
+    diff = np.abs(bent.astype(np.int32) - flat.astype(np.int32)).mean()
+    assert diff > 1.0  # k displaces pixels inside the mask
+
+
+def test_lens_glint_present():
+    arr = _img(64, 64)
+    amount, kw = _recipe()
+    out = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    assert int((out == 255).sum()) > 0
+
+
+def test_lens_no_tint():
+    gray = np.full((48, 48, 3), 128, dtype=np.uint8)
+    amount, kw = _recipe()
+    out = liquid_mix(gray, amount, progress=None, seed=21, **kw)
+    assert (out[..., 0] == out[..., 1]).all()
+    assert (out[..., 1] == out[..., 2]).all()
+
+
+def test_lens_budget():
+    import time
+
+    arr = _img(64, 64)
+    amount, kw = _recipe()
+    ts = []
+    for _ in range(3):
+        t0 = time.perf_counter()
+        liquid_mix(arr, amount, progress=0.125, seed=21, **kw)
+        ts.append(time.perf_counter() - t0)
+    med = sorted(ts)[1]
+    print(f"\nlens 64x64 median: {med * 1000:.1f} ms")
+    assert med < 2.0
