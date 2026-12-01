@@ -265,6 +265,55 @@ def test_warp_gains_nonsquare():
     assert out.shape == arr.shape and out.dtype == np.uint8
 
 
+def test_warp_twist_seed_none_is_current():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0, twist_seed=None)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_twist_seed_deterministic_and_varies():
+    arr = _img()
+    kw = dict(amount_px=12.0, scale=2.0, seed=0x51A7, progress=0.3, rise=1.0)
+    a = liquid_warp(arr, twist_seed=11, **kw)
+    b = liquid_warp(arr, twist_seed=11, **kw)
+    c = liquid_warp(arr, twist_seed=22, **kw)
+    d = liquid_warp(arr, **kw)
+    assert a.tobytes() == b.tobytes()
+    assert c.tobytes() not in (a.tobytes(), d.tobytes())
+
+
+def test_warp_twist_seed_coerces():
+    arr = _img()
+    kw = dict(amount_px=12.0, scale=2.0, seed=0x51A7, progress=0.3, rise=1.0)
+    assert (liquid_warp(arr, twist_seed="11", **kw).tobytes()
+            == liquid_warp(arr, twist_seed=11, **kw).tobytes())
+
+
+def test_warp_twist_seed_ignored_when_rise_zero():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0, twist_seed=99)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_slow_stable_jumps_less_than_fresh():
+    import numpy as np
+    from PIL import Image as Img, ImageDraw as Draw
+    img = Img.new("RGB", (128, 128), (18, 20, 34))
+    d = Draw.Draw(img)
+    d.ellipse([30, 30, 80, 80], fill=(200, 90, 60))
+    d.ellipse([70, 65, 110, 105], fill=(70, 160, 140))
+    arr = np.asarray(img)
+    kw = dict(amount_px=16.0, scale=2.0, seed=0x51A7, rise=1.0, drift=0.5, twist=0.3)
+    stable = [liquid_warp(arr, progress=f, twist_seed=s, **kw) for f, s in ((0.3, 11), (0.35, 22))]
+    kwf = dict(kw)
+    del kwf["seed"]
+    fresh = [liquid_warp(arr, progress=f, seed=s, **kwf) for f, s in ((0.3, 11), (0.35, 22))]
+    dj = lambda pair: np.abs(pair[1].astype(np.int16) - pair[0].astype(np.int16)).mean()  # noqa: E731
+    assert dj(stable) < dj(fresh)
+
+
 def test_warp_gains_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_drift=0.4, pre_warp_twist=0.6)

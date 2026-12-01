@@ -85,7 +85,8 @@ def _noise_smooth(h: int, w: int, cells: int, seed: int,
 
 def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
                 progress: float | None, rise: float = 0.0,
-                drift: float = 1.0, twist: float = 1.0) -> np.ndarray:
+                drift: float = 1.0, twist: float = 1.0,
+                twist_seed: int | None = None) -> np.ndarray:
     """Domain-warp arr (H×W×3 uint8). 0 px = identity.
 
     rise 0-1 adds upward lava drift: dx attenuates, dy amplifies, and the
@@ -98,6 +99,9 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
     drift 0-1 scales the slow rising flow (1.0 = full); twist 0-1 scales
     the fast twisting detail (1.0 = full). Both default to 1.0 (current
     look); 0,0 is identity. Ignored when rise=0.
+    twist_seed is an optional separate seed for the fast detail only (full
+    random keeps the slow flow stable and re-rolls the detail per frame).
+    None (default) = seed, i.e. current look.
     """
     if not amount_px:
         return arr
@@ -134,11 +138,17 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
             sdx = np.roll(sdx, shift, axis=0)
             sdy = np.roll(sdy, shift, axis=0)
         # Fast: fine detail that twists gently (same A<->B morph as legacy).
+        # twist_seed (full random) re-rolls only the detail: the slow flow
+        # above stays on seed, stable and rising.
+        try:
+            _ts = int(seed) if twist_seed is None else int(float(twist_seed))
+        except (TypeError, ValueError):
+            _ts = int(seed)
         blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
-        tdxa = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x11)
-        tdxb = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x22)
-        tdya = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x33)
-        tdyb = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x44)
+        tdxa = _noise_smooth(h, w, cells * 2, _ts ^ 0x11)
+        tdxb = _noise_smooth(h, w, cells * 2, _ts ^ 0x22)
+        tdya = _noise_smooth(h, w, cells * 2, _ts ^ 0x33)
+        tdyb = _noise_smooth(h, w, cells * 2, _ts ^ 0x44)
         tdx = tdxa + (tdxb - tdxa) * blend
         tdy = tdya + (tdyb - tdya) * blend
         dx = sdx * (0.35 * drift) + tdx * (0.25 * twist)
