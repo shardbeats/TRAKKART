@@ -166,6 +166,36 @@ def test_warp_rise_none_is_peak():
     assert a.tobytes() == b.tobytes()
 
 
+def test_smooth_field_tiles_vertically():
+    from app.liquid_warp import _noise_smooth
+    f = _noise_smooth(64, 64, 4, 0x51A7, tileable_y=True)
+    assert f[0].tobytes() == f[-1].tobytes()
+
+
+def test_warp_rise_deterministic():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_rise_clamps():
+    arr = _img()
+    assert (liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=2.0).tobytes()
+            == liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0).tobytes())
+    assert (liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=-0.5).tobytes()
+            == liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0).tobytes())
+    assert (liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=float("nan")).tobytes()
+            == liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0).tobytes())
+
+
+def test_warp_rise_nonsquare():
+    import numpy as np
+    arr = np.random.default_rng(3).integers(0, 256, (48, 32, 3)).astype(np.uint8)
+    out = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0)
+    assert out.shape == arr.shape and out.dtype == np.uint8
+
+
 def test_warp_rise_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)

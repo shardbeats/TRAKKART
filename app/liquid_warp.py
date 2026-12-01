@@ -17,6 +17,8 @@ import math
 
 import numpy as np
 
+from app.liquid_fields import remap_bilinear
+
 
 def _value_noise(h: int, w: int, scale: float, seed: int) -> np.ndarray:
     """Seeded value noise in [-1, 1], bilinear upsampled to HxW."""
@@ -50,6 +52,37 @@ def _warp_field(h: int, w: int, scale: float, seed: int) -> tuple[np.ndarray, np
 FIELD_B_XOR = 0x5BD1
 
 
+def _fade5(t: np.ndarray) -> np.ndarray:
+    """Quintic smootherstep fade (zero 1st/2nd derivatives at lattice bounds)."""
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
+def _noise_smooth(h: int, w: int, cells: int, seed: int,
+                  tileable_y: bool = False) -> np.ndarray:
+    """Seeded value noise in [-1, 1] with quintic interpolation.
+
+    Calm-warp path only (legacy `_value_noise` stays bilinear and untouched).
+    `tileable_y` wraps the lattice vertically (last coarse row = first) so a
+    rolled field has no seam: row 0 and row h-1 are bit-identical.
+    """
+    rng = np.random.default_rng(int(seed))
+    gh = max(2, int(round(cells * h / max(w, 1))))
+    gw = max(2, cells)
+    coarse = rng.random((gh + 1, gw + 1)) * 2.0 - 1.0
+    if tileable_y:
+        coarse[gh, :] = coarse[0, :]
+    ys = np.linspace(0.0, float(gh), h)
+    xs = np.linspace(0.0, float(gw), w)
+    y0 = np.clip(ys.astype(int), 0, gh - 1)
+    x0 = np.clip(xs.astype(int), 0, gw - 1)
+    fy = _fade5(ys - y0)[:, None]
+    fx = _fade5(xs - x0)[None, :]
+    return ((coarse[y0][:, x0] * (1.0 - fy) * (1.0 - fx)
+             + coarse[y0][:, x0 + 1] * (1.0 - fy) * fx
+             + coarse[y0 + 1][:, x0] * fy * (1.0 - fx)
+             + coarse[y0 + 1][:, x0 + 1] * fy * fx)).astype(np.float32)
+
+
 def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
                 progress: float | None, rise: float = 0.0) -> np.ndarray:
     """Domain-warp arr (H×W×3 uint8). 0 px = identity.
@@ -57,27 +90,50 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
     rise 0-1 adds upward lava drift: dx attenuates, dy amplifies, and the
     baked field scrolls up one frame per loop (np.roll with wrap:
     loop-perfect). rise=0 runs the legacy path exactly.
+    rise>0 runs the calm path instead: quintic smooth noise, two speeds
+    (slow low-frequency field rises, fast detail twists gently), tileable
+    lattice so the roll has no seam, bilinear resample. Same envelope and
+    joints as legacy (amp sin, still = peak at frac 0.25).
     """
     if not amount_px:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    rise = max(0.0, min(1.0, float(rise or 0.0)))
+    try:
+        _r = float(rise or 0.0)
+    except (TypeError, ValueError):
+        _r = 0.0
+    rise = 0.0 if math.isnan(_r) else max(0.0, min(1.0, _r))
     frac = 0.25 if progress is None else float(progress)
     amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
         return arr
+    if rise > 0.0:
+        cells = max(2, int(round(float(scale) * 4.0)))
+        # Slow: low frequency masses that rise (tileable so the roll is seamless).
+        sdx = _noise_smooth(h, w, max(2, cells // 2), int(seed), tileable_y=True)
+        sdy = _noise_smooth(h, w, max(2, cells // 2), int(seed) ^ 0x9E37,
+                            tileable_y=True)
+        shift = -int(round((frac % 1.0) * h))
+        if shift:
+            sdx = np.roll(sdx, shift, axis=0)
+            sdy = np.roll(sdy, shift, axis=0)
+        # Fast: fine detail that twists gently (same A<->B morph as legacy).
+        blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
+        tdxa = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x11)
+        tdxb = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x22)
+        tdya = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x33)
+        tdyb = _noise_smooth(h, w, cells * 2, int(seed) ^ 0x44)
+        tdx = tdxa + (tdxb - tdxa) * blend
+        tdy = tdya + (tdyb - tdya) * blend
+        dx = sdx * 0.35 + tdx * 0.25
+        dy = sdy * 1.6 + tdy * 0.25
+        return remap_bilinear(arr, dy * float(amount_px) * amp,
+                              dx * float(amount_px) * amp)
     dxa, dya = _warp_field(int(h), int(w), float(scale), int(seed))
     dxb, dyb = _warp_field(int(h), int(w), float(scale), int(seed) ^ FIELD_B_XOR)
     blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
     dx = dxa + (dxb - dxa) * blend
     dy = dya + (dyb - dya) * blend
-    if rise > 0.0:
-        dx = dx * (1.0 - 0.7 * rise)
-        dy = dy * (1.0 + 1.5 * rise)
-        shift = -int(round((frac % 1.0) * h))
-        if shift:
-            dx = np.roll(dx, shift, axis=0)
-            dy = np.roll(dy, shift, axis=0)
     yy, xx = np.mgrid[0:h, 0:w]
     sy = np.clip(np.round(yy + dy * amount_px * amp), 0, h - 1).astype(int)
     sx = np.clip(np.round(xx + dx * amount_px * amp), 0, w - 1).astype(int)
