@@ -209,6 +209,62 @@ def test_warp_rise_edge_fade():
     assert diff[-2:].mean() < center * 0.15
 
 
+def test_warp_gains_default_is_current():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0, drift=1.0, twist=1.0)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_gains_zero_is_identity():
+    arr = _img()
+    out = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0, drift=0.0, twist=0.0)
+    assert out.tobytes() == arr.tobytes()
+
+
+def test_warp_drift_scales_output():
+    arr = _img()
+    kw = dict(amount_px=12.0, scale=2.0, seed=0x51A7, progress=0.3, rise=1.0, twist=1.0)
+    full = liquid_warp(arr, drift=1.0, **kw)
+    half = liquid_warp(arr, drift=0.5, **kw)
+    none = liquid_warp(arr, drift=0.0, **kw)
+    assert half.tobytes() not in (full.tobytes(), none.tobytes())
+
+
+def test_warp_twist_scales_output():
+    arr = _img()
+    kw = dict(amount_px=12.0, scale=2.0, seed=0x51A7, progress=0.3, rise=1.0, drift=1.0)
+    full = liquid_warp(arr, twist=1.0, **kw)
+    half = liquid_warp(arr, twist=0.5, **kw)
+    none = liquid_warp(arr, twist=0.0, **kw)
+    assert half.tobytes() not in (full.tobytes(), none.tobytes())
+
+
+def test_warp_gains_clamps():
+    arr = _img()
+    kw = dict(amount_px=12.0, scale=2.0, seed=0x51A7, progress=0.3, rise=1.0)
+    assert (liquid_warp(arr, drift=2.0, twist=1.0, **kw).tobytes()
+            == liquid_warp(arr, drift=1.0, twist=1.0, **kw).tobytes())
+    assert (liquid_warp(arr, drift=1.0, twist=-1.0, **kw).tobytes()
+            == liquid_warp(arr, drift=1.0, twist=0.0, **kw).tobytes())
+    assert (liquid_warp(arr, drift=float("nan"), twist=1.0, **kw).tobytes()
+            == liquid_warp(arr, drift=1.0, twist=1.0, **kw).tobytes())
+
+
+def test_warp_rise_zero_ignores_gains():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=0.0, drift=0.2, twist=0.3)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_gains_nonsquare():
+    import numpy as np
+    arr = np.random.default_rng(3).integers(0, 256, (48, 32, 3)).astype(np.uint8)
+    out = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.3, rise=1.0, drift=0.5, twist=0.5)
+    assert out.shape == arr.shape and out.dtype == np.uint8
+
+
 def test_warp_rise_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)
