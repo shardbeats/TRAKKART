@@ -317,9 +317,19 @@ def gif_frames(
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
-        # Joint-clean envelope (MORPH-style): 0 at the loop joint (clean
-        # image, like assembled dissolve), 1 mid-loop. Stills untouched.
-        kwargs["liquid_env"] = math.sin(math.pi * progress)
+        # Joint-clean envelope (MORPH-style): 0 at each motion joint
+        # (clean image, like assembled dissolve), 1 mid-interval. The
+        # loop plays in `speed` bursts with clean joints between them
+        # (speed 1 = legacy single burst). Raw uses i/(n-1) so the last
+        # sampled frame lands exactly on the closing joint. Stills untouched.
+        try:
+            _spd = int(getattr(preset, "liquid_speed", 1) or 1)
+        except (TypeError, ValueError):
+            _spd = 1
+        if _spd not in (1, 2, 3, 4):
+            _spd = 1
+        _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
+        kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)
@@ -433,10 +443,14 @@ def gif_frames(
 
         out.append(frame)
 
-    # LIQUID hold (MORPH-style): still copies of the loop-joint frame
-    # (out[0], progress 0 closes the loop). `fps` only sets hold
-    # durations here (dissolve/morph keep their own); stills, batch and
-    # the clip path are untouched. Transitions always win (cap).
+    # LIQUID hold (MORPH-style): still copies masking each motion joint.
+    # Interior joints (raw = j/bursts) get their pause inserted BEFORE the
+    # joint frame; the closing joint (frame 0, clean by construction) gets
+    # its pause appended at the END so the wrap lands clean -> clean.
+    # The loop plays in `liquid_speed` bursts with clean pauses between
+    # them so the image can be appreciated; transitions always win (cap).
+    # `fps` only sets hold durations here (dissolve/morph keep their own);
+    # stills, batch and the clip path are untouched.
     hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
     if hold_s > 0.0 and out:
         if fps is None:
@@ -444,8 +458,27 @@ def gif_frames(
         else:
             fps_v = int(fps)
         fps_v = max(1, fps_v)
-        h = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
-        out.extend([out[0]] * h)
+        try:
+            _bursts = int(getattr(preset, "liquid_speed", 1) or 1)
+        except (TypeError, ValueError):
+            _bursts = 1
+        if _bursts not in (1, 2, 3, 4):
+            _bursts = 1
+        total = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
+        raw_joints = sorted({min(n - 1, int(round(j * (n - 1) / _bursts)))
+                             for j in range(_bursts)})
+        interior = [ij for ij in raw_joints if ij != 0]
+        base, rem = divmod(total, len(interior) + 1)
+        per = {ij: base for ij in interior}
+        held = []
+        for i, frame in enumerate(out):
+            if i in per:
+                # Pause BEFORE the joint with the clean frame (out[0]
+                # has env exactly 0): the image rests, then motion resumes.
+                held.extend([out[0]] * per[i])
+            held.append(frame)
+        held.extend([out[0]] * (base + rem))
+        out = held
 
     if pp:
         out = _pingpong(out)

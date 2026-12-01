@@ -8,8 +8,9 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;
   `Length` derivado como en Hold-manda). Juntas limpias 2026-11-30:
   envolvente `liquid_env = sin(π·raw)` a cero en la junta (imagen
-  limpia, como MORPH) y 1 a mitad del loop; el hold congela la
-  imagen limpia, no el líquido. Recetas `Water+Oil` (lente v2)
+  limpia, como MORPH) y 1 a mitad del intervalo; el hold congela la
+  imagen limpia (copias del frame 0) en cada junta — Speed = nº de
+  ráfagas con pausa limpia entre ellas —, no el líquido. Recetas `Water+Oil` (lente v2)
   y `Motor` (película) APARCADAS 2026-11-30 por decisión del dueño
   (nota `docs/superpowers/specs/2026-11-30-liquids-parked.md`):
   sin selector en UI; motores dormidos en `app/liquid_mix.py`.
