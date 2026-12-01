@@ -60,6 +60,38 @@ def orbit_centers(centers: np.ndarray, phi: np.ndarray,
     return centers + np.stack([np.sin(ang), np.cos(ang)], axis=1) * orb
 
 
+def sample_lava(h: int, w: int, n: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Lava blob layout: centers (yx), mixed radii, orbit phases.
+
+    Deterministic per seed. 70% mid blobs (0.06-0.14 of the short side)
+    + 30% small satellites (0.02-0.05) that split off and re-merge.
+    """
+    rng = np.random.default_rng(int(seed))
+    cy = rng.uniform(0.0, float(h), size=n)
+    cx = rng.uniform(0.0, float(w), size=n)
+    base = float(min(h, w))
+    small = rng.random(size=n) < 0.3
+    r = np.where(small, rng.uniform(0.02, 0.05, size=n),
+                 rng.uniform(0.06, 0.14, size=n)) * base
+    phi = rng.uniform(0.0, 2.0 * math.pi, size=n)
+    return np.stack([cy, cx], axis=1), r, phi
+
+
+def rise_centers(centers: np.ndarray, phi: np.ndarray,
+                 hw_min: float, frac: float) -> np.ndarray:
+    """Buoyancy loop: near-vertical ellipses, 1 cycle per loop.
+
+    y travels 18% of the frame (rise/fall), x only 4%: blobs going up
+    meet blobs coming down and merge/split via the shared blob field.
+    Loop-perfect by construction (integer cycles in frac; frac wraps so
+    1.0 is bit-identical to 0.0).
+    """
+    t = 2.0 * math.pi * (float(frac) % 1.0) + phi
+    dy = 0.18 * float(hw_min) * np.sin(t)
+    dx = 0.04 * float(hw_min) * np.sin(t + math.pi / 2.0)
+    return centers + np.stack([dy, dx], axis=1)
+
+
 def phase_mask(phase: np.ndarray, thresh: float) -> np.ndarray:
     """Oil coverage mask in [0, 1]: full above thresh, feather 0.15 below."""
     return np.clip((phase.astype(np.float32) - (float(thresh) - 0.1)) / 0.15, 0.0, 1.0)
