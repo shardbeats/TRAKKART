@@ -424,27 +424,9 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
                                       amount=float(s.drift_amount), progress=pos,
                                       seed=int(getattr(s, "drift_seed", 0xD81F) or 0),
                                       loops=1.0)
-    if float(getattr(s, "pre_warp", 0.0) or 0.0) > 0:
-        from app.liquid_warp import liquid_warp
-
-        import numpy as _np
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_warp(
-            _np.asarray(canvas),
-            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
-            scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
-            seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
-            rise=float(getattr(s, "pre_warp_rise", 0.0) or 0.0),
-            drift=float(1.0 if getattr(s, "pre_warp_drift", 1.0) is None
-                        else getattr(s, "pre_warp_drift", 1.0)),
-            twist=float(1.0 if getattr(s, "pre_warp_twist", 1.0) is None
-                        else getattr(s, "pre_warp_twist", 1.0)),
-            twist_seed=(None if getattr(s, "twist_seed", None) is None
-                        else int(getattr(s, "twist_seed"))),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
+    # LIQUID order: goo -> caustic -> warp. Warp deforms last so the
+    # photometric effects (goo saturates, caustic multiplies) cannot
+    # bury its geometry; single-effect recipes are byte-identical.
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
         from app.liquid_goo import liquid_goo
 
@@ -474,6 +456,27 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
                         else getattr(s, "pre_caustic_scale", 2.0)),
             seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
+    if float(getattr(s, "pre_warp", 0.0) or 0.0) > 0:
+        from app.liquid_warp import liquid_warp
+
+        import numpy as _np
+
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
+        canvas = Image.fromarray(liquid_warp(
+            _np.asarray(canvas),
+            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
+            scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
+            seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
+            rise=float(getattr(s, "pre_warp_rise", 0.0) or 0.0),
+            drift=float(1.0 if getattr(s, "pre_warp_drift", 1.0) is None
+                        else getattr(s, "pre_warp_drift", 1.0)),
+            twist=float(1.0 if getattr(s, "pre_warp_twist", 1.0) is None
+                        else getattr(s, "pre_warp_twist", 1.0)),
+            twist_seed=(None if getattr(s, "twist_seed", None) is None
+                        else int(getattr(s, "twist_seed"))),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if str(getattr(s, "liquid_method", "water") or "water") == "water_oil":

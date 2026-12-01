@@ -354,6 +354,38 @@ def test_warp_gains_zero_hook_is_identity():
     assert still.tobytes() == clean.tobytes()
 
 
+def test_liquid_stack_order_warp_last(monkeypatch):
+    # El warp deforma al final (goo -> caustic -> warp): la geometria
+    # queda arriba y el goo no puede enterrarla. Pinea el orden de
+    # llamada en el pipeline, no bytes (el dither los moveria).
+    import app.liquid_caustic as lc
+    import app.liquid_goo as lg
+    import app.liquid_warp as lw
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    calls = []
+    _w, _g, _c = lw.liquid_warp, lg.liquid_goo, lc.liquid_caustic
+
+    def rec(name, fn):
+        def wrap(arr, *a, **k):
+            calls.append(name)
+            return fn(arr, *a, **k)
+        return wrap
+
+    monkeypatch.setattr(lw, "liquid_warp", rec("warp", _w))
+    monkeypatch.setattr(lg, "liquid_goo", rec("goo", _g))
+    monkeypatch.setattr(lc, "liquid_caustic", rec("caustic", _c))
+    img = Img.fromarray(_grad_img())
+    p = Preset(name="s", pre_warp=16.0, pre_goo=0.8, pre_caustic=0.6)
+    a = render_spec(img, RenderSpec.from_preset(p, liquid_progress=0.25, liquid_env=1.0))
+    assert calls == ["goo", "caustic", "warp"]
+    calls.clear()
+    b = render_spec(img, RenderSpec.from_preset(p, liquid_progress=0.25, liquid_env=1.0))
+    assert calls == ["goo", "caustic", "warp"]
+    assert a.tobytes() == b.tobytes()  # determinista
+
+
 def test_warp_rise_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)
