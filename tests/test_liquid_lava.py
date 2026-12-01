@@ -56,3 +56,11 @@ def test_lava_offscreen_safe():
     for f in (0.0, 0.25, 0.5, 0.75):
         out = liquid_lava(arr, 0.8, 99, f)
         assert out.shape == arr.shape and out.dtype == np.uint8
+
+
+def test_lava_preset_roundtrip_and_keyless():
+    from app.presets import Preset, preset_from_metadata
+    p = Preset(name="x", pre_lava=0.8, lava_seed=41, lava_random=True)
+    assert Preset.from_dict(p.to_dict()).pre_lava == 0.8
+    assert preset_from_metadata({"params": p.meta()}).lava_seed == 41
+    assert Preset.from_dict({"name": "o", "method": "bayer4"}).pre_lava == 0.0
