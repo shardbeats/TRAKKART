@@ -1,9 +1,13 @@
 """LIQUID warp (E1): domain-warp pre-effect.
 
 Pure numpy, no app.* imports (portable + revertible by design).
-Displaces pixels with a baked seeded value-noise field, remapped
+Displaces pixels with seeded value-noise fields, remapped
 nearest with edge clamp. progress=None renders the peak statically;
-a float frac scales displacement by sin(2*pi*frac) (loop-perfect).
+a float frac scales displacement by sin(2*pi*frac) (loop-perfect)
+while the field itself morphs between two seeded bakes
+(weight (1-cos(2*pi*frac))/2, loop-perfect): the shape drifts
+like real liquid instead of pulsing a frozen field. Deterministic
+per (size, scale, seed, frac); amount 0 / joint fracs = identity.
 """
 
 from __future__ import annotations
@@ -41,16 +45,26 @@ def _warp_field(h: int, w: int, scale: float, seed: int) -> tuple[np.ndarray, np
     return dx, dy
 
 
+#: Second-bake seed drift (turbulence target). Fixed XOR so the pair stays
+#: deterministic per warp_seed, loop-perfect, and reproducible in presets.
+FIELD_B_XOR = 0x5BD1
+
+
 def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
                 progress: float | None) -> np.ndarray:
     """Domain-warp arr (H×W×3 uint8). 0 px = identity."""
     if not amount_px:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    amp = 1.0 if progress is None else math.sin(2.0 * math.pi * float(progress))
+    frac = 0.25 if progress is None else float(progress)
+    amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
         return arr
-    dx, dy = _warp_field(int(h), int(w), float(scale), int(seed))
+    dxa, dya = _warp_field(int(h), int(w), float(scale), int(seed))
+    dxb, dyb = _warp_field(int(h), int(w), float(scale), int(seed) ^ FIELD_B_XOR)
+    blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
+    dx = dxa + (dxb - dxa) * blend
+    dy = dya + (dyb - dya) * blend
     yy, xx = np.mgrid[0:h, 0:w]
     sy = np.clip(np.round(yy + dy * amount_px * amp), 0, h - 1).astype(int)
     sx = np.clip(np.round(xx + dx * amount_px * amp), 0, w - 1).astype(int)

@@ -68,7 +68,16 @@ def test_warp_fracs_share_one_bake():
     liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.1)
     liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.4)
     info = _lw._warp_field.cache_info()
-    assert info.misses == 1
+    assert info.misses == 2  # one bake per turbulence seed (A+B), shared across fracs
+
+
+def test_warp_field_evolves_beyond_amplitude():
+    # Same |amplitude| (|sin| = 1 at 0.125 and 0.625) but different blend
+    # weights: the shape itself must drift, not just pulse.
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.125)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.625)
+    assert a.tobytes() != b.tobytes()
 
 
 def test_warp_preset_roundtrip():

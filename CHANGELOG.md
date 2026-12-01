@@ -3,6 +3,13 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.17.0] (sin publicar, rama `feat/liquids`) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
+- v2.17: turbulencia seeded en Warp 2026-11-30 (a petición del dueño;
+  solo warp, goo/caustic intactos): el campo deforma su FORMA entre dos
+  bakes seeded (peso `(1-cos(2π·frac))/2`, loop-perfect, determinista
+  por semilla) en vez de pulsar un campo fijo; joints siguen identidad
+  (amp 0, sin bakes). Random puro por frame descartado para la app
+  (rompe loop + determinismo); guardado como spike desechable fuera del
+  repo (`F:\TEMP\temp\opencode\spike_warp_random.py`) para comparar.
 - v2.17: método LIQUID `Water` (cadena warp/goo/caustic) con timeline
   propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong), `Speed`
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;
