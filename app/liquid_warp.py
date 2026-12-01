@@ -51,11 +51,17 @@ FIELD_B_XOR = 0x5BD1
 
 
 def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
-                progress: float | None) -> np.ndarray:
-    """Domain-warp arr (H×W×3 uint8). 0 px = identity."""
+                progress: float | None, rise: float = 0.0) -> np.ndarray:
+    """Domain-warp arr (H×W×3 uint8). 0 px = identity.
+
+    rise 0-1 adds upward lava drift: dx attenuates, dy amplifies, and the
+    baked field scrolls up one frame per loop (np.roll with wrap:
+    loop-perfect). rise=0 runs the legacy path exactly.
+    """
     if not amount_px:
         return arr
     h, w = arr.shape[0], arr.shape[1]
+    rise = max(0.0, min(1.0, float(rise or 0.0)))
     frac = 0.25 if progress is None else float(progress)
     amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
@@ -65,6 +71,13 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
     blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
     dx = dxa + (dxb - dxa) * blend
     dy = dya + (dyb - dya) * blend
+    if rise > 0.0:
+        dx = dx * (1.0 - 0.7 * rise)
+        dy = dy * (1.0 + 1.5 * rise)
+        shift = -int(round((frac % 1.0) * h))
+        if shift:
+            dx = np.roll(dx, shift, axis=0)
+            dy = np.roll(dy, shift, axis=0)
     yy, xx = np.mgrid[0:h, 0:w]
     sy = np.clip(np.round(yy + dy * amount_px * amp), 0, h - 1).astype(int)
     sx = np.clip(np.round(xx + dx * amount_px * amp), 0, w - 1).astype(int)

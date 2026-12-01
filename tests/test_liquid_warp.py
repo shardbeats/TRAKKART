@@ -135,3 +135,32 @@ def test_warp_widgets_drive_params(window):
     assert p.warp_random is True
     window.chk_warp_random.setChecked(False)
     assert window.current_params().warp_random is False
+
+
+def test_warp_rise_zero_is_legacy():
+    arr = _img()
+    for f in (None, 0.1, 0.25, 0.4):
+        a = liquid_warp(arr, 12.0, 2.0, 0x51A7, f)
+        b = liquid_warp(arr, 12.0, 2.0, 0x51A7, f, rise=0.0)
+        assert a.tobytes() == b.tobytes()
+
+
+def test_warp_rise_changes_output():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, None, rise=1.0)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_warp_rise_loop():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.0, rise=1.0)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 1.0, rise=1.0)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_warp_rise_none_is_peak():
+    arr = _img()
+    a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None, rise=0.7)
+    b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.25, rise=0.7)
+    assert a.tobytes() == b.tobytes()
