@@ -64,3 +64,32 @@ def test_lava_preset_roundtrip_and_keyless():
     assert Preset.from_dict(p.to_dict()).pre_lava == 0.8
     assert preset_from_metadata({"params": p.meta()}).lava_seed == 41
     assert Preset.from_dict({"name": "o", "method": "bayer4"}).pre_lava == 0.0
+
+
+def _grad_img(h=64, w=64, seed=7):
+    import numpy as np
+    return np.random.default_rng(seed).integers(0, 256, (h, w, 3)).astype(np.uint8)
+
+
+def test_lava_hook_off_is_legacy():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_grad_img())
+    base = render_spec(img, RenderSpec.from_preset(Preset(name="b")))
+    assert base.tobytes() == render_spec(img, RenderSpec.from_preset(
+        Preset(name="b", pre_lava=0.0))).tobytes()
+
+
+def test_lava_joint_is_clean():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_grad_img())
+    clean = render_spec(img, RenderSpec.from_preset(Preset(name="c")))
+    joint = render_spec(img, RenderSpec.from_preset(
+        Preset(name="c", pre_lava=0.8), liquid_progress=0.0, liquid_env=0.0))
+    assert joint.tobytes() == clean.tobytes()
+    mid = render_spec(img, RenderSpec.from_preset(
+        Preset(name="c", pre_lava=0.8), liquid_progress=0.25, liquid_env=1.0))
+    assert mid.tobytes() != clean.tobytes()
