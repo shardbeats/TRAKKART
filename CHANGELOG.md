@@ -2,7 +2,7 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [2.17.0] (sin publicar, rama `feat/liquids`) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
+## [2.17.0] (sin publicar) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
 - v2.17: warp Rise calmado 2026-12-01 (a petición del dueño: el warp con
   Rise "hervía", veredicto AB del spike): el camino `Rise>0` usa ruido
   quíntico + remuestreo bilineal (bordes redondeados) con dos velocidades

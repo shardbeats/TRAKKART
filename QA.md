@@ -80,7 +80,7 @@ features/clip.feature     :: 12 scenarios (clip dither deterministic, trim inclu
 ```
 
 Total: 81/81. Steps live in `tests/bdd/test_steps_*.py` by domain (scenarios bound per module), shared givens in `tests/bdd/conftest.py`, `ctx` fixture in `tests/conftest.py`.
-Current suite: 886 tests (736 fast + 150 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop).
+Current suite: 1053 tests (901 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop).
 `tools/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
 If you add a scenario, update the `gherkin` gate in `tools/quality_metrics.py` and this file.
 
@@ -561,8 +561,10 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 - Warp off (0px) = byte-identical render; on = displaces with the seeded
   field; loop closes (frac 0 == 1); still shows the peak (None == 0.25).
 - LIQUID page drives the preset (slider → current_params roundtrip);
-  Warp: displacement px + scale + seed; Goo: lift + blobs + merge + seed;
-  Caustic: amount + scale + seed. Old JSON without liquids keys loads with defaults (0/2.0/seed).
+  Warp: displacement px + scale + seed + Rise 0-1 (lava ascendente,
+  0 = legacy byte-exacto) + Drift/Twist 0-1 (fuerza de subida/enredo,
+  default 1.0 = pleno); Goo: lift + blobs + merge + seed;
+  Caustic: amount + scale + seed. Old JSON without liquids keys loads with defaults (0/2.0/seed; drift/twist 1.0).
 - LIQUID v2.17: Method Water + Motion (Flow/Speed/Hold). Recetas
   Water+Oil/Motor aparcadas 2026-11-30 (nota parked): sin selector;
   motores dormidos en `app/liquid_mix.py`, preset conserva los campos.
@@ -570,6 +572,13 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   close the loop (defaults = legacy progress); Hold appends joint
   stills MORPH-style (total pause; still = peak).
   GPU preview falls back to CPU when any liquid amount > 0 or method != water (no GPU code).
+- LIQUID v2.17 (dic-2026, rama `feat/liquids` mergeada): `Rise` calmado
+  (ruido quintico + bilineal, dos velocidades, lattice tileable
+  anti-tearing, fade de bordes 8%; `Rise=0` intacto); `Drift`/`Twist`
+  doman la subida y el enredo por imagen; Full-random re-rola solo el
+  detalle (`twist_seed`, flujo lento estable; `Twist=0` ≡ seeded);
+  motor Water+Oil aterrizado. MOTION: FPS + Length siempre a la vista
+  (Frames solo en dissolve/morph).
 
 ## Manual GUI checklist (before each release)
 

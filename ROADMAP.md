@@ -744,6 +744,14 @@ recipe sliders + calm full-random (`twist_seed`: stable flow, fresh
 detail) + landed Water+Oil motor WIP. Merge `feat/liquids` → `main`
 (+ no-leak redact + motor landing; gates 899 passed/2 skipped +
 fuzzer 120 ok + flake8 0).
+Shipped in 2.17, in order: E1 warp / E2 goo / E3 caustic (0 = off,
+seeded, loop-perfect, still = peak) → Water timeline
+(Flow/Speed/Hold) + Water+Oil/Motor parked (no selector) → Rise
+(lava-via-warp; E4 lava reverted for duplicating Goo) → Rise calm
+(AB verdict: smooth + two speeds, seam 32×→2×) → `Drift`/`Twist`
+sliders (per-image tame) → calm full-random → FPS restored in
+Motion (always visible; Frames only in dissolve/morph) →
+Water+Oil motor WIP landed. Pending after LIQUID: §12 Fase E (a11y).
 
 ## 4. Decisions made (do not reopen without reason)
 
@@ -1206,9 +1214,8 @@ there. No code-signing cert: ships unsigned + SmartScreen note.
   QThread + Spotify 9:16 + iconos + todo lo 2.8–2.15); después se vuelve
   a releases pequeños normales. No adelantar al 10 dic.
 - Contenido: `[2.15.0]` = Spotify 9:16 exacto + fix iconos ventana/acceso
-  directo (`tests/test_window_icon.py`). En `main`, `app/__init__.py` y
-  `pyproject.toml` siguen en `2.15.0` (el tag sale de `main`);
-  `feat/liquids` ya va en `2.17.0`. GPL-3.0-only.
+  directo (`tests/test_window_icon.py`). `main` ya va en `2.17.0`
+  (LIQUID mergeado dic-2026); el tag sale de `main`. GPL-3.0-only.
 - Dry-run en curso (27 nov): `build_portable.py --full-tests` +
   `build_installer.py` + smoke local + `FFMPEG-BUILD-INFO.txt`.
 - Freeze ~8 dic: solo bugfix (gates 5/5 + fuzzer + flake8 antes de commit).
