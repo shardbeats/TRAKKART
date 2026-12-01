@@ -711,18 +711,22 @@ fuzzer 120 ok, flake8 0.
 
 ### v2.17 — Water+Oil method + liquid timeline (DONE 2026-11-30, on `feat/liquids`)
 
-First frozen LIQUID method (Water+Oil: two-phase oil relief, no tint)
-plus a shared liquid timeline (Flow Sine/Linear/Ping-pong, integer
-Speed 1–4×, Hold joint stills 0–3 s MORPH-style). New `app/liquid_mix.py` over
-shared `app/liquid_fields.py` (structure B: goo refactored onto the
-toolkit byte-identical; warp/caustic untouched). Recipe in preset
+First frozen LIQUID method (Water+Oil: two-phase oil lens, no tint —
+v2 refracts by phase slope + gray specular + glint, approved lens
+spike P1) plus a shared liquid timeline (Flow Sine/Linear/Ping-pong,
+integer Speed 1–4×, Hold joint stills 0–3 s MORPH-style). New
+`app/liquid_mix.py` over shared `app/liquid_fields.py` (structure B:
+goo refactored onto the toolkit byte-identical; `remap_bilinear`
+added for the lens; warp/caustic untouched). Recipe in preset
 (`liquid_method`, `pre_liquid_flow`, `liquid_speed`, `liquid_hold`,
 `mix_seed`); hook in `render_spec` after caustic; envelope mapped at
 the `liquid_progress` producers (`anim/frames.py`, `clip.py`); batch
 stills inherit the peak; GPU falls back for method != water. Design in
-`docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`, plan in
-`docs/superpowers/plans/2026-11-30-liquids-water-oil.md`. Custom mixer
-parked for v2.18.
+`docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`, lens
+in `docs/superpowers/specs/2026-11-30-liquids-lens-design.md`, plans in
+`docs/superpowers/plans/2026-11-30-liquids-water-oil.md` +
+`2026-11-30-liquids-lens.md`; research in `docs/research/liquids/14-lens-specular.md`.
+Custom mixer parked for v2.18.
 
 ## 4. Decisions made (do not reopen without reason)
 
@@ -1185,8 +1189,9 @@ there. No code-signing cert: ships unsigned + SmartScreen note.
   QThread + Spotify 9:16 + iconos + todo lo 2.8–2.15); después se vuelve
   a releases pequeños normales. No adelantar al 10 dic.
 - Contenido: `[2.15.0]` = Spotify 9:16 exacto + fix iconos ventana/acceso
-  directo (`tests/test_window_icon.py`). `app/__init__.py` y
-  `pyproject.toml` ya en `2.15.0`, GPL-3.0-only.
+  directo (`tests/test_window_icon.py`). En `main`, `app/__init__.py` y
+  `pyproject.toml` siguen en `2.15.0` (el tag sale de `main`);
+  `feat/liquids` ya va en `2.17.0`. GPL-3.0-only.
 - Dry-run en curso (27 nov): `build_portable.py --full-tests` +
   `build_installer.py` + smoke local + `FFMPEG-BUILD-INFO.txt`.
 - Freeze ~8 dic: solo bugfix (gates 5/5 + fuzzer + flake8 antes de commit).

@@ -376,7 +376,8 @@ def mix_amounts(ctx):
 
     arr = _np.asarray(ctx["img"])
     amount = float(WATER_OIL["amount"])
-    kw = {k: v for k, v in WATER_OIL.items() if k != "amount"}
+    kw = {k: v for k, v in WATER_OIL.items()
+          if k in ("blobs", "thresh", "edge")}  # optics stay frozen in the recipe
     ctx["out_a"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
     ctx["out_b"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
     ctx["out_c"] = liquid_mix(arr, 0.0, progress=None, seed=21, **kw)
@@ -392,6 +393,39 @@ def mix_amount_ok(ctx):
     assert ctx["out_c"].tobytes() == _np.asarray(ctx["img"]).tobytes()
     assert (ctx["flat"][..., 0] == ctx["flat"][..., 1]).all()
     assert (ctx["flat"][..., 1] == ctx["flat"][..., 2]).all()
+
+
+@when("I render the Water+Oil still with lens and with zero bend")
+def lens_bend(ctx):
+    import numpy as _np
+
+    import app.liquid_mix as _mx
+    from app.liquid_mix import WATER_OIL, liquid_mix
+
+    arr = _np.asarray(ctx["img"])
+    amount = float(WATER_OIL["amount"])
+    kw = {k: v for k, v in WATER_OIL.items() if k in ("blobs", "thresh", "edge")}
+    ctx["lens"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    old_k = _mx.WATER_OIL["k"]
+    _mx.WATER_OIL["k"] = 0.0
+    try:
+        ctx["flat_bend"] = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    finally:
+        _mx.WATER_OIL["k"] = old_k
+    gray = _np.full((48, 48, 3), 128, dtype=_np.uint8)
+    ctx["lens_gray"] = liquid_mix(gray, amount, progress=None, seed=21, **kw)
+
+
+@then("lens differs from no-bend inside the mask and gray stays gray")
+def lens_bend_ok(ctx):
+    import numpy as _np
+
+    assert ctx["lens"].tobytes() != ctx["flat_bend"].tobytes()
+    peak = _np.abs(ctx["lens"].astype(_np.int32)
+                   - ctx["flat_bend"].astype(_np.int32)).max()
+    assert peak >= 2  # bend displaces pixels (smooth gradient: mean stays low)
+    assert (ctx["lens_gray"][..., 0] == ctx["lens_gray"][..., 1]).all()
+    assert (ctx["lens_gray"][..., 1] == ctx["lens_gray"][..., 2]).all()
 
 
 @when("I map progress with default, speed 3 and pingpong flow")

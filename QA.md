@@ -563,10 +563,10 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   Warp: displacement px + scale + seed; Goo: lift + blobs + merge + seed;
   Caustic: amount + scale + seed. Old JSON without liquids keys loads with defaults (0/2.0/seed).
 - LIQUID v2.17: Method Water/Water+Oil + Motion (Flow/Speed/Hold) + mix seed.
-  Water+Oil adds the frozen oil relief (no tint: gray in = gray out);
-  Flow sine/linear/pingpong + Speed 1-4× close the loop
-  (defaults = legacy progress); Hold appends joint stills MORPH-style
-  (total pause; still = peak).
+  Water+Oil is the frozen oil lens (refraction + gray specular + glint,
+  no tint: gray in = gray out); Flow sine/linear/pingpong + Speed 1-4×
+  close the loop (defaults = legacy progress); Hold appends joint
+  stills MORPH-style (total pause; still = peak).
   GPU preview falls back to CPU when any liquid amount > 0 or method != water (no GPU code).
 
 ## Manual GUI checklist (before each release)

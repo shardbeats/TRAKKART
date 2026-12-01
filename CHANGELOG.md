@@ -2,10 +2,13 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [Unreleased] — Relicense to GPL-3.0-only + LIQUID effects (v2.16, rama `feat/liquids`) + Water+Oil method & timeline (v2.17)
-- v2.17: primer método LIQUID congelado `Water+Oil` (relieve bifásico sobre
-  la cadena warp/caustic: el aceite levanta los píxeles de la propia imagen
-  + menisco oscuro, SIN tinte — el color lo ponen imagen y paleta) con
+## [2.17.0] (sin publicar, rama `feat/liquids`) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
+- v2.17: primer método LIQUID congelado `Water+Oil` (lente bifásica v2
+  sobre la cadena warp/caustic: el aceite REFRACTA los píxeles de la
+  propia imagen por la pendiente de fase — remap bilineal k=18 — con
+  fondo borroso por espesor, absorción neutra, especular Schlick
+  F0=0.05 sobre entorno gris, glint solar y menisco 0.30; SIN tinte:
+  el color lo ponen imagen y paleta) con
   timeline propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong),
   `Speed` entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH
   (pausa total; `Length` derivado como en Hold-manda). Motor nuevo `app/liquid_mix.py` (receta congelada

@@ -33,3 +33,8 @@ Feature: LIQUID pre-dither effects
     Given a 48x48 gradient image
     When I render 4 frames with hold 1s at 2fps
     Then I get 6 frames and the tail matches the head
+
+  Scenario: Oil refracts instead of lifting
+    Given a 48x48 gradient image
+    When I render the Water+Oil still with lens and with zero bend
+    Then lens differs from no-bend inside the mask and gray stays gray
