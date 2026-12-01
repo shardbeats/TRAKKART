@@ -117,20 +117,27 @@ def sync_stale_badge(win) -> None:
         pass
 
 
+def _sync_play_ui(win) -> None:
+    """Play/Pause text + enabled on both buttons (panel + timeline top)."""
+    text = "Pause" if bool(getattr(win, "_video_playing", False)) else "Play"
+    on = bool(getattr(win, "_video_on", False))
+    for attr in ("btn_video_play", "btn_video_play_top"):
+        try:
+            btn = getattr(win, attr)
+        except AttributeError:
+            continue
+        try:
+            btn.setText(text)
+            btn.setEnabled(on)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def toggle(win) -> None:
     win._video_on = bool(win.chk_video.isChecked())
     win._video_bar_widget.setVisible(win._video_on)
-    for widget in (win.btn_video_play, win.chk_video_pingpong):
-        try:
-            widget.setEnabled(win._video_on)
-        except Exception:  # noqa: BLE001
-            pass
     if win._video_on:
         win._video_playing = True
-        try:
-            win.btn_video_play.setText("Pause")
-        except Exception:  # noqa: BLE001
-            pass
         try:
             from app.ui import clip_controller as _cc
 
@@ -139,6 +146,11 @@ def toggle(win) -> None:
             pass
     else:
         win._video_timer.stop()
+    try:
+        win.chk_video_pingpong.setEnabled(win._video_on)
+    except Exception:  # noqa: BLE001
+        pass
+    _sync_play_ui(win)
     win.refresh()
 
 
@@ -338,10 +350,7 @@ def sync_duration_ui(win) -> None:
 def pause(win) -> None:
     """Stop procedural playback, keep the mode (clip takes the canvas)."""
     win._video_playing = False
-    try:
-        win.btn_video_play.setText("Play")
-    except Exception:  # noqa: BLE001
-        pass
+    _sync_play_ui(win)
     try:
         win._video_timer.stop()
     except Exception:  # noqa: BLE001
@@ -352,10 +361,7 @@ def playpause(win) -> None:
     if _clip_active(win):
         return  # footage owns the canvas: use the clip Play instead
     win._video_playing = not win._video_playing
-    try:
-        win.btn_video_play.setText("Pause" if win._video_playing else "Play")
-    except Exception:  # noqa: BLE001
-        pass
+    _sync_play_ui(win)
     if win._video_playing and win._video_frames and not win._video_timer.isActive():
         win._video_timer.start()
 

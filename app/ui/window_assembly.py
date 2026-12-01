@@ -261,6 +261,13 @@ def setup_previews(win, root) -> None:
     res_col.addLayout(title_row)
     # Video toolbar: scrub + counter (visible only in Video mode).
     win._video_bar = QHBoxLayout()
+    win.btn_video_play_top = QPushButton("Pause")
+    win.btn_video_play_top.setToolTip("Play / pause motion preview (same as MOTION panel)")
+    win.btn_video_play_top.setAccessibleName("Play or pause motion preview")
+    win.btn_video_play_top.setAccessibleDescription("Play / pause motion preview (same as MOTION panel)")
+    win.btn_video_play_top.setEnabled(False)
+    win.btn_video_play_top.clicked.connect(win._on_video_playpause)
+    win._video_bar.addWidget(win.btn_video_play_top)
     win.sld_video = QSlider(Qt.Horizontal)
     win.sld_video.setRange(0, 0)
     win.sld_video.setValue(0)

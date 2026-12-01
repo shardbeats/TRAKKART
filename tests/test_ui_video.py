@@ -59,6 +59,32 @@ def test_video_toggle_playpause_scrub(window):
     assert window._video_on is False
 
 
+def test_video_top_pause_mirrors_panel(window):
+    from app.ui import video_controller as vc
+
+    window.src = _img()
+    window.chk_video.setChecked(True)
+    vc.toggle(window)
+    assert not window.btn_video_play_top.isHidden()
+    assert window.btn_video_play_top.isEnabled()
+    assert window.btn_video_play_top.text() == "Pause"
+    window.btn_video_play_top.click()
+    assert window._video_playing is False
+    assert window.btn_video_play_top.text() == "Play"
+    assert window.btn_video_play.text() == "Play"
+    window.btn_video_play_top.click()
+    assert window._video_playing is True
+    assert window.btn_video_play_top.text() == "Pause"
+    assert window.btn_video_play.text() == "Pause"
+
+
+def test_video_top_pause_no_crash_without_button(window):
+    from app.ui import video_controller as vc
+
+    delattr(window, "btn_video_play_top")
+    vc.playpause(window)  # ventana minima: no rompe
+
+
 def test_video_fps_changed_only_retimes(window):
     from app.ui import video_controller as vc
 
