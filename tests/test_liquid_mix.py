@@ -186,20 +186,19 @@ def test_mix_hold_zero_is_legacy():
     assert len(a) == 4
 
 
-def test_mix_hold_freezes_peak():
-    # Hold = peak frame(s) frozen mid-cycle (the liquid at its best),
-    # copies right after the peak so neighbors are near-peak: no pops.
+def test_mix_hold_appends_joint_stills():
+    # Hold = clean joint stills (the original image) so it can be
+    # appreciated; appended at the end, the loop closes clean -> clean.
     from PIL import Image as Img
     from app.anim.frames import gif_frames
     from app.presets import Preset
     img = Img.fromarray(_img(64, 64))
     p = Preset(name="h", liquid_method="water_oil", liquid_hold=1.0)
     a = gif_frames(img, p, frames=4, mode="both", fps=2)
-    assert len(a) == 6  # 4 transitions + round(1.0s * 2fps) peak stills
-    assert a[2].tobytes() == a[1].tobytes()
-    assert a[3].tobytes() == a[1].tobytes()
-    dry = gif_frames(img, Preset(name="d"), frames=4, mode="both", fps=2)
-    assert a[1].tobytes() != dry[1].tobytes()  # the frozen frame shows liquid
+    assert len(a) == 6  # 4 transitions + round(1.0s * 2fps) joint stills
+    assert a[4].tobytes() == a[0].tobytes()
+    assert a[5].tobytes() == a[0].tobytes()
+    assert a[-1].tobytes() == a[0].tobytes()  # loop closes on the joint
 
 
 def test_mix_widgets_drive_params(window):
@@ -380,9 +379,8 @@ def test_liquid_joint_is_clean():
     assert mid.tobytes() != clean.tobytes()
 
 
-def test_hold_shows_peak_liquid():
-    # The hold freezes the liquid at its peak to appreciate it, then
-    # motion resumes; the closing joint stays clean so the wrap is seamless.
+def test_hold_shows_clean_image():
+    # The hold freezes the clean original to appreciate it, not the liquid.
     from PIL import Image as Img
     from app.anim.frames import gif_frames
     from app.presets import Preset
@@ -393,19 +391,20 @@ def test_hold_shows_peak_liquid():
     a = gif_frames(img, wet, frames=4, mode="both", fps=2)
     b = gif_frames(img, dry, frames=4, mode="both", fps=2)
     assert len(a) == 6
-    assert a[2].tobytes() == a[1].tobytes() == a[3].tobytes()
-    assert a[1].tobytes() != b[1].tobytes()
+    assert a[4].tobytes() == b[0].tobytes()
 
 
 def test_hold_bursts_split_pauses():
-    # Speed = burst count: one peak freeze per traversal (frac 0.25 crossings).
+    # Speed = burst count: clean pauses at every motion joint (0 and mid).
     from PIL import Image as Img
     from app.anim.frames import gif_frames
     from app.presets import Preset
     img = Img.fromarray(_img(64, 64))
     wet = Preset(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5,
                  liquid_speed=2, liquid_hold=1.0)
+    dry = Preset(name="d")
     a = gif_frames(img, wet, frames=4, mode="both", fps=2)
-    assert len(a) == 6  # 4 transitions + 1 peak freeze per traversal
-    assert a[2].tobytes() == a[1].tobytes()
-    assert a[5].tobytes() == a[4].tobytes()
+    b = gif_frames(img, dry, frames=4, mode="both", fps=2)
+    assert len(a) == 6  # 4 transitions + 1 clean pause per joint
+    assert a[2].tobytes() == a[0].tobytes() == b[0].tobytes()  # mid pause
+    assert a[5].tobytes() == a[0].tobytes()  # end pause masks the wrap
