@@ -13,26 +13,9 @@ from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, tig
 
 
 def build_liquid_section(win, g: QVBoxLayout) -> None:
-    """Method + Motion first (what + how it moves); chain details below."""
-    hlab(g, "Method (two-phase recipe):")
-    mrow = QHBoxLayout()
-    mrow.setSpacing(8)
-    _mlab = QLabel("Method:")
-    _mlab.setFixedWidth(56)
-    mrow.addWidget(_mlab)
-    win.cmb_liquid_method = QComboBox()
-    win.cmb_liquid_method.addItems(["water", "water_oil"])
-    win.cmb_liquid_method.setToolTip("water = legacy chain; water_oil adds the frozen "
-                                     "Water+Oil relief (no tint: palette owns the color)")
-    _mlab.setBuddy(win.cmb_liquid_method)
-    tight(win.cmb_liquid_method)
-    mrow.addWidget(win.cmb_liquid_method)
-    mrow.addStretch()
-    g.addLayout(mrow)
-    seed_row(g, win, "spn_mix_seed", "btn_mix_dice", "Oil:", 0x6D17,
-             "Deterministic oil layout (same seed = same relief; water = no oil)",
-             "Re-roll the oil layout",
-             lambda: roll_seed(win, "spn_mix_seed", "Mix"))
+    """Water chain details (warp/goo/caustic) + liquid timeline.
+    Method recipes (water_oil/motor/...) parked 2026-11-30: no Method
+    combo, no oil seed — see docs/superpowers/specs/2026-11-30-liquids-parked.md."""
     hlab(g, "Motion (liquid timeline, video/GIF):")
     frow = QHBoxLayout()
     frow.setSpacing(8)
@@ -70,16 +53,6 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
                                             "Joint stills 0-3.0s (total pause, like MORPH hold) "
                                             "(video/GIF; still shows the peak)",
                                             div=10.0, unit="s")
-
-    def _sync_method(_=None) -> None:
-        """Oil seed only lives when the oil relief exists; params untouched."""
-        oil = win.cmb_liquid_method.currentText() == "water_oil"
-        win.spn_mix_seed.setEnabled(oil)
-        win.btn_mix_dice.setEnabled(oil)
-        win._schedule_refresh()
-
-    win.cmb_liquid_method.currentTextChanged.connect(_sync_method)
-    _sync_method()
     hlab(g, "Warp (domain warp, ink/marble):")
     win.sld_warp, _ = labeled_slider(win, g, "Warp:", 0, 200, 0,
                                      "Domain-warp displacement in px (0 = off)")

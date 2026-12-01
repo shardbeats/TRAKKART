@@ -709,24 +709,33 @@ removed module errors only, `test_layout`+`test_presets` 26/26 green,
 goo/warp intact. Full gates green (`C:\venvs\dev`): quality 5/5,
 fuzzer 120 ok, flake8 0.
 
-### v2.17 — Water+Oil method + liquid timeline (DONE 2026-11-30, on `feat/liquids`)
+### v2.17 — Water + liquid timeline (DONE 2026-11-30, on `feat/liquids`;
+methods parked, see `docs/superpowers/specs/2026-11-30-liquids-parked.md`)
 
-First frozen LIQUID method (Water+Oil: two-phase oil lens, no tint —
-v2 refracts by phase slope + gray specular + glint, approved lens
-spike P1) plus a shared liquid timeline (Flow Sine/Linear/Ping-pong,
-integer Speed 1–4×, Hold joint stills 0–3 s MORPH-style). New
-`app/liquid_mix.py` over shared `app/liquid_fields.py` (structure B:
-goo refactored onto the toolkit byte-identical; `remap_bilinear`
-added for the lens; warp/caustic untouched). Recipe in preset
-(`liquid_method`, `pre_liquid_flow`, `liquid_speed`, `liquid_hold`,
-`mix_seed`); hook in `render_spec` after caustic; envelope mapped at
-the `liquid_progress` producers (`anim/frames.py`, `clip.py`); batch
-stills inherit the peak; GPU falls back for method != water. Design in
-`docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`, lens
-in `docs/superpowers/specs/2026-11-30-liquids-lens-design.md`, plans in
+Water chain (warp/goo/caustic, no tint) plus a shared liquid timeline
+(Flow Sine/Linear/Ping-pong, integer Speed 1–4×, Hold joint stills
+0–3 s MORPH-style). Water+Oil (lens v2) and Motor (film) recipes
+implemented but PARKED 2026-11-30 by owner decision: no Method
+selector in UI; engines dormant in `app/liquid_mix.py`; preset keeps
+the 5 fields (default `water`). New `app/liquid_mix.py` over shared
+`app/liquid_fields.py` (structure B: goo refactored onto the toolkit
+byte-identical; `remap_bilinear` added for the lens; warp/caustic
+untouched). Recipe in preset (`liquid_method`, `pre_liquid_flow`,
+`liquid_speed`, `liquid_hold`, `mix_seed`) with roundtrip + key-less
+defaults + BINDINGS (Method/seed rows removed from UI with the
+parking); hook in `render_spec` after caustic (dormant on `water`);
+envelope mapped at the `liquid_progress` producers
+(`anim/frames.py`, `clip.py`); batch stills inherit the peak; GPU
+falls back for method != water. Designs in
+`docs/superpowers/specs/2026-11-30-liquids-water-oil-design.md`, lens in
+`docs/superpowers/specs/2026-11-30-liquids-lens-design.md`, motor in
+`docs/superpowers/specs/2026-11-30-liquids-motor-design.md`, parked in
+`docs/superpowers/specs/2026-11-30-liquids-parked.md`; plans in
 `docs/superpowers/plans/2026-11-30-liquids-water-oil.md` +
-`2026-11-30-liquids-lens.md`; research in `docs/research/liquids/14-lens-specular.md`.
-Custom mixer parked for v2.18.
+`2026-11-30-liquids-lens.md` + `2026-11-30-liquids-motor.md`;
+research in `docs/research/liquids/11-fluid-interaction-math.md`,
+`12-watercolor-dispersion.md`, `13-mercury-iron.md`,
+`14-lens-specular.md`. Custom mixer parked for v2.18.
 
 ## 4. Decisions made (do not reopen without reason)
 

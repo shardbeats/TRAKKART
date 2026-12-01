@@ -497,11 +497,10 @@ BINDINGS: tuple = (
     ("pre_caustic",) + _slider("sld_caustic", 100.0),
     ("pre_caustic_scale",) + _slider("sld_caustic_scale", 10.0),
     ("caustic_seed",) + _spin("spn_caustic_seed"),
-    ("liquid_method",) + _combo("cmb_liquid_method"),
+    # liquid_method + mix_seed parked 2026-11-30 (no Method UI; fields stay dormant in Preset)
     ("pre_liquid_flow",) + _combo("cmb_liquid_flow"),
     ("liquid_speed",) + _spin("spn_liquid_speed"),
     ("liquid_hold",) + _slider("sld_liquid_hold", 10.0),
-    ("mix_seed",) + _spin("spn_mix_seed"),
     ("glow_radius", _glow_radius_get, _glow_radius_set),
     ("glow_intensity",) + _slider("sld_glow"),
     ("glow_threshold",) + _spin("spn_glowthr"),

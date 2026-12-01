@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from app.liquid_mix import WATER_OIL, liquid_mix
+from app.liquid_mix import MOTOR_OIL, WATER_OIL, liquid_mix, liquid_motor_oil
 
 
 def _img(h=48, w=48, seed=7):
@@ -200,25 +200,13 @@ def test_mix_hold_appends_joint_stills():
 
 
 def test_mix_widgets_drive_params(window):
-    window.cmb_liquid_method.setCurrentText("water_oil")
+    # Methods parked 2026-11-30: only the Motion timeline is wired to UI.
     window.cmb_liquid_flow.setCurrentText("pingpong")
     window.spn_liquid_speed.setValue(3)
     window.sld_liquid_hold.setValue(15)
-    window.spn_mix_seed.setValue(41)
     p = window.current_params()
-    assert (p.liquid_method, p.pre_liquid_flow, p.liquid_speed,
-            p.liquid_hold, p.mix_seed) == ("water_oil", "pingpong", 3, 1.5, 41)
-
-
-def test_mix_oil_seed_disables_on_water(window):
-    window.cmb_liquid_method.setCurrentText("water_oil")
-    assert window.spn_mix_seed.isEnabled()
-    assert window.btn_mix_dice.isEnabled()
-    window.cmb_liquid_method.setCurrentText("water")
-    assert not window.spn_mix_seed.isEnabled()
-    assert not window.btn_mix_dice.isEnabled()
-    window.spn_mix_seed.setValue(41)  # params survive the grey-out
-    assert window.current_params().mix_seed == 41
+    assert (p.pre_liquid_flow, p.liquid_speed, p.liquid_hold) == ("pingpong", 3, 1.5)
+    assert p.liquid_method == "water"  # dormant default, no selector
 
 
 def test_lens_keys_frozen():
@@ -270,3 +258,103 @@ def test_lens_budget():
     med = sorted(ts)[1]
     print(f"\nlens 64x64 median: {med * 1000:.1f} ms")
     assert med < 2.0
+
+
+def _motor_kw():
+    d = dict(MOTOR_OIL)
+    amount = d.pop("amount")
+    return amount, {k: d[k] for k in ("blobs", "thresh", "edge")}
+
+
+def test_motor_keys_frozen():
+    assert (MOTOR_OIL["blobs"], MOTOR_OIL["thresh"], MOTOR_OIL["shade"],
+            MOTOR_OIL["sheen"], MOTOR_OIL["cycles"],
+            MOTOR_OIL["sheen_flow"]) == (5, 0.45, 0.40, 1.0, 1.0, 1.0)
+
+
+def test_motor_zero_is_identity():
+    arr = _img()
+    amount, kw = _motor_kw()
+    assert liquid_motor_oil(arr, 0.0, progress=None, seed=21, **kw).tobytes() == arr.tobytes()
+
+
+def test_motor_deterministic():
+    arr = _img()
+    amount, kw = _motor_kw()
+    a = liquid_motor_oil(arr, amount, progress=None, seed=21, **kw)
+    b = liquid_motor_oil(arr, amount, progress=None, seed=21, **kw)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_motor_loop():
+    arr = _img()
+    amount, kw = _motor_kw()
+    a = liquid_motor_oil(arr, amount, progress=0.0, seed=21, **kw)
+    b = liquid_motor_oil(arr, amount, progress=1.0, seed=21, **kw)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_motor_none_is_peak():
+    arr = _img()
+    amount, kw = _motor_kw()
+    a = liquid_motor_oil(arr, amount, progress=None, seed=21, **kw)
+    b = liquid_motor_oil(arr, amount, progress=0.25, seed=21, **kw)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_motor_no_tint():
+    # structural color only: gray stays gray outside the sheen ring
+    from app.liquid_fields import (blob_field, orbit_centers, phase_mask,
+                                   sample_blobs)
+
+    gray = np.full((48, 48, 3), 128, dtype=np.uint8)
+    amount, kw = _motor_kw()
+    out = liquid_motor_oil(gray, amount, progress=None, seed=21, **kw)
+    centers, radii, phi = sample_blobs(48, 48, MOTOR_OIL["blobs"], 21)
+    centers = orbit_centers(centers, phi, 48.0, 0.25)
+    m = phase_mask(blob_field(48, 48, centers, radii), MOTOR_OIL["thresh"])
+    outside = m < 0.01
+    assert outside.any()
+    assert np.abs(out[..., 0].astype(int) - out[..., 1].astype(int))[outside].max() <= 2
+    assert np.abs(out[..., 1].astype(int) - out[..., 2].astype(int))[outside].max() <= 2
+    band = m * m  # film weight proxy: color lives only on the pools
+    assert (band > 0.1).any()
+
+
+def test_motor_sheen_bounded():
+    from app.liquid_fields import (blob_field, meniscus_edge, orbit_centers,
+                                   phase_mask, sample_blobs)
+
+    arr = _img(64, 64)
+    amount, kw = _motor_kw()
+    out = liquid_motor_oil(arr, amount, progress=None, seed=21, **kw).astype(np.int32)
+    centers, radii, phi = sample_blobs(64, 64, MOTOR_OIL["blobs"], 21)
+    centers = orbit_centers(centers, phi, 64.0, 0.25)
+    m = phase_mask(blob_field(64, 64, centers, radii), MOTOR_OIL["thresh"])
+    outside = m < 0.01
+    assert outside.any()
+    dark = (meniscus_edge(blob_field(64, 64, centers, radii))
+            * MOTOR_OIL["edge"])[..., None]
+    ref = arr.astype(np.int32) * (1.0 - np.clip(dark, 0.0, 1.0))
+    # ring weight carries ×t: outside, motor == darkened base ± blend residue
+    assert np.abs(out - ref)[outside].max() <= 4
+
+
+def test_motor_differs_water_oil():
+    arr = _img(64, 64)
+    amount, kw = _recipe()
+    a = liquid_mix(arr, amount, progress=None, seed=21, **kw)
+    m_amount, m_kw = _motor_kw()
+    b = liquid_motor_oil(arr, m_amount, progress=None, seed=21, **m_kw)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_motor_sheen_flows():
+    # the rainbow travels: mid-loop differs from the joint inside the ring
+    arr = _img(64, 64)
+    amount, kw = _motor_kw()
+    a = liquid_motor_oil(arr, amount, progress=0.0, seed=21, **kw)
+    b = liquid_motor_oil(arr, amount, progress=0.5, seed=21, **kw)
+    assert a.tobytes() != b.tobytes()
+    diff = np.abs(a.astype(np.int32) - b.astype(np.int32)).max(axis=-1)
+    assert diff.max() >= 8  # hue rotation moves tones, not just positions
