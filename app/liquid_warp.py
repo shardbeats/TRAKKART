@@ -127,6 +127,21 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
         tdy = tdya + (tdyb - tdya) * blend
         dx = sdx * 0.35 + tdx * 0.25
         dy = sdy * 1.6 + tdy * 0.25
+        # Fade de bordes 8%: atenua la magnitud cerca del marco para que
+        # el clamp no deje estrias. smoothstep t*t*(3-2t) por eje.
+        yn = (np.arange(h, dtype=np.float32)[:, None]
+              / max(h - 1, 1))
+        xn = (np.arange(w, dtype=np.float32)[None, :]
+              / max(w - 1, 1))
+
+        def _ss(x: np.ndarray) -> np.ndarray:
+            t = np.clip(x / 0.08, 0.0, 1.0)
+            return t * t * (3.0 - 2.0 * t)
+
+        m = ((_ss(yn) * _ss(1.0 - yn))
+             * (_ss(xn) * _ss(1.0 - xn))).astype(np.float32)
+        dx = dx * m
+        dy = dy * m
         return remap_bilinear(arr, dy * float(amount_px) * amp,
                               dx * float(amount_px) * amp)
     dxa, dya = _warp_field(int(h), int(w), float(scale), int(seed))

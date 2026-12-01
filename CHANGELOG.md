@@ -3,6 +3,15 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.17.0] (sin publicar, rama `feat/liquids`) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
+- v2.17: warp Rise calmado 2026-12-01 (a petición del dueño: el warp con
+  Rise "hervía", veredicto AB del spike): el camino `Rise>0` usa ruido
+  quíntico + remuestreo bilineal (bordes redondeados) con dos velocidades
+  (campo lento de baja frecuencia que sube + detalle rápido que tuerce
+  poco), lattice periódico en Y anti-tearing (salto en junta 32×→2× la
+  mediana, medido en spike fuera del repo) y fade de magnitud 8% en el
+  marco anti-estrías; `Rise=0` intacto (legacy byte-exacto). Pines en
+  `tests/test_liquid_warp.py` (tiles vertical, determinismo, clamps
+  incl. NaN→0, no-cuadrado, edge-fade).
 - v2.17: turbulencia seeded en Warp 2026-11-30 (a petición del dueño;
   solo warp, goo/caustic intactos): el campo deforma su FORMA entre dos
   bakes seeded (peso `(1-cos(2π·frac))/2`, loop-perfect, determinista

@@ -196,6 +196,19 @@ def test_warp_rise_nonsquare():
     assert out.shape == arr.shape and out.dtype == np.uint8
 
 
+def test_warp_rise_edge_fade():
+    import numpy as np
+    yy = np.tile(np.linspace(0, 255, 128, dtype=np.uint8)[:, None], (1, 128))
+    arr = np.repeat(yy[:, :, None], 3, axis=2)
+    out = liquid_warp(arr, 48.0, 2.0, 0x51A7, 0.75, rise=1.0).astype(np.int16)
+    diff = np.abs(out - arr.astype(np.int16)).mean(axis=(1, 2))
+    center = diff[56:72].mean()
+    # El clamp ya atenua algo el borde (~24-54% del centro): el fade debe
+    # dejar las 2 filas extremas casi quietas (<15% del centro).
+    assert diff[:2].mean() < center * 0.15
+    assert diff[-2:].mean() < center * 0.15
+
+
 def test_warp_rise_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)
