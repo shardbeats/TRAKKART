@@ -106,6 +106,25 @@ def _morph_loop_set(win, v):
         w.blockSignals(False)
 
 
+def _warp_random_get(win):
+    try:
+        return bool(win.chk_warp_random.isChecked())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _warp_random_set(win, v):
+    try:
+        w = win.chk_warp_random
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        w.blockSignals(True)
+        w.setChecked(bool(v))
+    finally:
+        w.blockSignals(False)
+
+
 def _shade_get(win):
     try:
         return bool(win.chk_dissolve_shade.isChecked())
@@ -490,6 +509,7 @@ BINDINGS: tuple = (
     ("pre_warp",) + _slider("sld_warp"),
     ("pre_warp_scale",) + _slider("sld_warp_scale", 10.0),
     ("warp_seed",) + _spin("spn_warp_seed"),
+    ("warp_random", _warp_random_get, _warp_random_set),
     ("pre_goo",) + _slider("sld_goo", 100.0),
     ("pre_goo_thresh",) + _slider("sld_goo_thresh", 100.0),
     ("pre_goo_blobs",) + _spin("spn_goo_blobs"),

@@ -301,6 +301,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pre_warp", "float", ("range", 0.0, 200.0)),
     _Field("pre_warp_scale", "float", ("range", 0.5, 8.0)),
     _Field("warp_seed", "int", ("range", 0, 999999)),
+    _Field("warp_random", "bool"),
     _Field("pre_goo", "float", ("range", 0.0, 1.0)),
     _Field("pre_goo_blobs", "int", ("range", 1, 24)),
     _Field("pre_goo_thresh", "float", ("range", 0.0, 1.0)),
@@ -363,6 +364,7 @@ class Preset:
     pre_warp: float = 0.0  # LIQUID E1: domain-warp px, 0 = off
     pre_warp_scale: float = 2.0  # warp noise frequency
     warp_seed: int = 0x51A7  # warp field pattern (re-rollable)
+    warp_random: bool = False  # full-random field per animated frame (opt-in: not loop-perfect, not reproducible)
     pre_goo: float = 0.0  # LIQUID E2: metaball lift, 0 = off
     pre_goo_blobs: int = 6  # blob count 1-24
     pre_goo_thresh: float = 0.5  # merge threshold 0-1
@@ -606,6 +608,7 @@ class Preset:
             "warp": float(self.pre_warp),
             "warp_scale": float(self.pre_warp_scale),
             "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
+            "warp_random": bool(getattr(self, "warp_random", False)),
             "goo": float(self.pre_goo),
             "goo_blobs": int(self.pre_goo_blobs),
             "goo_thresh": float(self.pre_goo_thresh),
@@ -830,6 +833,7 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_warp": _get(liquids, "warp", 0.0),
         "pre_warp_scale": _get(liquids, "warp_scale", 2.0),
         "warp_seed": _get(liquids, "warp_seed", 0x51A7),
+        "warp_random": bool(_get(liquids, "warp_random", False)),
         "pre_goo": _get(liquids, "goo", 0.0),
         "pre_goo_blobs": _get(liquids, "goo_blobs", 6),
         "pre_goo_thresh": _get(liquids, "goo_thresh", 0.5),

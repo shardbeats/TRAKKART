@@ -7,6 +7,7 @@ them so existing imports keep working.
 from __future__ import annotations
 
 import math
+import random as _random
 
 from PIL import Image
 
@@ -327,13 +328,16 @@ def gif_frames(
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
+        # Full-random warp (opt-in): a fresh field every animated frame.
+        # Stills keep the seeded peak (progress None never reaches here).
+        # NOT loop-perfect, NOT reproducible: the tradeoff, documented.
+        if getattr(preset, "warp_random", False):
+            kwargs["warp_seed"] = _random.randint(0, 999999)
         # Joint-clean envelope (MORPH-style, only when Hold is ON): 0 at
         # each motion joint (clean image, like assembled dissolve), 1
-        # mid-interval. The loop plays in `speed` bursts with clean joints
-        # between them (speed 1 = legacy single burst). Raw uses i/(n-1)
-        # so the last sampled frame lands exactly on the closing joint.
-        # Hold 0 = OFF (env 1: engines run their native loop, no resting).
-        # Stills untouched.
+        # mid-interval. Hold 0 = OFF (env 1: engines run their native
+        # loop, no resting). Raw uses i/(n-1) so the last sampled frame
+        # lands exactly on the closing joint. Stills untouched.
         if _hold_s <= 0.0:
             kwargs["liquid_env"] = 1.0
         else:

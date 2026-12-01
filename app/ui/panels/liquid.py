@@ -7,7 +7,8 @@ controls; the recipe lives in the preset as pre_*.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
+                               QSpinBox, QVBoxLayout)
 
 from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, tight
 
@@ -64,6 +65,13 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic warp field (same seed = same marble)",
              "Re-roll the warp field",
              lambda: roll_seed(win, "spn_warp_seed", "Warp"))
+    win.chk_warp_random = QCheckBox("Full random (fresh field every frame)")
+    win.chk_warp_random.setChecked(False)
+    win.chk_warp_random.setToolTip("Opt-in chaos: each animated frame gets a new "
+                                   "warp field. NOT loop-perfect, NOT reproducible "
+                                   "(still keeps the seeded peak).")
+    win.chk_warp_random.stateChanged.connect(lambda _: win._schedule_refresh())
+    g.addWidget(win.chk_warp_random)
     hlab(g, "Goo (merging metaballs):")
     win.sld_goo, _ = labeled_slider(win, g, "Goo:", 0, 100, 0,
                                     "Mercury-merge lift 0-1.0 (0 = off)",

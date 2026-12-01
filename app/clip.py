@@ -336,6 +336,7 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
     from app.pipeline import RenderSpec
 
     import math as _math
+    import random as _random
 
     progress = float(index) / max(1, int(n) - 1) if int(n) > 1 else 0.0
     eprog = liquid_frac(progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
@@ -358,6 +359,9 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
                                   liquid_progress=eprog,
                                   liquid_env=_env,
                                   dpi=dpi)
+    # Full-random warp (opt-in): fresh field per clip frame (video path).
+    if getattr(preset, "warp_random", False):
+        spec.warp_seed = _random.randint(0, 999999)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env
