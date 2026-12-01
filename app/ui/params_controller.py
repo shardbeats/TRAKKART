@@ -620,14 +620,14 @@ def sync_anim_ui(win) -> None:
         return
     # Frames is a derived readout outside particle modes (n = Length x fps),
     # so it only stays visible where it is an independent input: the
-    # dissolve/morph transition budget. FPS is always internal (fixed at
-    # the combo value): only Length stays on screen.
+    # dissolve/morph transition budget. FPS is user-editable, so it stays
+    # on screen in every mode next to Length.
     try:
         _particle = mode in ("dissolve", "morph")
         win.lbl_video_frames.setVisible(_particle)
         win.cmb_video_frames.setVisible(_particle)
-        win.lbl_video_fps.setVisible(False)
-        win.cmb_video_fps.setVisible(False)
+        win.lbl_video_fps.setVisible(True)
+        win.cmb_video_fps.setVisible(True)
     except Exception:  # noqa: BLE001
         pass
     try:

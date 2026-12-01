@@ -98,7 +98,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.btn_motion_details = QPushButton("Details ▸")
     win.btn_motion_details.setCheckable(True)
     win.btn_motion_details.setChecked(False)
-    win.btn_motion_details.setToolTip("Timing + preview resolution (Length/proxy)")
+    win.btn_motion_details.setToolTip("Timing + preview resolution (FPS/Length/proxy)")
     win.btn_motion_details.toggled.connect(win._on_motion_details)
     g.addWidget(win.btn_motion_details)
     win._motion_details_box = _DetailsBox()

@@ -32,11 +32,11 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   como 4º efecto water (`pre_lava` 0–1, `lava_seed`, `lava_random`);
   determinista, loop-perfect, still = pico, 0 = off; respeta el aparcado
   (sin selector). Pines en `tests/test_liquid_lava.py` + tabla random.
-- v2.17: UI MOTION simplificada 2026-12-01 (a petición del dueño): solo
-  Length a la vista (FPS interno fijo; Frames oculto salvo en
-  dissolve/morph donde es presupuesto de transición) y fuera el readout
-  de duración (`= Xs loop · estimaciones`) — el spin es la única verdad;
-  los avisos honestos (cap 256f) siguen como mensajes de estado.
+- v2.17: UI MOTION 2026-12-01 (a petición del dueño): Length + FPS a la
+  vista (FPS vuelve a editable; Frames oculto salvo en dissolve/morph
+  donde es presupuesto de transición) y fuera el readout de duración
+  (`= Xs loop · estimaciones`) — el spin es la única verdad; los avisos
+  honestos (cap 256f) siguen como mensajes de estado.
 - v2.17: método LIQUID `Water` (cadena warp/goo/caustic) con timeline
   propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong), `Speed`
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;

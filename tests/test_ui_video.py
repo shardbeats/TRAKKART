@@ -336,19 +336,22 @@ def test_copy_last_error_report(window, monkeypatch):
 
 
 def test_frames_row_only_visible_for_particle_modes(window):
-    # Only Length stays on screen. Frames is an independent input (the
-    # transition budget) only in dissolve/morph, so it only shows there;
-    # FPS is always internal.
+    # Length + FPS stay on screen (FPS is user-editable). Frames is an
+    # independent input (the transition budget) only in dissolve/morph,
+    # so it only shows there.
     window._sync_anim_ui()  # baseline (default mode mix: hidden)
     window.cmb_video_mode.setCurrentText("mix")
     assert window.cmb_video_frames.isHidden()
     assert window.lbl_video_frames.isHidden()
-    assert window.cmb_video_fps.isHidden()
-    assert window.lbl_video_fps.isHidden()
+    assert not window.cmb_video_fps.isHidden()
+    assert not window.lbl_video_fps.isHidden()
     window.cmb_video_mode.setCurrentText("dissolve")
     assert not window.cmb_video_frames.isHidden()
-    assert window.cmb_video_fps.isHidden()
+    assert not window.cmb_video_fps.isHidden()
     window.cmb_video_mode.setCurrentText("morph")
     assert not window.cmb_video_frames.isHidden()
+    assert not window.cmb_video_fps.isHidden()
     window.cmb_video_mode.setCurrentText("both")
     assert window.cmb_video_frames.isHidden()
+    assert not window.cmb_video_fps.isHidden()
+    assert not window.lbl_video_fps.isHidden()
