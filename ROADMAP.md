@@ -737,6 +737,14 @@ research in `docs/research/liquids/11-fluid-interaction-math.md`,
 `12-watercolor-dispersion.md`, `13-mercury-iron.md`,
 `14-lens-specular.md`. Custom mixer parked for v2.18.
 
+### LIQUID MVP closeout (DONE dic-2026, merged to `main`)
+Water chain + calm warp (`Rise`: quintic/bilinear, two speeds,
+tileable anti-tearing lattice, 8% edge fade) + `Drift`/`Twist`
+recipe sliders + calm full-random (`twist_seed`: stable flow, fresh
+detail) + landed Water+Oil motor WIP. Merge `feat/liquids` → `main`
+(+ no-leak redact + motor landing; gates 899 passed/2 skipped +
+fuzzer 120 ok + flake8 0).
+
 ## 4. Decisions made (do not reopen without reason)
 
 - Clean, maintainable, modular code is a priority: the apps must stay
