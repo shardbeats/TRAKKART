@@ -32,7 +32,7 @@ Feature: LIQUID pre-dither effects
   Scenario: Liquid hold freezes the joint
     Given a 48x48 gradient image
     When I render 4 frames with hold 1s at 2fps
-    Then I get 6 frames and the tail matches the head
+    Then I get 6 frames and the head holds the joint
 
   Scenario: Oil refracts instead of lifting
     Given a 48x48 gradient image

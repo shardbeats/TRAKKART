@@ -79,9 +79,11 @@ solvers por un efecto decorativo de pines.
   sin descansos) ni frames extra. Refactor 2026-11-30: la envolvente y las
   pausas viven y mueren con Hold; las pausas solo se colocan donde la junta
   cae (casi-)exacta en un frame (env <= 0.25), si no su parte se pliega a
-  la pausa final — en rejillas gruesas ya no hay pops a mitad del movimiento
-  (ese era el "hold raro"). Congelar el pico se probó y descartó a petición
-  del dueño (rondas: limpia → en cada junta → pico → limpia → refactor OFF).
-  Pineado en `test_liquid_joint_is_clean` +
-  `test_mix_hold_appends_joint_stills` + `test_hold_zero_is_off` +
+  la pausa de cierre — que va AL INICIO estilo MORPH hold_start (el
+  analisis frame por frame mostro que al final se sentia como cola
+  congelada; la reproduccion ahora termina en movimiento). Congelar
+  el pico se probó y descartó a petición
+  del dueño (rondas: limpia → en cada junta → pico → limpia → refactor
+  OFF → hold_start). Pineado en `test_liquid_joint_is_clean` +
+  `test_mix_hold_prepends_joint_stills` + `test_hold_zero_is_off` +
   `test_hold_shows_clean_image` + `test_hold_bursts_split_pauses`.

@@ -186,19 +186,18 @@ def test_mix_hold_zero_is_legacy():
     assert len(a) == 4
 
 
-def test_mix_hold_appends_joint_stills():
+def test_mix_hold_prepends_joint_stills():
     # Hold = clean joint stills (the original image) so it can be
-    # appreciated; appended at the end, the loop closes clean -> clean.
+    # appreciated up front (MORPH hold_start); playback ends on motion,
+    # not on a frozen tail. The wrap still closes clean -> clean.
     from PIL import Image as Img
     from app.anim.frames import gif_frames
     from app.presets import Preset
     img = Img.fromarray(_img(64, 64))
     p = Preset(name="h", liquid_method="water_oil", liquid_hold=1.0)
     a = gif_frames(img, p, frames=4, mode="both", fps=2)
-    assert len(a) == 6  # 4 transitions + round(1.0s * 2fps) joint stills
-    assert a[4].tobytes() == a[0].tobytes()
-    assert a[5].tobytes() == a[0].tobytes()
-    assert a[-1].tobytes() == a[0].tobytes()  # loop closes on the joint
+    assert len(a) == 6  # round(1.0s * 2fps) joint stills + 4 transitions
+    assert a[0].tobytes() == a[1].tobytes() == a[2].tobytes()
 
 
 def test_mix_widgets_drive_params(window):
@@ -391,7 +390,7 @@ def test_hold_shows_clean_image():
     a = gif_frames(img, wet, frames=4, mode="both", fps=2)
     b = gif_frames(img, dry, frames=4, mode="both", fps=2)
     assert len(a) == 6
-    assert a[4].tobytes() == b[0].tobytes()
+    assert a[0].tobytes() == a[1].tobytes() == b[0].tobytes()
 
 
 def test_hold_zero_is_off():
@@ -419,13 +418,13 @@ def test_hold_bursts_split_pauses():
     from app.presets import Preset
     img = Img.fromarray(_img(64, 64))
     wet = Preset(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5,
-                 liquid_speed=2, liquid_hold=1.0)
+                 liquid_speed=2, liquid_hold=1.5)
     dry = Preset(name="d")
     a = gif_frames(img, wet, frames=5, mode="both", fps=2)
     b = gif_frames(img, dry, frames=5, mode="both", fps=2)
-    assert len(a) == 7  # 5 transitions + 1 clean pause per joint
-    assert a[2].tobytes() == a[0].tobytes() == b[0].tobytes()  # mid pause
-    assert a[6].tobytes() == a[0].tobytes()  # end pause masks the wrap
+    assert len(a) == 8  # 5 transitions + 1 clean pause per joint
+    assert a[0].tobytes() == b[0].tobytes()  # head pause (hold_start)
+    assert a[4].tobytes() == a[0].tobytes()  # mid pause before the joint
 
 
 def test_liquid_random_flags_unified():

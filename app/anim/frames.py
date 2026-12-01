@@ -463,7 +463,9 @@ def gif_frames(
     # at each motion joint so the original can be appreciated before the
     # cycle completes. Copies are the clean joint frame (out[0], env
     # exactly 0): interior pauses go BEFORE their joint frame, the closing
-    # pause is appended at the END so the wrap lands clean -> clean.
+    # joint's pause is PREPENDED at the START (MORPH hold_start) so a single
+    # playthrough ends on motion instead of a dead frozen tail; the wrap
+    # still lands clean -> clean.
     # A pause is only placed where a sampled frame lands (near-)exactly on
     # the joint (env <= 0.25: neighbors are near-clean, no pops); on a
     # coarse grid the share folds to the closing pause instead of popping
@@ -493,14 +495,15 @@ def gif_frames(
             base, rem = divmod(total, len(per) + 1)
             for ij in per:
                 per[ij] = base
-            held = []
+            # The closing joint's pause goes FIRST (MORPH hold_start):
+            # appreciate the original up front, end on motion.
+            held = [out[0]] * (base + rem)
             for i, frame in enumerate(out):
                 if i in per:
                     # Pause BEFORE the joint with the clean frame (out[0]
                     # has env exactly 0): the image rests, then motion resumes.
                     held.extend([out[0]] * per[i])
                 held.append(frame)
-            held.extend([out[0]] * (base + rem))
             out = held
 
     if pp:

@@ -25,7 +25,9 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   y 1 a mitad del intervalo, SOLO con Hold > 0 (Hold 0 = OFF: loop
   nativo continuo sin juntas); el hold muestra la
   imagen limpia original en cada junta (pausa antes de cada junta
-  interior + pausa al final que enmascara el wrap) para apreciarla
+  interior + pausa de la junta de cierre al inicio, estilo MORPH
+  hold_start: se aprecia primero y la reproduccion termina en movimiento,
+  sin cola congelada) para apreciarla
   antes de completar cada ciclo. Refactor Hold 2026-11-30 (a peticion
   del dueno): 0 = OFF estricto — sin envolvente (motores en loop nativo
   continuo) ni frames extra; pausas solo donde la junta cae (casi-)exacta
