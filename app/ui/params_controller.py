@@ -617,6 +617,18 @@ def sync_anim_ui(win) -> None:
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
         return
+    # Frames is a derived readout outside particle modes (n = Length x fps),
+    # so it only stays visible where it is an independent input: the
+    # dissolve/morph transition budget. FPS is always internal (fixed at
+    # the combo value): only Length stays on screen.
+    try:
+        _particle = mode in ("dissolve", "morph")
+        win.lbl_video_frames.setVisible(_particle)
+        win.cmb_video_frames.setVisible(_particle)
+        win.lbl_video_fps.setVisible(False)
+        win.cmb_video_fps.setVisible(False)
+    except Exception:  # noqa: BLE001
+        pass
     try:
         win.lbl_mode_desc.setText(f"{mode_label(mode)} — {mode_desc(mode)}")
     except Exception:  # noqa: BLE001

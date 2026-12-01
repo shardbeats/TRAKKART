@@ -230,10 +230,10 @@ def test_duration_label_follows_frames_and_fps(window):
     # Sacred Length: fps change keeps seconds (8f@8fps = 1.0s),
     # Frames re-solves to 24f @24fps.
     assert window.cmb_video_frames.currentText() == "24"
-    assert window.lbl_duration.text().startswith("= 1.0s loop")
+    assert window.spn_duration.value() == 1.0
     window.cmb_video_fps.setCurrentText("12")
     assert window.cmb_video_frames.currentText() == "12"
-    assert window.lbl_duration.text().startswith("= 1.0s loop")
+    assert window.spn_duration.value() == 1.0
 
 
 def test_length_spin_solves_hold_in_dissolve(window):
@@ -247,7 +247,7 @@ def test_length_spin_solves_hold_in_dissolve(window):
     # 6 trans + solved holds hit ~4.0s @24fps (slider ticks are 0.1s);
     # slider moved, Length kept.
     assert window.sld_dissolve_hold.value() == 19
-    assert window.lbl_duration.text().startswith("= 4.1s")
+    assert window.spn_duration.value() == 4.1  # solved plan lands on 4.1s
     assert "target" in window.lbl_status.text()
 
 
@@ -259,7 +259,7 @@ def test_length_spin_sets_frames_in_mix(window):
     window.spn_duration.setValue(5.0)
     vc.apply_length(window)
     assert window.cmb_video_frames.currentText() == "150"
-    assert window.lbl_duration.text().startswith("= 5.0s loop")
+    assert window.spn_duration.value() == 5.0
 
 
 def test_hold_drag_updates_length_readout(window):
@@ -269,7 +269,6 @@ def test_hold_drag_updates_length_readout(window):
     window.sld_dissolve_hold.setValue(10)  # 1.0s per form x2 forms + 6 trans
     window._sync_duration_ui()
     assert window.spn_duration.value() == 2.2  # 54f @24fps
-    assert window.lbl_duration.text().startswith("= 2.2s")
 
 
 def test_fps_change_keeps_seconds(window):
@@ -277,11 +276,11 @@ def test_fps_change_keeps_seconds(window):
     window.cmb_video_frames.setCurrentText("48")  # 48f @8fps = 6.0s
     window.cmb_video_fps.setCurrentText("24")  # re-solves to 144f, same 6.0s
     assert window.cmb_video_frames.currentText() == "144"
-    assert window.lbl_duration.text().startswith("= 6.0s loop")
+    assert window.spn_duration.value() == 6.0
     window.cmb_video_fps.setCurrentText("48")  # 288f wants > 256 cap
     assert window.cmb_video_frames.currentText() == "256"
-    assert window.lbl_duration.text().startswith("= 5.3s loop")
-    assert "capped at 256f" in window.lbl_duration.text()
+    assert window.spn_duration.value() == 5.3
+    assert "capped at 256f" in window.lbl_status.text()
 
 
 def test_anim_combo_inserts_sorted_without_dupes(window):
@@ -301,23 +300,13 @@ def test_preset_apply_syncs_duration(window):
     window._apply_preset("SLIME_FS")
     frames = window._anim_combo_int(window.cmb_video_frames, 6, 2, 64)
     fps = window._anim_combo_int(window.cmb_video_fps, 8, 2, 60)
-    assert window.lbl_duration.text().startswith(f"= {frames / max(1, fps):.1f}s loop")
+    assert window.spn_duration.value() == round(frames / max(1, fps), 1)
 
 
-def test_canvas_check_warns_outside_3_to_8s(window):
-    # R2: 9:16 + derived total outside Spotify's 3-8s window -> hint.
-    window.cmb_video_mode.setCurrentText("dissolve")
-    window.cmb_ratio.setCurrentText("9:16")
-    window.cmb_video_frames.setCurrentText("6")
-    window.cmb_video_fps.setCurrentText("24")
+def test_duration_readout_stays_hidden(window):
+    # Removed 2026-12-01: estimates next to Length confused more than helped.
     window._sync_duration_ui()
-    assert "Canvas wants 3–8s" in window.lbl_duration.text()
-    # CANVAS_916 shape lands inside: no hint.
-    window.cmb_video_frames.setCurrentText("64")
-    window.cmb_video_fps.setCurrentText("30")
-    window.sld_dissolve_hold.setValue(27)
-    window._sync_duration_ui()
-    assert "Canvas wants" not in window.lbl_duration.text()
+    assert window.lbl_duration.isHidden()
 
 
 def test_report_error_display_format(window):
@@ -344,3 +333,22 @@ def test_copy_last_error_report(window, monkeypatch):
     window.copy_last_error()
     assert rid in (QApplication.clipboard().text() or "")
     assert "Copied" in window.lbl_status.text()
+
+
+def test_frames_row_only_visible_for_particle_modes(window):
+    # Only Length stays on screen. Frames is an independent input (the
+    # transition budget) only in dissolve/morph, so it only shows there;
+    # FPS is always internal.
+    window._sync_anim_ui()  # baseline (default mode mix: hidden)
+    window.cmb_video_mode.setCurrentText("mix")
+    assert window.cmb_video_frames.isHidden()
+    assert window.lbl_video_frames.isHidden()
+    assert window.cmb_video_fps.isHidden()
+    assert window.lbl_video_fps.isHidden()
+    window.cmb_video_mode.setCurrentText("dissolve")
+    assert not window.cmb_video_frames.isHidden()
+    assert window.cmb_video_fps.isHidden()
+    window.cmb_video_mode.setCurrentText("morph")
+    assert not window.cmb_video_frames.isHidden()
+    window.cmb_video_mode.setCurrentText("both")
+    assert window.cmb_video_frames.isHidden()

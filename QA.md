@@ -269,8 +269,9 @@ Here (v1.9–v1.15, sacred Length): `dissolve_hold` seconds per end (MORPH Hold 
 -> duplicated assembled frames (GIF uniform fps + MP4 + preview scrub all work,
 no duration-list quirks). Transition budget: morph reserves 2 frames minimum per
 segment so every form appears assembled; joints sample `q=j/(nk-1)` (no pop);
-holds shrink to fit the 64-frame cap (transitions win). Duration label shows
-loop + hold (`= 5.3s loop + 2.0s hold`); hint when a segment gets < 8 frames.
+holds shrink to fit the 64-frame cap (transitions win). The Length spin
+is the readout (the old duration label was removed 2026-12-01 as clutter);
+hint when a segment gets < 8 frames.
 
 ## Sacred Length (editable total, no pad)
 
@@ -294,9 +295,9 @@ transitions always win. Non-particle MP4 over 256f stays capped
   dissolve 64f/30fps/Hold 2.7s → 226f = 7.53s closed loop (inside the
   3–8s window, under the ~7.9s rejection reports). Faststart + exact
   dims come from R5+R6 underneath.
-- R2 Canvas check (split by data locality): VIDEO duration label warns
-  when a 9:16 particle clip lands outside 3–8s; the export dialog warns
-  when a 9:16 doc would export MP4 at full-doc size or outside 3–8s.
+- R2 Canvas check (split by data locality): the export dialog warns
+  when a 9:16 doc would export MP4 at full-doc size or outside 3–8s
+  (the old VIDEO duration-label hint was removed 2026-12-01 with the label).
 - R3 beat grid REMOVED (too fiddly): no more ♫ BPM/Bars row, no
   `hold_for_target`. Sacred Length (editable spin) covers every mode
   instead — particle solves Hold, rest derive n = Length x FPS.

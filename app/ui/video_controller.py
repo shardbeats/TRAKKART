@@ -303,7 +303,13 @@ def apply_length(win) -> None:
 
 
 def sync_duration_ui(win) -> None:
-    """Refresh the duration label + Length readout (both derived)."""
+    """Sync the Length spin (derived seconds). No text readout.
+
+    The duration label was removed 2026-12-01: estimates next to Length
+    (loop math, GIF weight guesses) confused more than they helped — the
+    spin value is the single source of truth. Honest caps still surface
+    as transient status messages from apply_length.
+    """
     try:
         plan = planned_total(win)
         try:
@@ -315,122 +321,6 @@ def sync_duration_ui(win) -> None:
                 spin.blockSignals(False)
         except Exception:  # noqa: BLE001
             pass
-        n_eff = plan["total"]
-        pp = bool(win.chk_video_pingpong.isChecked())
-        if pp and n_eff > 2 and not bool(plan.get("loop", False)):
-            # Closed loop is already seamless; the engine skips ping-pong.
-            n_eff = n_eff + (n_eff - 2)
-        fps = plan["fps"]
-        if plan["particle"]:
-            actual = n_eff / max(1, fps)
-            if not plan["capped"]:
-                text = f"= {actual:.1f}s total"
-            else:
-                try:
-                    from app.gif import MAX_MP4_FRAMES, plan_dissolve as _plan2
-
-                    try:
-                        hold_s = max(0.0, min(3.0, float(win.sld_dissolve_hold.value()) / 10.0))
-                    except Exception:  # noqa: BLE001
-                        hold_s = 0.0
-                    try:
-                        loop_m = bool(win.chk_morph_loop.isChecked())
-                    except Exception:  # noqa: BLE001
-                        loop_m = False
-                    mp4_plan = _plan2(plan["n_trans"], plan["segs"], fps,
-                                      hold_s, None, cap=MAX_MP4_FRAMES,
-                                      loop=loop_m)
-                    mp4_s = float(mp4_plan["actual_s"])
-                except Exception:  # noqa: BLE001
-                    mp4_s = actual
-                text = (f"= {actual:.1f}s preview/GIF (holds trimmed "
-                        f"at {plan['cap']}f · MP4 exports full ~{mp4_s:.1f}s)")
-            try:
-                holds_total = sum(plan.get("holds", [])) if plan.get("holds") else (plan["hs"] + plan["he"])
-            except Exception:  # noqa: BLE001
-                holds_total = plan["hs"] + plan["he"]
-            if holds_total > 0:
-                text += f" · {holds_total / max(1, fps):.1f}s hold"
-            try:
-                from app.ui import params_controller as _par2
-
-                is_916 = str(_par2.ratio_value_of(win)) == "9:16"
-            except Exception:  # noqa: BLE001
-                is_916 = False
-            if is_916 and (actual < 3.0 or actual > 8.0):
-                text += " · Canvas wants 3–8s (Hold/FPS/Frames)"
-        else:
-            secs = plan["actual_s"]
-            text = f"= {secs:.1f}s loop"
-            if plan.get("capped"):
-                text += " · capped at 256f: shorten Length or lower FPS"
-        # Strict-mode hint: mix/glitch with every FX/DATAMOSH channel at 0
-        # only does march+hue (no forced slices).
-        try:
-            mode = str(win.cmb_video_mode.currentText())
-            if mode in ("glitch", "mix"):
-                from app.ui import params_controller as _par
-
-                cur = _par.build_params(win) if hasattr(_par, "build_params") else None
-
-                def _val(name, default=0):
-                    try:
-                        if isinstance(cur, dict):
-                            return cur.get(name, default)
-                        return getattr(cur, name, default)
-                    except Exception:  # noqa: BLE001
-                        return default
-
-                try:
-                    bands = int(_val("glitch_slice_bands", 0) or 0)
-                except (TypeError, ValueError):
-                    bands = 0
-                glitch_on = any([
-                    float(_val("glitch_chroma", 0) or 0) > 0,
-                    bands >= 2 and float(_val("glitch_slice_max", 0) or 0) > 0,
-                    float(_val("wave", 0) or 0) > 0,
-                    float(_val("mosh", 0.0) or 0.0) > 0,
-                    float(_val("grain", 0.0) or 0.0) > 0,
-                    float(_val("dust", 0.0) or 0.0) > 0,
-                ])
-                if not glitch_on:
-                    text += " · mix with every FX/DATAMOSH at 0: raise a value"
-        except Exception:  # noqa: BLE001
-            pass
-        if plan.get("particle"):
-            try:
-                legs = int(plan.get("legs", plan["segs"]))
-                per_seg = plan["n_trans"] / max(1, legs)
-                if per_seg < 8 or per_seg / max(1, plan["fps"]) < 0.8:
-                    text += (f" · {per_seg:.0f}f/{per_seg / max(1, plan['fps']):.1f}s per form"
-                             " — raise Hold or Frames for slower morphs")
-            except Exception:  # noqa: BLE001
-                pass
-        # Weight estimate at document size (export cost, not proxy).
-        # R8 hold-collapse aware: transitions full cost + 1 frame per form
-        # (mirrored ping-pong duplicates fuse, so n_eff is NOT doubled).
-        try:
-            from app.gif import estimate_gif
-            from app.ui import params_controller as _par
-
-            try:
-                vmode = str(win.cmb_video_mode.currentText())
-            except Exception:  # noqa: BLE001
-                vmode = ""
-            if plan.get("particle") and vmode in ("dissolve", "morph"):
-                forms = int(plan.get("segs", 1)) + 1
-            else:
-                forms = 0
-            w, h = _par.doc_dims(win)
-            weight_mb = estimate_gif(plan["n_trans"], w, h, forms) / 1_000_000.0
-            if plan.get("actual_s", 0) > 4.0 or weight_mb > 25.0:
-                text += f" · ~{weight_mb:.0f}MB GIF est. · prefer MP4"
-            elif weight_mb > 10.0:
-                text += f" · ~{weight_mb:.0f}MB GIF est."
-        except Exception:  # noqa: BLE001
-            if plan.get("actual_s", 0) > 4.0:
-                text += " · prefer MP4"
-        win.lbl_duration.setText(text)
         try:
             from app.ui import params_controller as _par3
 

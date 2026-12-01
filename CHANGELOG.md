@@ -17,6 +17,11 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   conserva el pico seeded y OFF por defecto = byte-idéntico. Campos
   `warp_random` / `goo_random` / `caustic_random` (bool, default False)
   con roundtrip + key-less + BINDINGS.
+- v2.17: UI MOTION simplificada 2026-12-01 (a petición del dueño): solo
+  Length a la vista (FPS interno fijo; Frames oculto salvo en
+  dissolve/morph donde es presupuesto de transición) y fuera el readout
+  de duración (`= Xs loop · estimaciones`) — el spin es la única verdad;
+  los avisos honestos (cap 256f) siguen como mensajes de estado.
 - v2.17: método LIQUID `Water` (cadena warp/goo/caustic) con timeline
   propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong), `Speed`
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;

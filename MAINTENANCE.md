@@ -140,7 +140,7 @@ app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
 app/ui/params_controller.py :: widgets<->Preset (BINDINGS table + doc/anim readers)
 app/ui/params_binding.py :: widget get/set factories
-app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy + duration label
+app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy + Length readout
 app/ui/preview_controller.py:: still preview (sync or background thread)
 app/ui/compare_controller.py:: hold-to-compare (Space/button) + wipe + safe toggle
 app/ui/safeareas.py          :: R12 chrome guides 9:16 (display-only paint)

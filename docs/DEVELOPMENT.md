@@ -76,7 +76,7 @@ app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
 app/ui/params_controller.py :: widgets <-> Preset (BINDINGS table + doc/anim readers)
 app/ui/params_binding.py :: widget get/set factories
-app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy player + duration label
+app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy player + Length readout
 app/ui/preview_controller.py:: still preview (adaptive proxy 640-1600 / full-doc 100%)
 app/ui/preview_canvas.py :: fit/zoom/pan canvas (wheel, drag, 100%, no layout clipping)
 app/ui/compare_controller.py:: hold-to-compare (Space/button shows ORIGINAL) + wipe + safe toggle
