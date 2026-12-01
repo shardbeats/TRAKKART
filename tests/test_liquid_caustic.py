@@ -88,5 +88,7 @@ def test_caustic_widgets_drive_params(window):
     window.sld_caustic.setValue(60)
     window.sld_caustic_scale.setValue(30)
     window.spn_caustic_seed.setValue(55)
+    window.chk_caustic_random.setChecked(True)
     p = window.current_params()
     assert (p.pre_caustic, p.pre_caustic_scale, p.caustic_seed) == (0.6, 3.0, 55)
+    assert p.caustic_random is True

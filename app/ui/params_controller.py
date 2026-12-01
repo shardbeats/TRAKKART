@@ -21,6 +21,7 @@ from app.ui.params_binding import (  # noqa: F401 (set_anim_combo re-exported fo
     _slider,
     _spin,
     _combo,
+    _check,
     _anim_combo,
     _dspin,
     _brand_get,
@@ -97,25 +98,6 @@ def _morph_loop_get(win):
 def _morph_loop_set(win, v):
     try:
         w = win.chk_morph_loop
-    except Exception:  # noqa: BLE001
-        return
-    try:
-        w.blockSignals(True)
-        w.setChecked(bool(v))
-    finally:
-        w.blockSignals(False)
-
-
-def _warp_random_get(win):
-    try:
-        return bool(win.chk_warp_random.isChecked())
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _warp_random_set(win, v):
-    try:
-        w = win.chk_warp_random
     except Exception:  # noqa: BLE001
         return
     try:
@@ -509,14 +491,16 @@ BINDINGS: tuple = (
     ("pre_warp",) + _slider("sld_warp"),
     ("pre_warp_scale",) + _slider("sld_warp_scale", 10.0),
     ("warp_seed",) + _spin("spn_warp_seed"),
-    ("warp_random", _warp_random_get, _warp_random_set),
+    ("warp_random",) + _check("chk_warp_random"),
     ("pre_goo",) + _slider("sld_goo", 100.0),
     ("pre_goo_thresh",) + _slider("sld_goo_thresh", 100.0),
     ("pre_goo_blobs",) + _spin("spn_goo_blobs"),
     ("goo_seed",) + _spin("spn_goo_seed"),
+    ("goo_random",) + _check("chk_goo_random"),
     ("pre_caustic",) + _slider("sld_caustic", 100.0),
     ("pre_caustic_scale",) + _slider("sld_caustic_scale", 10.0),
     ("caustic_seed",) + _spin("spn_caustic_seed"),
+    ("caustic_random",) + _check("chk_caustic_random"),
     # liquid_method + mix_seed parked 2026-11-30 (no Method UI; fields stay dormant in Preset)
     ("pre_liquid_flow",) + _combo("cmb_liquid_flow"),
     ("liquid_speed",) + _spin("spn_liquid_speed"),

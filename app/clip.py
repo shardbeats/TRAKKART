@@ -359,9 +359,13 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
                                   liquid_progress=eprog,
                                   liquid_env=_env,
                                   dpi=dpi)
-    # Full-random warp (opt-in): fresh field per clip frame (video path).
-    if getattr(preset, "warp_random", False):
-        spec.warp_seed = _random.randint(0, 999999)
+    # Full-random seeds (opt-in, one flag per engine): fresh field per
+    # clip frame (video path). Stills keep the seeded peak.
+    from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
+
+    for _flag, _seed_attr in _RAND_SEEDS:
+        if getattr(preset, _flag, False):
+            setattr(spec, _seed_attr, _random.randint(0, 999999))
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env

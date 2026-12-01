@@ -426,3 +426,36 @@ def test_hold_bursts_split_pauses():
     assert len(a) == 7  # 5 transitions + 1 clean pause per joint
     assert a[2].tobytes() == a[0].tobytes() == b[0].tobytes()  # mid pause
     assert a[6].tobytes() == a[0].tobytes()  # end pause masks the wrap
+
+
+def test_liquid_random_flags_unified():
+    # One table for warp/goo/caustic (no copy-paste per engine): defaults
+    # OFF + key-less, metadata roundtrip, stills stay seeded, animated
+    # frames roll fresh seeds (same random seed = same sequence).
+    import random as _pyrandom
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset, preset_from_metadata
+    img = Img.fromarray(_img(64, 64))
+    cases = (
+        ("warp_random", {"pre_warp": 30.0}),
+        ("goo_random", {"pre_goo": 0.8}),
+        ("caustic_random", {"pre_caustic": 0.6}),
+    )
+    assert all(getattr(Preset(name="x"), flag) is False for flag, _ in cases)
+    assert all(getattr(Preset.from_dict({"name": "o", "method": "bayer4"}), flag) is False
+               for flag, _ in cases)
+    for flag, kw in cases:
+        p = Preset(name="w", **kw, **{flag: True})
+        assert getattr(Preset.from_dict(p.to_dict()), flag) is True
+        assert getattr(preset_from_metadata({"params": p.meta()}), flag) is True
+        still = render_spec(img, RenderSpec.from_preset(p))
+        assert render_spec(img, RenderSpec.from_preset(p)).tobytes() == still.tobytes()
+        _pyrandom.seed(99)
+        b = gif_frames(img, p, frames=4, mode="both", fps=2)
+        _pyrandom.seed(99)
+        c = gif_frames(img, p, frames=4, mode="both", fps=2)
+        assert b[1].tobytes() == c[1].tobytes()  # flows through the random module
+        d = gif_frames(img, p, frames=4, mode="both", fps=2)
+        assert d[1].tobytes() != b[1].tobytes()  # new run, new fields

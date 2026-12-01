@@ -7,10 +7,16 @@ controls; the recipe lives in the preset as pre_*.
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
-                               QSpinBox, QVBoxLayout)
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
 
-from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, tight
+from app.ui.panels.widgets import (
+    hlab,
+    labeled_slider,
+    random_checkbox,
+    roll_seed,
+    seed_row,
+    tight,
+)
 
 
 def build_liquid_section(win, g: QVBoxLayout) -> None:
@@ -65,13 +71,9 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic warp field (same seed = same marble)",
              "Re-roll the warp field",
              lambda: roll_seed(win, "spn_warp_seed", "Warp"))
-    win.chk_warp_random = QCheckBox("Full random (fresh field every frame)")
-    win.chk_warp_random.setChecked(False)
-    win.chk_warp_random.setToolTip("Opt-in chaos: each animated frame gets a new "
-                                   "warp field. NOT loop-perfect, NOT reproducible "
-                                   "(still keeps the seeded peak).")
-    win.chk_warp_random.stateChanged.connect(lambda _: win._schedule_refresh())
-    g.addWidget(win.chk_warp_random)
+    random_checkbox(g, win, "chk_warp_random", "Full random (fresh field every frame)",
+                    "Opt-in chaos: each animated frame gets a new warp field. "
+                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
     hlab(g, "Goo (merging metaballs):")
     win.sld_goo, _ = labeled_slider(win, g, "Goo:", 0, 100, 0,
                                     "Mercury-merge lift 0-1.0 (0 = off)",
@@ -99,6 +101,9 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic blob layout (same seed = same merge)",
              "Re-roll the blob layout",
              lambda: roll_seed(win, "spn_goo_seed", "Goo"))
+    random_checkbox(g, win, "chk_goo_random", "Full random (fresh blobs every frame)",
+                    "Opt-in chaos: each animated frame gets a new blob layout. "
+                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
     hlab(g, "Caustic (water filaments):")
     win.sld_caustic, _ = labeled_slider(win, g, "Caustic:", 0, 100, 0,
                                         "Water-filament shimmer 0-1.0 (0 = off)",
@@ -111,3 +116,6 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic wave directions (same seed = same water)",
              "Re-roll the wave directions",
              lambda: roll_seed(win, "spn_caustic_seed", "Caustic"))
+    random_checkbox(g, win, "chk_caustic_random", "Full random (fresh waves every frame)",
+                    "Opt-in chaos: each animated frame gets a new wave set. "
+                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")

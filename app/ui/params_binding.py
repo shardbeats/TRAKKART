@@ -91,6 +91,28 @@ def _dspin(attr: str):
     return get, set
 
 
+def _check(attr: str):
+    """QCheckBox <-> bool (missing widget reads False, writes no-op)."""
+    def get(win):
+        try:
+            return bool(getattr(win, attr).isChecked())
+        except Exception:  # noqa: BLE001
+            return False
+
+    def set(win, v):
+        try:
+            w = getattr(win, attr)
+        except Exception:  # noqa: BLE001
+            return
+        try:
+            w.blockSignals(True)
+            w.setChecked(bool(v))
+        finally:
+            w.blockSignals(False)
+
+    return get, set
+
+
 def _brand_get(win):
     return win.brand_color
 

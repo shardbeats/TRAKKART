@@ -306,9 +306,11 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pre_goo_blobs", "int", ("range", 1, 24)),
     _Field("pre_goo_thresh", "float", ("range", 0.0, 1.0)),
     _Field("goo_seed", "int", ("range", 0, 999999)),
+    _Field("goo_random", "bool"),
     _Field("pre_caustic", "float", ("range", 0.0, 1.0)),
     _Field("pre_caustic_scale", "float", ("range", 0.5, 8.0)),
     _Field("caustic_seed", "int", ("range", 0, 999999)),
+    _Field("caustic_random", "bool"),
     _Field("liquid_method", "str", ("oneof", ("water", "water_oil"))),
     _Field("pre_liquid_flow", "str", ("oneof", ("sine", "linear", "pingpong"))),
     _Field("liquid_speed", "int", ("oneof", (1, 2, 3, 4))),
@@ -369,9 +371,11 @@ class Preset:
     pre_goo_blobs: int = 6  # blob count 1-24
     pre_goo_thresh: float = 0.5  # merge threshold 0-1
     goo_seed: int = 0x607  # blob layout (re-rollable)
+    goo_random: bool = False  # fresh blob layout per animated frame (opt-in)
     pre_caustic: float = 0.0  # LIQUID E3: water filaments, 0 = off
     pre_caustic_scale: float = 2.0  # filament frequency 0.5-8
     caustic_seed: int = 0xCA57  # wave directions (re-rollable)
+    caustic_random: bool = False  # fresh wave set per animated frame (opt-in)
     liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
     pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
     liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
@@ -608,7 +612,6 @@ class Preset:
             "warp": float(self.pre_warp),
             "warp_scale": float(self.pre_warp_scale),
             "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
-            "warp_random": bool(getattr(self, "warp_random", False)),
             "goo": float(self.pre_goo),
             "goo_blobs": int(self.pre_goo_blobs),
             "goo_thresh": float(self.pre_goo_thresh),
@@ -616,6 +619,9 @@ class Preset:
             "caustic": float(self.pre_caustic),
             "caustic_scale": float(self.pre_caustic_scale),
             "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+            # Full-random flags (one per engine; the loop keeps them together).
+            **{f"{k}_random": bool(getattr(self, f"{k}_random", False))
+               for k in ("warp", "goo", "caustic")},
             "method": str(getattr(self, "liquid_method", "water") or "water"),
             "flow": str(getattr(self, "pre_liquid_flow", "sine") or "sine"),
             "speed": int(getattr(self, "liquid_speed", 1) or 1),
@@ -833,7 +839,6 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_warp": _get(liquids, "warp", 0.0),
         "pre_warp_scale": _get(liquids, "warp_scale", 2.0),
         "warp_seed": _get(liquids, "warp_seed", 0x51A7),
-        "warp_random": bool(_get(liquids, "warp_random", False)),
         "pre_goo": _get(liquids, "goo", 0.0),
         "pre_goo_blobs": _get(liquids, "goo_blobs", 6),
         "pre_goo_thresh": _get(liquids, "goo_thresh", 0.5),
@@ -925,4 +930,7 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "vector_export": bool(_get(params, "vector_export", False)),
         "vector_cell": _get(params, "vector_cell", 8),
     }
+    # Full-random flags (one per liquid engine; loop keeps them together).
+    for _k in ("warp", "goo", "caustic"):
+        flat[f"{_k}_random"] = bool(_get(liquids, f"{_k}_random", False))
     return Preset.from_dict(flat)

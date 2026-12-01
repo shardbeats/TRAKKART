@@ -9,11 +9,14 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   por semilla) en vez de pulsar un campo fijo; joints siguen identidad
   (amp 0, sin bakes). Spike de comparación fuera del repo
   (`F:\TEMP\temp\opencode\spike_warp_random.py`).
-- v2.17: full-random opt-in en Warp 2026-11-30 (a petición del dueño):
+- v2.17: full-random opt-in en Warp 2026-11-30 (a petición del dueño),
+  extendido a Goo y Caustic sin duplicar (tabla `LIQUID_RANDOM_SEEDS`,
+  helper `random_checkbox`, factory `_check`, un solo test en bucle):
   checkbox `Full random` = campo nuevo por frame animado (video/GIF);
   NO loop-perfect, NO reproducible (se documenta en el tooltip); el still
-  conserva el pico seeded y OFF por defecto = byte-idéntico. Campo
-  `warp_random` (bool, default False) con roundtrip + key-less + BINDINGS.
+  conserva el pico seeded y OFF por defecto = byte-idéntico. Campos
+  `warp_random` / `goo_random` / `caustic_random` (bool, default False)
+  con roundtrip + key-less + BINDINGS.
 - v2.17: método LIQUID `Water` (cadena warp/goo/caustic) con timeline
   propio en la página LIQUID: `Flow` (Sine/Linear/Ping-pong), `Speed`
   entero 1–4×, `Hold` stills de junta 0–3 s estilo MORPH (pausa total;

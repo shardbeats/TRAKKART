@@ -88,5 +88,7 @@ def test_goo_widgets_drive_params(window):
     window.sld_goo.setValue(60)
     window.spn_goo_blobs.setValue(8)
     window.spn_goo_seed.setValue(41)
+    window.chk_goo_random.setChecked(True)
     p = window.current_params()
     assert (p.pre_goo, p.pre_goo_blobs, p.goo_seed) == (0.6, 8, 41)
+    assert p.goo_random is True

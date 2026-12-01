@@ -328,11 +328,14 @@ def gif_frames(
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
-        # Full-random warp (opt-in): a fresh field every animated frame.
-        # Stills keep the seeded peak (progress None never reaches here).
-        # NOT loop-perfect, NOT reproducible: the tradeoff, documented.
-        if getattr(preset, "warp_random", False):
-            kwargs["warp_seed"] = _random.randint(0, 999999)
+        # Full-random seeds (opt-in, one flag per engine): a fresh field
+        # every animated frame. Stills keep the seeded peak. NOT
+        # loop-perfect, NOT reproducible: the tradeoff, documented.
+        from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
+
+        for _flag, _seed_attr in _RAND_SEEDS:
+            if getattr(preset, _flag, False):
+                kwargs[_seed_attr] = _random.randint(0, 999999)
         # Joint-clean envelope (MORPH-style, only when Hold is ON): 0 at
         # each motion joint (clean image, like assembled dissolve), 1
         # mid-interval. Hold 0 = OFF (env 1: engines run their native

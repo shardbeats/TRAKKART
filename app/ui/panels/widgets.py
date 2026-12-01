@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -227,3 +228,21 @@ def roll_seed(win, spin_attr: str, label: str, after=None) -> int:
         except Exception:  # noqa: BLE001
             pass
     return seed
+
+
+def random_checkbox(parent, win, attr: str, label: str, tooltip: str = "") -> QCheckBox:
+    """Full-random opt-in checkbox: fresh engine field every animated frame.
+
+    One shared builder so warp/goo/caustic never drift apart. Sets
+    `win.<attr>`, starts unchecked (OFF = seeded, reproducible), wires
+    stateChanged to the live refresh like every other LIQUID control.
+    """
+    chk = QCheckBox(label)
+    chk.setChecked(False)
+    if tooltip:
+        chk.setToolTip(tooltip)
+        chk.setAccessibleDescription(tooltip)
+    chk.stateChanged.connect(lambda _: win._schedule_refresh())
+    parent.addWidget(chk)
+    setattr(win, attr, chk)
+    return chk

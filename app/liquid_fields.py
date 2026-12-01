@@ -14,6 +14,16 @@ import numpy as np
 
 LIQUID_FLOWS = ("sine", "linear", "pingpong")
 
+#: Full-random seed pairs (flag attr, seed attr), one per liquid engine.
+#: Animation producers roll a fresh seed per frame when the flag is on;
+#: stills always keep the seeded peak. Single table so warp/goo/caustic
+#: never drift apart (opt-in: NOT loop-perfect, NOT reproducible).
+LIQUID_RANDOM_SEEDS = (
+    ("warp_random", "warp_seed"),
+    ("goo_random", "goo_seed"),
+    ("caustic_random", "caustic_seed"),
+)
+
 
 def sample_blobs(h: int, w: int, n: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Blob centers (yx), radii, orbit phases. Deterministic per seed."""
