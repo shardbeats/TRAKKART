@@ -1493,10 +1493,12 @@ es lo que falta para teclado + lector + movimiento reducido.
   3 flashes/s (WCAG 2.3.1): una linea honesta en status + nota en
   MANUAL cuando se da el caso. Sin auto-limites (el dueno manda en
   el motion). Pin: hint visible con modo+fps dados.
-- [ ] E5 — Re-auditoria de contraste por tema (S, medicion).
-  §12 midio disabled en Dark; falta pasar Dark/Light/Handheld/Pink
-  por la misma vara (incl. `subtitleLabel` gris) con script
-  (parse QSS + ratios), no a ojo. Pin: script + umbrales en test.
+- [ ] E5 — Re-auditoria de contraste del tema unico (S, medicion).
+  Hay un solo tema (los alternos se descartaron): falta pasar
+  `theme.qss` por la misma vara de §12 (incl. `subtitleLabel` gris y
+  todo lo nuevo desde entonces: pagina LIQUID, sliders Rise/Drift/
+  Twist, botones de transporte) con script (parse QSS + ratios),
+  no a ojo. Pin: script + umbrales en test.
 
 Reglas: sin tocar renders/export/batch/CLI; `MainWindow` sigue
 orquestando; `theme.qss` unica fuente de tokens; nada entra a
