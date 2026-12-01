@@ -67,6 +67,9 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
         win, g, "Scale:", 5, 80, 20,
         "Warp noise frequency 0.5-8.0 (low = broad marble, high = fine ripple)",
         div=10.0, unit="×")
+    win.sld_warp_rise, _ = labeled_slider(win, g, "Rise:", 0, 100, 0,
+                                          "Upward lava drift 0-1.0 (0 = classic marble)",
+                                          div=100.0, unit="×")
     seed_row(g, win, "spn_warp_seed", "btn_warp_dice", "Seed:", 0x51A7,
              "Deterministic warp field (same seed = same marble)",
              "Re-roll the warp field",

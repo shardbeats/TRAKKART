@@ -164,3 +164,15 @@ def test_warp_rise_none_is_peak():
     a = liquid_warp(arr, 12.0, 2.0, 0x51A7, None, rise=0.7)
     b = liquid_warp(arr, 12.0, 2.0, 0x51A7, 0.25, rise=0.7)
     assert a.tobytes() == b.tobytes()
+
+
+def test_warp_rise_preset_roundtrip_and_keyless():
+    from app.presets import Preset, preset_from_metadata
+    p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)
+    assert Preset.from_dict(p.to_dict()).pre_warp_rise == 0.7
+    assert preset_from_metadata({"params": p.meta()}).pre_warp_rise == 0.7
+    old = Preset.from_dict({"name": "o", "method": "bayer4",
+                            "pre_lava": 0.8, "lava_seed": 41})
+    assert (old.pre_warp, old.pre_warp_rise) == (0.0, 0.0)
+    old2 = preset_from_metadata({"params": {"liquids": {"warp": 5.0, "lava": 0.8}}})
+    assert (old2.pre_warp, old2.pre_warp_rise) == (5.0, 0.0)

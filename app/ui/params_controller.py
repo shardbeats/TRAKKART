@@ -492,6 +492,7 @@ BINDINGS: tuple = (
     ("pre_warp_scale",) + _slider("sld_warp_scale", 10.0),
     ("warp_seed",) + _spin("spn_warp_seed"),
     ("warp_random",) + _check("chk_warp_random"),
+    ("pre_warp_rise",) + _slider("sld_warp_rise", 100.0),
     ("pre_goo",) + _slider("sld_goo", 100.0),
     ("pre_goo_thresh",) + _slider("sld_goo_thresh", 100.0),
     ("pre_goo_blobs",) + _spin("spn_goo_blobs"),
@@ -501,9 +502,6 @@ BINDINGS: tuple = (
     ("pre_caustic_scale",) + _slider("sld_caustic_scale", 10.0),
     ("caustic_seed",) + _spin("spn_caustic_seed"),
     ("caustic_random",) + _check("chk_caustic_random"),
-    ("pre_lava",) + _slider("sld_lava", 100.0),
-    ("lava_seed",) + _spin("spn_lava_seed"),
-    ("lava_random",) + _check("chk_lava_random"),
     # liquid_method + mix_seed parked 2026-11-30 (no Method UI; fields stay dormant in Preset)
     ("pre_liquid_flow",) + _combo("cmb_liquid_flow"),
     ("liquid_speed",) + _spin("spn_liquid_speed"),

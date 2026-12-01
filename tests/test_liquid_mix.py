@@ -441,7 +441,6 @@ def test_liquid_random_flags_unified():
         ("warp_random", {"pre_warp": 30.0}),
         ("goo_random", {"pre_goo": 0.8}),
         ("caustic_random", {"pre_caustic": 0.6}),
-        ("lava_random", {"pre_lava": 0.8}),
     )
     assert all(getattr(Preset(name="x"), flag) is False for flag, _ in cases)
     assert all(getattr(Preset.from_dict({"name": "o", "method": "bayer4"}), flag) is False
