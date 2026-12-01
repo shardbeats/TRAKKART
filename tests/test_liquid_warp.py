@@ -178,6 +178,11 @@ def test_warp_rise_preset_roundtrip_and_keyless():
     assert (old2.pre_warp, old2.pre_warp_rise) == (5.0, 0.0)
 
 
+def test_warp_rise_widgets_drive_params(window):
+    window.sld_warp_rise.setValue(70)
+    assert window.current_params().pre_warp_rise == 0.7
+
+
 def _grad_img(h=64, w=64, seed=7):
     import numpy as np
     return np.random.default_rng(seed).integers(0, 256, (h, w, 3)).astype(np.uint8)

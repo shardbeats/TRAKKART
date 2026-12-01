@@ -122,14 +122,3 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     random_checkbox(g, win, "chk_caustic_random", "Full random (fresh waves every frame)",
                     "Opt-in chaos: each animated frame gets a new wave set. "
                     "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
-    hlab(g, "Lava (rising blobs):")
-    win.sld_lava, _ = labeled_slider(win, g, "Lava:", 0, 100, 0,
-                                     "Convection-blobs lift 0-1.0 (0 = off)",
-                                     div=100.0, unit="×")
-    seed_row(g, win, "spn_lava_seed", "btn_lava_dice", "Seed:", 0x1A6A,
-             "Deterministic blob layout (same seed = same lamp)",
-             "Re-roll the blob layout",
-             lambda: roll_seed(win, "spn_lava_seed", "Lava"))
-    random_checkbox(g, win, "chk_lava_random", "Full random (fresh blobs every frame)",
-                    "Opt-in chaos: each animated frame gets a new blob layout. "
-                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")

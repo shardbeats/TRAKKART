@@ -151,21 +151,3 @@ def test_remap_subpixel_smooth():
     hi = np.maximum(a[4, 4], a[5, 5]).max()
     assert lo <= int(out[4, 4].max()) <= hi  # between neighbours, not nearest
     assert not (out[4, 4] == img[4, 4]).all() or not (out[5, 5] == img[5, 5]).all()
-
-
-def test_rise_centers_vertical_first_and_loop():
-    import numpy as np
-    from app.liquid_fields import rise_centers
-    c = np.array([[32.0, 32.0]])
-    a = rise_centers(c, np.array([0.0]), 64.0, 0.0)
-    b = rise_centers(c, np.array([0.0]), 64.0, 1.0)
-    assert a.tobytes() == b.tobytes()
-    ys = [rise_centers(c, np.array([0.0]), 64.0, f)[0, 0] for f in (0.0, 0.25, 0.5, 0.75)]
-    xs = [rise_centers(c, np.array([0.0]), 64.0, f)[0, 1] for f in (0.0, 0.25, 0.5, 0.75)]
-    assert (max(ys) - min(ys)) > 3 * (max(xs) - min(xs))
-
-
-def test_sample_lava_has_satellites():
-    from app.liquid_fields import sample_lava
-    _, r, _ = sample_lava(64, 64, 12, 21)
-    assert (r < 0.05 * 64).sum() >= 2  # small satellite blobs exist
