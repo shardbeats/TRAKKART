@@ -51,7 +51,7 @@ solvers por un efecto decorativo de pines.
 - Spikes desechables fuera del repo (`F:\TEMP\temp\opencode\`):
   `spike_motor*.py`, `spike_carta.py`, `spike_paint*.py`,
   `spike_tier1.py`, `spike_p1lens.py`, `demo_motor.py`.
-  Demos juzgadas en `D:\Proyectos programacion\TRAKKART\.superpowers\motor_spike\`.
+  Demos juzgadas en `.superpowers/motor_spike/` (fuera del repo, no versionado).
 - Research: notas 11 (física→visuales), 12 (acuarela), 13
   (mercurio/hierro), 14 (lente+especular). Diseños:
   water-oil, lens, motor (+delta). Planes: water-oil, lens, motor.
