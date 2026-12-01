@@ -317,6 +317,9 @@ def gif_frames(
         kwargs["liquid_progress"] = liquid_frac(
             progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
+        # Joint-clean envelope (MORPH-style): 0 at the loop joint (clean
+        # image, like assembled dissolve), 1 mid-loop. Stills untouched.
+        kwargs["liquid_env"] = math.sin(math.pi * progress)
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)

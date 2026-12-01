@@ -358,3 +358,35 @@ def test_motor_sheen_flows():
     assert a.tobytes() != b.tobytes()
     diff = np.abs(a.astype(np.int32) - b.astype(np.int32)).max(axis=-1)
     assert diff.max() >= 8  # hue rotation moves tones, not just positions
+
+
+def test_liquid_joint_is_clean():
+    # MORPH rule: the joint frame is the clean image (env 0 kills all
+    # liquid amounts); mid-loop is deformed. Stills (env None) keep peak.
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_img())
+    wet = dict(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5)
+    clean = render_spec(img, RenderSpec.from_preset(Preset(name="c")))
+    joint = render_spec(img, RenderSpec.from_preset(
+        Preset(**wet), liquid_progress=0.0, liquid_env=0.0))
+    assert joint.tobytes() == clean.tobytes()
+    mid = render_spec(img, RenderSpec.from_preset(
+        Preset(**wet), liquid_progress=0.25, liquid_env=1.0))
+    assert mid.tobytes() != clean.tobytes()
+
+
+def test_hold_shows_clean_image():
+    # The hold freezes the clean still to appreciate it, not the liquid.
+    from PIL import Image as Img
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    img = Img.fromarray(_img(64, 64))
+    wet = Preset(name="w", pre_warp=30.0, pre_goo=0.8, pre_caustic=0.5,
+                 liquid_hold=1.0)
+    dry = Preset(name="d")
+    a = gif_frames(img, wet, frames=4, mode="both", fps=2)
+    b = gif_frames(img, dry, frames=4, mode="both", fps=2)
+    assert len(a) == 6
+    assert a[4].tobytes() == b[0].tobytes()

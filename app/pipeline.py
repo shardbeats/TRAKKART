@@ -79,6 +79,7 @@ class RenderSpec:
     pre_caustic_scale: float = 2.0
     caustic_seed: int = 0xCA57
     liquid_progress: float | None = None
+    liquid_env: float | None = None
     liquid_method: str = "water"
     liquid_flow: str = "sine"
     liquid_speed: int = 1
@@ -142,6 +143,7 @@ class RenderSpec:
     @staticmethod
     def from_preset(preset, phase: int = 0, drift_progress: float | None = None,
                     liquid_progress: float | None = None,
+                    liquid_env: float | None = None,
                     dpi: int = 300) -> "RenderSpec":
         """Preset -> normalized spec. Single conversion (see render_params)."""
         from app.render_params import (
@@ -189,6 +191,8 @@ class RenderSpec:
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
+            liquid_env=(None if liquid_env is None
+                        else max(0.0, min(1.0, float(liquid_env)))),
             liquid_method=(str(getattr(preset, "liquid_method", "water") or "water")
                            if str(getattr(preset, "liquid_method", "water") or "water")
                            in ("water", "water_oil") else "water"),
@@ -409,9 +413,11 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
 
         import numpy as _np
 
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_warp(
             _np.asarray(canvas),
-            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0),
+            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
             scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
             seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
@@ -422,9 +428,11 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
         import numpy as _np
 
         _th = getattr(s, "pre_goo_thresh", 0.5)
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_goo(
             _np.asarray(canvas),
-            amount=float(getattr(s, "pre_goo", 0.0) or 0.0),
+            amount=float(getattr(s, "pre_goo", 0.0) or 0.0) * _env,
             blobs=int(getattr(s, "pre_goo_blobs", 6) or 6),
             thresh=float(0.5 if _th is None else _th),
             seed=int(getattr(s, "goo_seed", 0x607) or 0),
@@ -435,9 +443,11 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
 
         import numpy as _np
 
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_caustic(
             _np.asarray(canvas),
-            amount=float(getattr(s, "pre_caustic", 0.0) or 0.0),
+            amount=float(getattr(s, "pre_caustic", 0.0) or 0.0) * _env,
             scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
                         else getattr(s, "pre_caustic_scale", 2.0)),
             seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
@@ -448,9 +458,11 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
 
         import numpy as _np
 
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_mix(
             _np.asarray(canvas),
-            amount=float(WATER_OIL["amount"]),
+            amount=float(WATER_OIL["amount"]) * _env,
             blobs=int(WATER_OIL["blobs"]),
             thresh=float(WATER_OIL["thresh"]),
             edge=float(WATER_OIL["edge"]),

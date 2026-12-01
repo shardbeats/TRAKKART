@@ -73,3 +73,8 @@ solvers por un efecto decorativo de pines.
 - Flow-map (Valve 2010) es la técnica correcta si el movimiento
   vuelve: deriva real con loop por doble fase, sin solver.
 - `sheen_flow` entero = arcoíris viajero con loop gratis.
+- El hold debe congelar la IMAGEN, no el líquido (regla MORPH):
+  la junta del loop es imagen limpia por construcción
+  (`liquid_env = sin(π·raw)` en `pipeline`, stills intactos).
+  Reportado por el dueño 2026-11-30, pineado en
+  `test_liquid_joint_is_clean` + `test_hold_shows_clean_image`.

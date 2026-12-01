@@ -335,12 +335,16 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
     from app.liquid_fields import liquid_frac
     from app.pipeline import RenderSpec
 
+    import math as _math
+
     progress = float(index) / max(1, int(n) - 1) if int(n) > 1 else 0.0
     eprog = liquid_frac(progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
                         speed=getattr(preset, "liquid_speed", 1))
     spec = RenderSpec.from_preset(preset, phase=0,
                                   drift_progress=progress,
-                                  liquid_progress=eprog, dpi=dpi)
+                                  liquid_progress=eprog,
+                                  liquid_env=_math.sin(_math.pi * progress),
+                                  dpi=dpi)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env
