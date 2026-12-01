@@ -303,6 +303,8 @@ FIELDS: tuple[_Field, ...] = (
     _Field("warp_seed", "int", ("range", 0, 999999)),
     _Field("warp_random", "bool"),
     _Field("pre_warp_rise", "float", ("range", 0.0, 1.0)),
+    _Field("pre_warp_drift", "float", ("range", 0.0, 1.0)),
+    _Field("pre_warp_twist", "float", ("range", 0.0, 1.0)),
     _Field("pre_goo", "float", ("range", 0.0, 1.0)),
     _Field("pre_goo_blobs", "int", ("range", 1, 24)),
     _Field("pre_goo_thresh", "float", ("range", 0.0, 1.0)),
@@ -369,6 +371,8 @@ class Preset:
     warp_seed: int = 0x51A7  # warp field pattern (re-rollable)
     warp_random: bool = False  # full-random field per animated frame (opt-in: not loop-perfect, not reproducible)
     pre_warp_rise: float = 0.0  # LIQUID warp Rise: upward lava drift 0-1, 0 = classic marble
+    pre_warp_drift: float = 1.0  # Rise slow-flow strength 0-1 (1 = full)
+    pre_warp_twist: float = 1.0  # Rise fast-twist strength 0-1 (1 = full)
     pre_goo: float = 0.0  # LIQUID E2: metaball lift, 0 = off
     pre_goo_blobs: int = 6  # blob count 1-24
     pre_goo_thresh: float = 0.5  # merge threshold 0-1
@@ -615,6 +619,10 @@ class Preset:
             "warp_scale": float(self.pre_warp_scale),
             "warp_seed": int(getattr(self, "warp_seed", 0x51A7) or 0),
             "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
+            "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
+                                else getattr(self, "pre_warp_drift", 1.0)),
+            "warp_twist": float(1.0 if getattr(self, "pre_warp_twist", 1.0) is None
+                                else getattr(self, "pre_warp_twist", 1.0)),
             "goo": float(self.pre_goo),
             "goo_blobs": int(self.pre_goo_blobs),
             "goo_thresh": float(self.pre_goo_thresh),
@@ -843,6 +851,8 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_warp_scale": _get(liquids, "warp_scale", 2.0),
         "warp_seed": _get(liquids, "warp_seed", 0x51A7),
         "pre_warp_rise": _get(liquids, "warp_rise", 0.0),
+        "pre_warp_drift": _get(liquids, "warp_drift", 1.0),
+        "pre_warp_twist": _get(liquids, "warp_twist", 1.0),
         "pre_goo": _get(liquids, "goo", 0.0),
         "pre_goo_blobs": _get(liquids, "goo_blobs", 6),
         "pre_goo_thresh": _get(liquids, "goo_thresh", 0.5),

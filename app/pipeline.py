@@ -72,6 +72,8 @@ class RenderSpec:
     pre_warp_scale: float = 2.0
     warp_seed: int = 0x51A7
     pre_warp_rise: float = 0.0
+    pre_warp_drift: float = 1.0
+    pre_warp_twist: float = 1.0
     pre_goo: float = 0.0
     pre_goo_blobs: int = 6
     pre_goo_thresh: float = 0.5
@@ -192,6 +194,12 @@ class RenderSpec:
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
             pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
+            pre_warp_drift=float(
+                1.0 if getattr(preset, "pre_warp_drift", 1.0) is None
+                else getattr(preset, "pre_warp_drift", 1.0)),
+            pre_warp_twist=float(
+                1.0 if getattr(preset, "pre_warp_twist", 1.0) is None
+                else getattr(preset, "pre_warp_twist", 1.0)),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
             liquid_env=(None if liquid_env is None
                         else max(0.0, min(1.0, float(liquid_env)))),
@@ -361,6 +369,10 @@ class RenderSpec:
                                        else getattr(self, "pre_caustic_scale", 2.0)),
                 "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
                 "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
+                "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
+                                    else getattr(self, "pre_warp_drift", 1.0)),
+                "warp_twist": float(1.0 if getattr(self, "pre_warp_twist", 1.0) is None
+                                    else getattr(self, "pre_warp_twist", 1.0)),
                 "method": str(getattr(self, "liquid_method", "water") or "water"),
                 "flow": str(getattr(self, "liquid_flow", "sine") or "sine"),
                 "speed": int(getattr(self, "liquid_speed", 1) or 1),
@@ -424,6 +436,10 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
             seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
             rise=float(getattr(s, "pre_warp_rise", 0.0) or 0.0),
+            drift=float(1.0 if getattr(s, "pre_warp_drift", 1.0) is None
+                        else getattr(s, "pre_warp_drift", 1.0)),
+            twist=float(1.0 if getattr(s, "pre_warp_twist", 1.0) is None
+                        else getattr(s, "pre_warp_twist", 1.0)),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:

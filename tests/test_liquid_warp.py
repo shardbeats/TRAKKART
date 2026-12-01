@@ -265,6 +265,46 @@ def test_warp_gains_nonsquare():
     assert out.shape == arr.shape and out.dtype == np.uint8
 
 
+def test_warp_gains_preset_roundtrip_and_keyless():
+    from app.presets import Preset, preset_from_metadata
+    p = Preset(name="x", pre_warp=12.0, pre_warp_drift=0.4, pre_warp_twist=0.6)
+    q = Preset.from_dict(p.to_dict())
+    assert (q.pre_warp_drift, q.pre_warp_twist) == (0.4, 0.6)
+    assert preset_from_metadata({"params": p.meta()}).pre_warp_drift == 0.4
+    old = Preset.from_dict({"name": "o", "method": "bayer4"})
+    assert (old.pre_warp_drift, old.pre_warp_twist) == (1.0, 1.0)
+    old2 = preset_from_metadata({"params": {"liquids": {"warp": 5.0, "warp_rise": 0.7}}})
+    assert (old2.pre_warp_drift, old2.pre_warp_twist) == (1.0, 1.0)
+
+
+def test_warp_gains_widgets_drive_params(window):
+    window.sld_warp_drift.setValue(40)
+    window.sld_warp_twist.setValue(60)
+    p = window.current_params()
+    assert (p.pre_warp_drift, p.pre_warp_twist) == (0.4, 0.6)
+
+
+def test_warp_gains_spec_meta_keeps_recipe():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+    m = RenderSpec.from_preset(Preset(name="x", pre_warp=12.0, pre_warp_drift=0.4,
+                                      pre_warp_twist=0.6)).meta()
+    assert m["liquids"]["warp_drift"] == 0.4 and m["liquids"]["warp_twist"] == 0.6
+
+
+def test_warp_gains_zero_hook_is_identity():
+    from PIL import Image as Img
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    img = Img.fromarray(_grad_img())
+    clean = render_spec(img, RenderSpec.from_preset(Preset(name="c")))
+    still = render_spec(img, RenderSpec.from_preset(
+        Preset(name="c", pre_warp=12.0, pre_warp_rise=1.0,
+               pre_warp_drift=0.0, pre_warp_twist=0.0),
+        liquid_progress=0.25, liquid_env=1.0))
+    assert still.tobytes() == clean.tobytes()
+
+
 def test_warp_rise_preset_roundtrip_and_keyless():
     from app.presets import Preset, preset_from_metadata
     p = Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)

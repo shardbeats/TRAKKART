@@ -493,6 +493,8 @@ BINDINGS: tuple = (
     ("warp_seed",) + _spin("spn_warp_seed"),
     ("warp_random",) + _check("chk_warp_random"),
     ("pre_warp_rise",) + _slider("sld_warp_rise", 100.0),
+    ("pre_warp_drift",) + _slider("sld_warp_drift", 100.0),
+    ("pre_warp_twist",) + _slider("sld_warp_twist", 100.0),
     ("pre_goo",) + _slider("sld_goo", 100.0),
     ("pre_goo_thresh",) + _slider("sld_goo_thresh", 100.0),
     ("pre_goo_blobs",) + _spin("spn_goo_blobs"),

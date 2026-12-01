@@ -12,6 +12,13 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   marco anti-estrías; `Rise=0` intacto (legacy byte-exacto). Pines en
   `tests/test_liquid_warp.py` (tiles vertical, determinismo, clamps
   incl. NaN→0, no-cuadrado, edge-fade).
+- v2.17: sliders Drift + Twist en Warp 2026-12-01 (a petición del dueño,
+  opción B: domar el Rise por imagen): `Drift` 0–1 escala el flujo lento
+  (lo que sube), `Twist` 0–1 escala el detalle rápido (lo que enreda);
+  receta `pre_warp_drift`/`pre_warp_twist` (meta `warp_drift`/`warp_twist`,
+  default 1.0 = look actual; recetas viejas intactas); `0,0` = identidad;
+  `Rise=0` sigue ignorándolos (legacy byte-exacto). Pines en
+  `tests/test_liquid_warp.py`.
 - v2.17: turbulencia seeded en Warp 2026-11-30 (a petición del dueño;
   solo warp, goo/caustic intactos): el campo deforma su FORMA entre dos
   bakes seeded (peso `(1-cos(2π·frac))/2`, loop-perfect, determinista
