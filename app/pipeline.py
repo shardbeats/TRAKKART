@@ -71,6 +71,7 @@ class RenderSpec:
     pre_warp: float = 0.0
     pre_warp_scale: float = 2.0
     warp_seed: int = 0x51A7
+    pre_warp_rise: float = 0.0
     pre_goo: float = 0.0
     pre_goo_blobs: int = 6
     pre_goo_thresh: float = 0.5
@@ -78,8 +79,6 @@ class RenderSpec:
     pre_caustic: float = 0.0
     pre_caustic_scale: float = 2.0
     caustic_seed: int = 0xCA57
-    pre_lava: float = 0.0
-    lava_seed: int = 0x1A6A
     liquid_progress: float | None = None
     liquid_env: float | None = None
     liquid_method: str = "water"
@@ -192,8 +191,7 @@ class RenderSpec:
                 2.0 if getattr(preset, "pre_caustic_scale", 2.0) is None
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
-            pre_lava=float(getattr(preset, "pre_lava", 0.0) or 0.0),
-            lava_seed=int(getattr(preset, "lava_seed", 0x1A6A) or 0),
+            pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
             liquid_progress=(None if liquid_progress is None else float(liquid_progress)),
             liquid_env=(None if liquid_env is None
                         else max(0.0, min(1.0, float(liquid_env)))),
@@ -362,8 +360,7 @@ class RenderSpec:
                 "caustic_scale": float(2.0 if getattr(self, "pre_caustic_scale", 2.0) is None
                                        else getattr(self, "pre_caustic_scale", 2.0)),
                 "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
-                "lava": float(getattr(self, "pre_lava", 0.0) or 0.0),
-                "lava_seed": int(getattr(self, "lava_seed", 0x1A6A) or 0),
+                "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
                 "method": str(getattr(self, "liquid_method", "water") or "water"),
                 "flow": str(getattr(self, "liquid_flow", "sine") or "sine"),
                 "speed": int(getattr(self, "liquid_speed", 1) or 1),
@@ -426,6 +423,7 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
             scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
             seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
+            rise=float(getattr(s, "pre_warp_rise", 0.0) or 0.0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
@@ -457,19 +455,6 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
             scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
                         else getattr(s, "pre_caustic_scale", 2.0)),
             seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if float(getattr(s, "pre_lava", 0.0) or 0.0) > 0:
-        from app.liquid_lava import liquid_lava
-
-        import numpy as _np
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_lava(
-            _np.asarray(canvas),
-            amount=float(getattr(s, "pre_lava", 0.0) or 0.0) * _env,
-            seed=int(getattr(s, "lava_seed", 0x1A6A) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if str(getattr(s, "liquid_method", "water") or "water") == "water_oil":
