@@ -189,18 +189,18 @@ def planned_total(win) -> dict:
 
     Returns dict(n_trans, hs, he, pad, total, capped, actual_s, target_s,
     fps, segs, particle). Non-particle modes report plain frames/fps
-    (Length editable upstream sets n = L x fps, capped at 256).
+    (Length editable upstream sets n = L x fps, capped at the GIF list max).
     Particle modes derive Length = (transitions + holds) / fps
     (Hold-manda: target_s mirrors actual_s, no sacred target).
     """
-    from app.gif import MAX_TOTAL_FRAMES, plan_dissolve
+    from app.gif import GIF_LIST_MAX, plan_dissolve
 
     try:
         mode = str(win.cmb_video_mode.currentText())
     except Exception:  # noqa: BLE001
         mode = "both"
     try:
-        n_req = int(win._anim_combo_int(win.cmb_video_frames, 6, 2, 256))
+        n_req = int(win._anim_combo_int(win.cmb_video_frames, 6, 2, 900))
         fps = max(1, int(win._anim_combo_int(win.cmb_video_fps, 8, 2, 60)))
         hold = max(0.0, min(3.0, float(win.sld_dissolve_hold.value()) / 10.0))
     except Exception:  # noqa: BLE001
@@ -208,7 +208,7 @@ def planned_total(win) -> dict:
                 "capped": False, "actual_s": 1.0, "target_s": 1.0,
                 "fps": 8, "segs": 1, "particle": False}
     if mode not in ("dissolve", "morph"):
-        capped = n_req >= MAX_TOTAL_FRAMES
+        capped = n_req >= GIF_LIST_MAX
         return {"n_trans": n_req, "hs": 0, "he": 0, "pad": 0, "total": n_req,
                 "capped": capped, "actual_s": n_req / fps,
                 "target_s": n_req / fps, "fps": fps, "segs": 1, "particle": False}
@@ -251,11 +251,11 @@ def apply_length(win) -> None:
 
     Particle (dissolve/morph): solve the Hold needed to reach it
     (clamped 0-3s, honest when short). Non-particle: n = Length x fps
-    (capped at 256, honest). FPS/Frames keep meaning quality: same
+    (capped at the GIF list max, honest). FPS/Frames keep meaning quality: same
     seconds, different frame counts. Ends with a re-render + label sync.
     """
     try:
-        from app.gif import MAX_TOTAL_FRAMES, solve_hold_for_length
+        from app.gif import GIF_LIST_MAX, solve_hold_for_length
     except Exception:  # noqa: BLE001
         return
     try:
@@ -295,21 +295,21 @@ def apply_length(win) -> None:
             pass
         msg = f"= {target:.1f}s target → Hold {hold:.1f}s"
         if not fits:
-            msg += " — short: add Frames/chain or lower FPS"
+            msg += " — short: add Frames/chain"
         try:
             win._status(msg)
         except Exception:  # noqa: BLE001
             pass
     else:
-        n = max(2, min(MAX_TOTAL_FRAMES, int(round(target * fps))))
-        capped = int(round(target * fps)) > MAX_TOTAL_FRAMES
+        n = max(2, min(GIF_LIST_MAX, int(round(target * fps))))
+        capped = int(round(target * fps)) > GIF_LIST_MAX
         try:
             win._set_anim_combo(win.cmb_video_frames, n)
         except Exception:  # noqa: BLE001
             pass
         msg = f"= {target:.1f}s target → {n}f @{fps}fps"
         if capped:
-            msg += f" — capped at {MAX_TOTAL_FRAMES}f: shorten Length or lower FPS"
+            msg += f" — capped at {GIF_LIST_MAX}f: shorten Length"
         try:
             win._status(msg)
         except Exception:  # noqa: BLE001

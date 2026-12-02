@@ -303,10 +303,20 @@ def test_fps_change_keeps_seconds(window):
     window.cmb_video_fps.setCurrentText("24")  # re-solves to 144f, same 6.0s
     assert window.cmb_video_frames.currentText() == "144"
     assert window.spn_duration.value() == 6.0
-    window.cmb_video_fps.setCurrentText("48")  # 288f wants > 256 cap
-    assert window.cmb_video_frames.currentText() == "256"
-    assert window.spn_duration.value() == 5.3
-    assert "capped at 256f" in window.lbl_status.text()
+    window.cmb_video_fps.setCurrentText("60")  # 360f: under GIF_LIST_MAX now
+    assert window.cmb_video_frames.currentText() == "360"
+    assert window.spn_duration.value() == 6.0
+    assert "capped" not in window.lbl_status.text()
+
+
+def test_length_cap_is_honest_and_keeps_fps(window):
+    window.cmb_video_mode.setCurrentText("mix")
+    window.cmb_video_fps.setCurrentText("60")
+    window.spn_duration.setValue(60.0)  # 60s @60fps = 3600f > 900
+    assert window.cmb_video_frames.currentText() == "900"
+    msg = window.lbl_status.text()
+    assert "capped at 900f" in msg
+    assert "FPS" not in msg  # nunca sugiere bajar FPS
 
 
 def test_anim_combo_inserts_sorted_without_dupes(window):

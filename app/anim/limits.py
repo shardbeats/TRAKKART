@@ -17,7 +17,7 @@ GIF_MIN_FRAMES = 2
 GIF_MAX_FRAMES = 64
 # Suggested (editable combos: the list guides, the value is free).
 GIF_FPS_SUGGESTED = (8, 12, 24, 30, 48, 60)
-GIF_FRAMES_SUGGESTED = (4, 6, 8, 12, 24, 32, 48, 64, 96, 128, 256)
+GIF_FRAMES_SUGGESTED = (4, 6, 8, 12, 24, 32, 48, 64, 96, 128, 256, 450, 900)
 # Full-canvas video preview (customizable, default 1200).
 VIDEO_DEFAULT_SIZE = 1200
 VIDEO_MIN_SIZE = 480

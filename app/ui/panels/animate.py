@@ -145,7 +145,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.cmb_video_frames.setEditable(True)
     win.cmb_video_frames.addItems([str(n) for n in GIF_FRAMES_SUGGESTED])
     win.cmb_video_frames.setCurrentText("6")
-    win.cmb_video_frames.setToolTip("Suggested: 4/6/8/12/24/32/48/64/96/128/256 (editable, 2-256; non-particle modes follow Length)")
+    win.cmb_video_frames.setToolTip("Suggested: 4/6/8/12/24/32/48/64/96/128/256/450/900 (editable, 2-900; non-particle modes follow Length)")
     win.cmb_video_frames.setFixedWidth(72)
     win.cmb_video_frames.currentTextChanged.connect(lambda _: win._schedule_refresh())
     win.cmb_video_frames.currentTextChanged.connect(lambda _: win._sync_duration_ui())
