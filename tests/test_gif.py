@@ -21,6 +21,13 @@ def _img(size: int = 128) -> Image.Image:
     return im
 
 
+def test_format_caps_are_independent():
+    from app.anim.limits import GIF_LIST_MAX, MAX_MP4_FRAMES, MAX_TOTAL_FRAMES
+    assert GIF_LIST_MAX == 900
+    assert MAX_MP4_FRAMES == 3600
+    assert MAX_TOTAL_FRAMES == 256  # legacy intacto
+
+
 def test_frames_count_and_size_cap():
     # Single-anim default 1200: a 1200x800 stays as is, a larger one shrinks to 1200.
     big = Image.new("RGB", (1200, 800), (10, 20, 30))

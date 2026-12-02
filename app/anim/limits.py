@@ -26,9 +26,12 @@ VIDEO_MAX_SIZE = 1920
 #: Hard cap on total built frames (transitions + holds + pads).
 #: GIF/preview stay here (RAM + format + browsers choke past ~25MB).
 MAX_TOTAL_FRAMES = 256
-#: MP4 streams frame by frame (O(1) RAM), so long hold-heavy clips
-#: still export: 60s * 60fps = 3600 frames max.
+#: GIF/WebP/APNG list cap, independent from MP4: 15s x 60fps = 900f.
+#: The MP4 path streams (O(1) RAM) and never depends on this number.
+GIF_LIST_MAX = 900
+#: Alias documenting MP4's independent ceiling (60s x 60fps streamed).
 MAX_MP4_FRAMES = 3600
+MP4_STREAM_MAX = MAX_MP4_FRAMES
 
 #: RAM budget for a GIF frame list (pixels): beyond this save_gif would
 #: transiently hold ~4 bytes/px (caller list + paletted copy) and OOM a
@@ -57,7 +60,8 @@ __all__ = ["GIF_MODES", "GIF_MAX_SIDE", "GIF_MIN_SIDE", "GIF_LIMIT_SIDE",
            "GIF_MIN_FPS", "GIF_MAX_FPS", "GIF_MIN_FRAMES", "GIF_MAX_FRAMES",
            "GIF_FPS_SUGGESTED", "GIF_FRAMES_SUGGESTED",
            "VIDEO_DEFAULT_SIZE", "VIDEO_MIN_SIZE", "VIDEO_MAX_SIZE",
-           "MAX_TOTAL_FRAMES", "MAX_MP4_FRAMES", "MAX_GIF_PIXELS",
+           "MAX_TOTAL_FRAMES", "GIF_LIST_MAX", "MAX_MP4_FRAMES", "MP4_STREAM_MAX",
+           "MAX_GIF_PIXELS",
            "MP4_BYTES_PER_PX_TRANS", "MP4_BYTES_PER_PX_HOLD", "MP4_SIZES",
            "PHOTOSENSITIVE_MODES", "PHOTOSENSITIVE_MIN_FPS",
            "photosensitive_hint"]
