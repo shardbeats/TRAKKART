@@ -33,9 +33,18 @@ portable folder / installer.
   source, and the whole TRAKKART work is distributed under GPL-3.0-only
   (MIT for versions ≤ v1.7.0). This is the project's reading
   of the licenses, not legal advice.
-- **Qt DLLs** (via PySide6): LGPLv3. Relink right: replace the
-  `PySide6/*.dll` / `.pyd` next to a source install, or rebuild
-  from source with `pip install -r requirements.txt`.
+- **Qt DLLs** (via PySide6): LGPLv3. Relink right: in the frozen
+  one-dir build the libraries live in the `PySide6/` folder next to the
+  installed `TRAKKART.exe` (`TRAKKART/_internal/PySide6/` in the portable
+  ZIP / Inno `{app}` install, verified layout) as `Qt6*.dll` (e.g.
+  `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll`) plus the `Qt*.pyd`
+  bindings — replace those files with your own compatible Qt/PySide6
+  build, or rebuild from source with `pip install -r requirements.txt`.
+  Written offer: the corresponding source for the bundled LGPLv3 Qt is
+  available on request through the project repository
+  (https://github.com/shardbeats/TRAKKART), valid for at least three
+  years from the release date; upstream sources at https://download.qt.io
+  and the PySide6 sdist at https://pypi.org/project/PySide6/.
 
 ## FFmpeg GPLv3 — what every release must ship
 
