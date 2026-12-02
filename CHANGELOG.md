@@ -45,6 +45,11 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   canvas W/H como antes y los futuros (`schema` desconocido) cargan lo
   conocido sin elevar; toda lectura persistida pasa por `from_dict`.
   Pines en `tests/test_presets.py`.
+- Resto a11y (cierra §12 tras Fase E): todo botón solo-símbolo con
+  `accessibleName` espejo del tooltip + tab order pineado en la fila
+  del stepper (anterior → método → siguiente → Motores…); HiDPI
+  verificado sin código (respaldo DPR + auto-escala de Qt6). Pines en
+  `tests/test_ui_a11y.py` (`icon_buttons` + `tab_order`).
 
 ## [2.19.0] (sin publicar) — Preview rápido (A+B+C)
 - v2.19.0: still cachea downscale + QImage por contenido; vídeo con

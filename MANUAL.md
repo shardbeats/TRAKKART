@@ -377,7 +377,11 @@ Enter/Espacio; el canvas tiene foco y responde a `+`/`-` (zoom),
 a su valor con Inicio (Home); doble-click también restaura. Todas
 las etiquetas están vinculadas a su control (lector de pantalla
 anuncia nombre + ayuda); el estado y los errores exponen descripción
-accesible.
+accesible. Todos los botones solo-símbolo (◀ ▶ ▲ ▼ 🎲 🔀 🔓/🔒 X)
+anuncian su acción y el orden de tabulación de la fila de método está
+pineado (anterior → método → siguiente → Motores…); zoom HiDPI
+verificado sin código (respaldo DPR en `pil_to_pixmap` + auto-escala
+de widgets de Qt6).
 
 **Movimiento reducido:** con `TRAKKART_REDUCED_MOTION=1` el debounce
 del preview pasa a 700ms y los timers de video/resize a 500ms;

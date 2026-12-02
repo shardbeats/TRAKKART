@@ -774,11 +774,14 @@ Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
 ### Siguiente recomendado + aparcado (dic-2026)
 - [x] DONE dic-2026: rejilla de miniaturas por motor (`MotorsDialog`: la imagen actual en los 38 métodos, relleno progresivo por chunks, clic aplica sin cerrar; botón `Motors…` junto al ◀ ▶ + View → Motors grid…; solo cambia `method`).
 - [x] DONE dic-2026: one-clicks Social 1:1 + Bandcamp 1:1 con el patrón Spotify 9:16 (botones "Social 1:1" 1080×1080 y "Bandcamp 1:1" 1400×1400 en fila propia tras el de Spotify, document-only: ratio + canvas, receta y Length intactos; pines en `tests/test_ui_video.py`).
+- [x] DONE dic-2026: resto a11y tras Fase E (nombres en botones
+  solo-símbolo + tab order pineado en la fila del stepper + HiDPI
+  verificado sin código; pines `test_icon_buttons_have_accessible_names`
+  + `test_method_row_tab_order` en `tests/test_ui_a11y.py`).
 - Aparcado: hashes de referencia por motor (pide workflow `--bless`;
   frágil hasta estabilizar píxeles); dither en luz lineal opt-in
   (cambia el look, con pines); perfil sRGB embebido (Pillow no trae el
-  blob y casi todo asume sRGB); resto a11y tras Fase E (tab order,
-  `accessibleName`, zoom HiDPI); Qt/LGPL verificar-primero
+  blob y casi todo asume sRGB); Qt/LGPL verificar-primero
   (normalmente basta la carpeta portable + oferta escrita).
 - CI por tag hibernado → §6 (poco retorno hasta publicar releases).
 

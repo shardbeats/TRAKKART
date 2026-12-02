@@ -619,6 +619,19 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   (mínimos 4.5 texto / 3.0 deshabilitado); el test exige que cada
   token exista en `theme.qss`.
 
+## Resto a11y (dic-2026; cierra §12 tras Fase E)
+
+```
+.venv\Scripts\python.exe -m pytest tests/test_ui_a11y.py -q -p no:cacheprovider --no-cov -k "icon_buttons or tab_order"
+```
+
+- Auditoría: todo botón solo-símbolo (≤2 chars no alfanuméricos)
+  exige `accessibleName` espejo del tooltip (pin
+  `test_icon_buttons_have_accessible_names`, recorre la ventana +
+  diálogos de paleta y export).
+- Tab pineado en la fila del stepper: anterior → método → siguiente
+  → Motores… (pin `test_method_row_tab_order`, mueve foco real con Tab).
+
 ## Manual GUI checklist (before each release)
 
 1. `run.bat` opens without traceback (offscreen in CI: `QT_QPA_PLATFORM=offscreen`).

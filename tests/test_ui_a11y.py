@@ -248,3 +248,23 @@ def test_export_dialog_adapts_to_short_screens(window, tmp_path):
     finally:
         dlg.close()
         dlg.deleteLater()
+
+
+def test_method_row_tab_order(window):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+
+    window.show()
+    window.activateWindow()
+    dither_btn = next(b for b, _c in window._accordion_pages if "DITHER" in b.text())
+    dither_btn.setChecked(True)
+    QApplication.processEvents()
+    window.btn_method_prev.setFocus()
+    assert QApplication.focusWidget() is window.btn_method_prev
+    QTest.keyClick(window.btn_method_prev, Qt.Key_Tab)
+    assert QApplication.focusWidget() is window.cmb_method
+    QTest.keyClick(window.cmb_method, Qt.Key_Tab)
+    assert QApplication.focusWidget() is window.btn_method_next
+    QTest.keyClick(window.btn_method_next, Qt.Key_Tab)
+    assert QApplication.focusWidget() is window.btn_motors
