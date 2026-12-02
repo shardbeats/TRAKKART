@@ -171,7 +171,97 @@ def _ed_color_impl(arr, pal, dys, dxs, wts, serp, varc, ign_amp):
     return out
 
 
-_IMPLS = {"bw": _ed_bw_impl, "color": _ed_color_impl}
+def _hue_impl(src, shift):
+    """Hue rotation single-pass per pixel (float32, same order as fx numpy).
+
+    Mirrors `_apply_hue_numpy` bit-for-bit: float32 divide/mod/add order,
+    mr->mg->mb overwrite priority on cmax ties, int32 truncation of h*6,
+    and uint8 truncation of out*255. Pure python here doubles as the
+    no-numba fallback via `_dispatch`; njit compiles this same source.
+    """
+    f0 = np.float32(0.0)
+    f1 = np.float32(1.0)
+    f2 = np.float32(2.0)
+    f4 = np.float32(4.0)
+    f6 = np.float32(6.0)
+    f255 = np.float32(255.0)
+    tiny = np.float32(1e-9)
+    h, w, _ = src.shape
+    out = np.empty((h, w, 3), dtype=np.uint8)
+    sh = np.float32(shift)
+    for y in range(h):
+        for x in range(w):
+            r = np.float32(src[y, x, 0]) / f255
+            g = np.float32(src[y, x, 1]) / f255
+            b = np.float32(src[y, x, 2]) / f255
+            cmax = r
+            if g > cmax:
+                cmax = g
+            if b > cmax:
+                cmax = b
+            cmin = r
+            if g < cmin:
+                cmin = g
+            if b < cmin:
+                cmin = b
+            delta = cmax - cmin
+            hh = f0
+            if delta != f0:
+                if cmax == r:
+                    hh = (((g - b) / delta) % f6) / f6
+                if cmax == g:
+                    hh = (((b - r) / delta) + f2) / f6
+                if cmax == b:
+                    hh = (((r - g) / delta) + f4) / f6
+            hh = (hh + sh) % f1
+            if cmax == f0:
+                s = f0
+            else:
+                m = cmax
+                if m < tiny:
+                    m = tiny
+                s = delta / m
+            v = cmax
+            h6 = hh * f6
+            sec = np.int32(h6) % 6
+            f = h6 - np.float32(np.floor(h6))
+            p = v * (f1 - s)
+            q = v * (f1 - f * s)
+            t = v * (f1 - (f1 - f) * s)
+            if sec == 0:
+                cr, cg, cb = v, t, p
+            elif sec == 1:
+                cr, cg, cb = q, v, p
+            elif sec == 2:
+                cr, cg, cb = p, v, t
+            elif sec == 3:
+                cr, cg, cb = p, q, v
+            elif sec == 4:
+                cr, cg, cb = t, p, v
+            else:
+                cr, cg, cb = v, p, q
+            vr = cr * f255
+            if vr < f0:
+                vr = f0
+            elif vr > f255:
+                vr = f255
+            out[y, x, 0] = np.uint8(vr)
+            vg = cg * f255
+            if vg < f0:
+                vg = f0
+            elif vg > f255:
+                vg = f255
+            out[y, x, 1] = np.uint8(vg)
+            vb = cb * f255
+            if vb < f0:
+                vb = f0
+            elif vb > f255:
+                vb = f255
+            out[y, x, 2] = np.uint8(vb)
+    return out
+
+
+_IMPLS = {"bw": _ed_bw_impl, "color": _ed_color_impl, "hue": _hue_impl}
 
 
 def _dispatch(name: str, args: tuple):
@@ -210,4 +300,9 @@ def coeffs_to_arrays(coeffs: list[tuple[int, int, float]]):
     return dys, dxs, wts
 
 
-__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "has_numba"]
+def hue(src, shift):
+    """Hue kernel entry point (numba when present, else pure python)."""
+    return _dispatch("hue", (src, float(shift)))
+
+
+__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "has_numba", "hue"]

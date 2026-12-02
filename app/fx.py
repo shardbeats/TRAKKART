@@ -1,12 +1,14 @@
 """TRAKKART effects (GPL-3.0-only). Pillow + numpy pre/post processing.
 
-All original work. No opencv, no numba.
+Hue rotation uses an optional numba kernel (same bytes as numpy).
 """
 
 from __future__ import annotations
 
 import numpy as np
 from PIL import Image, ImageFilter
+
+from app import accelerate as _acc
 
 
 def _rgb(img: Image.Image) -> Image.Image:
@@ -32,7 +34,7 @@ def apply_pre(
     return out
 
 
-def apply_hue(img: Image.Image, degrees: float = 0.0) -> Image.Image:
+def _apply_hue_numpy(img: Image.Image, degrees: float = 0.0) -> Image.Image:
     """Rotate hue in HSV (vectorized numpy, original implementation)."""
     if float(degrees) == 0:
         return img
@@ -64,6 +66,20 @@ def apply_hue(img: Image.Image, degrees: float = 0.0) -> Image.Image:
         out[..., 1][msk] = cg[msk]
         out[..., 2][msk] = cb[msk]
     return Image.fromarray((out * 255.0).clip(0, 255).astype(np.uint8))
+
+
+def apply_hue(img: Image.Image, degrees: float = 0.0) -> Image.Image:
+    """Rotate hue in HSV (njit kernel when numba is present, else numpy).
+
+    Byte-identical to `_apply_hue_numpy` in both backends; the `degrees == 0`
+    fast path returns the image intact without compiling anything.
+    """
+    if float(degrees) == 0:
+        return img
+    if _acc.has_numba():
+        src = np.array(_rgb(img))  # uint8 HxWx3
+        return Image.fromarray(_acc.hue(src, float(degrees) / 360.0))
+    return _apply_hue_numpy(img, degrees)
 
 
 def apply_denoise(img: Image.Image, strength: int = 0) -> Image.Image:
