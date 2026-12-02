@@ -186,6 +186,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pixel_size", "int", ("range", 1, 8)),
     _Field("threshold", "int", ("range", 1, 254)),
     _Field("serpentine", "bool"),
+    _Field("linear_light", "bool"),
     _Field("rosette", "str", ("oneof", ("standard", "alt", "single"))),
     _Field("cmyk_lpi", "int", ("range0", 35, 200)),
     _Field("brightness", "float", ("range", 0.0, 3.0)),
@@ -339,14 +340,16 @@ def _field_default(name: str):
 
 
 # ---------------------------------------------------------------------------
-# Preset schema chain: 0 -> 1.
+# Preset schema chain: 0 -> 1 -> 2.
 # 0: legacy dicts without "schema" (canvas W/H derived ad hoc via doc_dimensions).
 # 1: to_dict stamps {"schema": 1}; from_dict reads d.get("schema", 0):
 #    0 runs the legacy canvas migration below; >1 (unknown future) loads
 #    known fields best-effort and never raises for the version itself
 #    (validate() rules the known fields).
+# 2: adds linear_light (P10, default False = current look): to_dict stamps
+#    {"schema": 2}; v0/v1 dicts without the key load False via FIELDS default.
 # ---------------------------------------------------------------------------
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 @dataclass
@@ -357,6 +360,7 @@ class Preset:
     pixel_size: int = 2
     threshold: int = 128
     serpentine: bool = False  # v1.9: alternate ED scan direction per row
+    linear_light: bool = False  # P10: dither ED/ordered/hilbert en luz lineal (EOTF sRGB exacta)
     rosette: str = "standard"  # v1.9B: CMYK screen assignment
     cmyk_lpi: int = 0  # v1.9B: 0 = legacy 8px cell, else lines/inch @ dpi
     brightness: float = 1.0

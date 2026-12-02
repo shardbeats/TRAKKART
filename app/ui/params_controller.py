@@ -145,6 +145,25 @@ def _serp_set(win, v):
         w.blockSignals(False)
 
 
+def _lin_get(win):
+    try:
+        return bool(win.chk_linear.isChecked())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _lin_set(win, v):
+    try:
+        w = win.chk_linear
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        w.blockSignals(True)
+        w.setChecked(bool(v))
+    finally:
+        w.blockSignals(False)
+
+
 def _lpi_get(win):
     try:
         v = int(win.spn_lpi.value())
@@ -166,18 +185,22 @@ def _lpi_set(win, v):
 
 
 def sync_method_widgets(win) -> None:
-    """Enable method-gated controls (serpentine ED-only, rosette/LPI CMYK-only).
+    """Enable method-gated controls (serpentine ED-only, linear ED/ordered/
+    hilbert, rosette/LPI CMYK-only).
 
     Called after apply_preset (setters block signals, so the combo signal
     never fires) and on method change. Missing widgets = no-op.
     """
     try:
+        from app.dither import ORDERED_MAPS as _OM
         from app.kernels import ED_METHODS as _ED
 
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
         return
+    linear_on = method in _ED or method in _OM or method == "hilbert"
     for attr, on in (("chk_serpentine", method in _ED),
+                     ("chk_linear", linear_on),
                      ("cmb_rosette", method == "cmyk"),
                      ("spn_lpi", method == "cmyk")):
         try:
@@ -469,6 +492,7 @@ def set_ratio_label(win, value: str) -> None:
 BINDINGS: tuple = (
     ("method",) + _combo("cmb_method"),
     ("serpentine", _serp_get, _serp_set),
+    ("linear_light", _lin_get, _lin_set),
     ("rosette",) + _combo("cmb_rosette"),
     ("cmyk_lpi", _lpi_get, _lpi_set),
     ("pixel_size",) + _spin("spn_pixel"),

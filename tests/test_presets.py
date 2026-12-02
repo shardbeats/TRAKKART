@@ -315,7 +315,7 @@ def test_windows_reserved_names_get_suffix():
 def test_preset_schema_roundtrip():
     from app.presets import Preset, SCHEMA_VERSION
     d = Preset().to_dict()
-    assert d["schema"] == SCHEMA_VERSION == 1
+    assert d["schema"] == SCHEMA_VERSION == 2
     assert Preset.from_dict(d).to_dict() == d  # idempotente
 
 
@@ -336,3 +336,70 @@ def test_preset_schema_future_best_effort():
     p = Preset.from_dict(d)  # carga lo conocido, no eleva
     p.validate()  # validate() manda: lo conocido sano -> sin error
     assert (p.method, p.palette) == (Preset().method, Preset().palette)
+
+
+def test_linear_schema_v2_roundtrip():
+    # P10: schema 2 lleva linear_light; legacy (v1, sin clave) -> False.
+    from app.presets import SCHEMA_VERSION, Preset
+
+    assert SCHEMA_VERSION == 2
+    p = Preset(name="t", method="floyd", linear_light=True)
+    p.validate()
+    d = p.to_dict()
+    assert d["schema"] == 2 and d["linear_light"] is True
+    assert Preset.from_dict(d).linear_light is True
+    legacy = dict(d)
+    legacy["schema"] = 1
+    del legacy["linear_light"]  # preset v1 sin la clave
+    assert Preset.from_dict(legacy).linear_light is False
+
+
+def _linear_gradient(size=64):
+    from PIL import Image
+
+    im = Image.new("RGB", (size, size))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            v = int(x / (size - 1) * 255)
+            px[x, y] = (v, v // 2, 255 - v)
+    return im
+
+
+def test_linear_flag_reaches_render():
+    # P10: preset con linear True -> render difiere; OFF == baseline.
+    from app.pipeline import render_preset
+    from app.presets import Preset
+
+    img = _linear_gradient()
+    base = render_preset(img, Preset(name="t", method="floyd", palette="SLIME",
+                                     export_size=64))
+    off = render_preset(img, Preset(name="t", method="floyd", palette="SLIME",
+                                    export_size=64, linear_light=False))
+    assert list(off.get_flattened_data()) == list(base.get_flattened_data())
+    on = render_preset(img, Preset(name="t", method="floyd", palette="SLIME",
+                                   export_size=64, linear_light=True))
+    assert list(on.get_flattened_data()) != list(base.get_flattened_data())
+
+
+def test_linear_cache_key_includes_flag(monkeypatch):
+    # P10: cambiar el flag bustea la stage-cache (dos bases, no reuso).
+    from PIL import Image
+
+    from app import pipeline as _pl
+    from app.presets import Preset
+    from app.services import render_service as _rs
+    calls = {"n": 0}
+    orig = _pl.apply_method
+
+    def counting(*a, **k):
+        calls["n"] += 1
+        return orig(*a, **k)
+
+    monkeypatch.setattr(_pl, "apply_method", counting)
+    _rs.clear_stage_cache()
+    _rs._DOWNSCALE_CACHE.clear()
+    img = Image.new("RGB", (96, 64), (120, 40, 200))
+    _rs.render_preview_small(img, Preset(name="t", method="floyd"))
+    _rs.render_preview_small(img, Preset(name="t", method="floyd", linear_light=True))
+    assert calls["n"] == 2

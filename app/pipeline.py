@@ -51,6 +51,7 @@ class RenderSpec:
     palette_name: str = "SLIME"
     threshold: float = 128.0
     serpentine: bool = False
+    linear_light: bool = False
     rosette: str = "standard"
     cmyk_lpi: int = 0
     dpi: int = 300
@@ -164,6 +165,7 @@ class RenderSpec:
             palette_name=preset.palette,
             threshold=float(preset.threshold),
             serpentine=bool(getattr(preset, "serpentine", False)),
+            linear_light=bool(getattr(preset, "linear_light", False)),
             rosette=str(getattr(preset, "rosette", "standard") or "standard"),
             cmyk_lpi=int(getattr(preset, "cmyk_lpi", 0) or 0),
             dpi=max(72, min(600, int(dpi or 300))),
@@ -410,7 +412,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "pre_blur", "pre_sharpen", "pre_hue", "pre_denoise", "pre_smooth",
     "duotone_dark", "duotone_light", "duotone_mid", "posterize",
     "palette_name", "custom_palette", "palette_depth",
-    "method", "threshold", "serpentine", "rosette", "cmyk_lpi", "dpi",
+    "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
     "pixel_size", "adjust", "phase", "motif", "ascii", "replace_color",
 )
 
@@ -538,6 +540,7 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
         palette=pal,
         threshold=float(s.threshold),
         serpentine=bool(getattr(s, "serpentine", False)),
+        linear_light=bool(getattr(s, "linear_light", False)),
         rosette=str(getattr(s, "rosette", "standard") or "standard"),
         lpi=int(getattr(s, "cmyk_lpi", 0) or 0),
         dpi=int(getattr(s, "dpi", 300) or 300),
