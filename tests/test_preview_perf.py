@@ -1,3 +1,11 @@
+def test_split_is_byte_identical():
+    from PIL import Image
+    from app.pipeline import RenderSpec, apply_stack, render_base, render_spec
+    spec = RenderSpec(method="floyd", palette_name="SLIME")
+    img = Image.new("RGB", (64, 48), (120, 40, 200))
+    assert list(render_spec(img, spec).getdata()) == list(apply_stack(render_base(img, spec), spec).getdata())
+
+
 def test_downscale_cache_hits_and_matches():
     from PIL import Image
     from app.services import render_service as _rs

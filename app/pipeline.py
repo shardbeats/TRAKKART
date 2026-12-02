@@ -393,14 +393,34 @@ class RenderSpec:
         }
 
 
-def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
-    """Full pipeline over a RenderSpec: canvas -> pre -> grade -> dither -> brand -> STACK.
+#: Campos de `RenderSpec` que lee `render_base` (todo lo previo al stack).
+#: La clave de la caché de etapas se construye con estos valores: si la
+#: base llega a leer un campo nuevo, hay que añadirlo aquí o la caché
+#: devolverá bases stale.
+BASE_FIELDS: tuple[str, ...] = (
+    "ratio", "crop_mode", "focus_x", "focus_y", "crop_zoom",
+    "canvas_w", "canvas_h",
+    "drift_pattern", "drift_amount", "drift_progress", "drift_seed",
+    "drift_loops", "drift_position",
+    "pre_goo", "pre_goo_blobs", "pre_goo_thresh", "goo_seed",
+    "pre_caustic", "pre_caustic_scale", "caustic_seed",
+    "pre_warp", "pre_warp_scale", "pre_warp_rise", "pre_warp_drift",
+    "pre_warp_twist", "warp_seed", "twist_seed",
+    "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
+    "pre_blur", "pre_sharpen", "pre_hue", "pre_denoise", "pre_smooth",
+    "duotone_dark", "duotone_light", "duotone_mid", "posterize",
+    "palette_name", "custom_palette", "palette_depth",
+    "method", "threshold", "serpentine", "rosette", "cmyk_lpi", "dpi",
+    "pixel_size", "adjust", "phase", "motif", "ascii", "replace_color",
+)
 
-    The post-dither stack is ordered and switchable (v1.2). None = order
-    legacy (byte-identical to the previous fixed chain).
+
+def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
+    """Pipeline hasta el dither (canvas -> pre -> grade -> dither -> brand).
+
+    Sin el stack post-dither: el resultado es la base cacheable. Mecánico:
+    era la primera mitad de `render_spec`, sin cambios de lógica.
     """
-    from app.fx_stack import normalize_stack
-
     s = spec
     canvas = to_canvas(img, ratio=s.ratio, mode=s.crop_mode, fx=s.focus_x, fy=s.focus_y,
                        zoom=s.crop_zoom, canvas_w=s.canvas_w, canvas_h=s.canvas_h)
@@ -529,10 +549,27 @@ def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
     )
     if s.replace_color:
         dithered = replace_white(dithered, color=s.replace_color)
-    for entry in normalize_stack(s.fx_stack):
-        if entry.get("enabled", True):
-            dithered = _apply_fx(s, dithered, entry["id"])
     return dithered
+
+
+def apply_stack(base: Image.Image, spec: RenderSpec) -> Image.Image:
+    """Aplica el stack post-dither sobre una base. No muta `base`."""
+    from app.fx_stack import normalize_stack
+
+    out = base
+    for entry in normalize_stack(spec.fx_stack):
+        if entry.get("enabled", True):
+            out = _apply_fx(spec, out, entry["id"])
+    return out
+
+
+def render_spec(img: Image.Image, spec: RenderSpec) -> Image.Image:
+    """Full pipeline over a RenderSpec: canvas -> pre -> grade -> dither -> brand -> STACK.
+
+    The post-dither stack is ordered and switchable (v1.2). None = order
+    legacy (byte-identical to the previous fixed chain).
+    """
+    return apply_stack(render_base(img, spec), spec)
 
 
 def render(img: Image.Image, **kwargs) -> Image.Image:
