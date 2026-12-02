@@ -188,8 +188,8 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     row3.addWidget(win.lbl_video_size, 1)
     row3.addWidget(QLabel("Preview:"))
     win.cmb_video_proxy = QComboBox()
-    win.cmb_video_proxy.addItems(["Draft 720p", "HD 1080p", "Full (doc)"])
-    win.cmb_video_proxy.setCurrentText("Draft 720p")
+    win.cmb_video_proxy.addItems(["Draft 360p", "Draft 720p", "HD 1080p", "Full (doc)"])
+    win.cmb_video_proxy.setCurrentText("Draft 360p")
     tight(win.cmb_video_proxy, 12)
     win.cmb_video_proxy.setToolTip(
         "Preview resolution only, like video proxies: lighter = instant. "

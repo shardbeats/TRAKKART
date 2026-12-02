@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # Preview-only resolution (video-proxy style): long side per tier.
 # Export ALWAYS renders the full document, whatever the preview uses.
-PROXY_SIDES = {"Draft 720p": 720, "HD 1080p": 1080}
+PROXY_SIDES = {"Draft 360p": 360, "Draft 720p": 720, "HD 1080p": 1080}
 
 
 def proxy_size(win) -> int:

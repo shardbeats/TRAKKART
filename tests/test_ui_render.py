@@ -58,9 +58,9 @@ def test_video_proxy_tiers(window):
     # The proxy only affects the preview: export follows the document.
     from app.ui import video_controller as vc
 
-    assert window.cmb_video_proxy.currentText() == "Draft 720p"
-    assert vc.proxy_size(window) == 720
-    assert vc.preview_size(window) == 720
+    assert window.cmb_video_proxy.currentText() == "Draft 360p"
+    assert vc.proxy_size(window) == 360
+    assert vc.preview_size(window) == 360
     window.cmb_video_proxy.setCurrentText("HD 1080p")
     assert vc.proxy_size(window) == 1080
     window.cmb_video_proxy.setCurrentText("Full (doc)")

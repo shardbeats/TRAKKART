@@ -19,8 +19,8 @@ def _frames(n=3, size=32):
 def test_video_spec_and_proxy(window):
     from app.ui import video_controller as vc
 
-    assert vc.proxy_size(window) == 720  # Draft 720p default
-    assert vc.preview_size(window) == 720
+    assert vc.proxy_size(window) == 360  # Draft 360p default
+    assert vc.preview_size(window) == 360
     s = vc.spec(window)
     assert set(s) == {"size", "mode", "frames", "fps", "pingpong", "envelopes"}
     assert s["envelopes"] == "off"
@@ -407,3 +407,14 @@ def test_frames_row_only_visible_for_particle_modes(window):
     assert window.cmb_video_frames.isHidden()
     assert not window.cmb_video_fps.isHidden()
     assert not window.lbl_video_fps.isHidden()
+
+
+def test_proxy_combo_lists_draft_first(window):
+    items = [window.cmb_video_proxy.itemText(i) for i in range(window.cmb_video_proxy.count())]
+    assert items[0] == "Draft 360p"
+    assert window.cmb_video_proxy.currentText() == "Draft 360p"
+
+
+def test_preview_size_draft_360(window):
+    from app.ui.video_controller import preview_size
+    assert preview_size(window) == 360
