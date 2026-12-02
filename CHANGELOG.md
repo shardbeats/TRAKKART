@@ -27,6 +27,9 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 - v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,
   canvas 576×1024 y loop 5s (Length sagrado por modo) sin tocar receta,
   presets ni diálogo. Pin en `tests/test_ui_video.py`.
+- Humo motor×paleta: `tests/test_smoke_matrix.py` (`METHODS` ×
+  `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True`;
+  165 casos en ~1.6s, `not slow`, corre en la puerta con gate en `QA.md`).
 
 ## [2.19.0] (sin publicar) — Preview rápido (A+B+C)
 - v2.19.0: still cachea downscale + QImage por contenido; vídeo con

@@ -759,6 +759,9 @@ sincronizado del panel) + warp-last en la cadena (goo -> caustic ->
 warp; pin de orden + determinismo). Rama remota `feat/liquids` borrada
 tras el merge (la local la retiene el worktree del host).
 
+### Smoke matrix motor×paleta (done dic-2026)
+`tests/test_smoke_matrix.py`: `METHODS` (38, sin hardcodear) × paletas `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True` (165 casos en ~1.6s, asserts de humo sin píxeles). Es `not slow`: corre en la puerta; gate en `QA.md`. Los métodos nuevos entran solos; el pin de conteo sigue en `test_dither.py`.
+
 ## 4. Decisions made (do not reopen without reason)
 
 - Clean, maintainable, modular code is a priority: the apps must stay

@@ -43,6 +43,14 @@ Quick guard:
 
 > `coverage run` misses xdist workers (separate processes) — always go through `pytest-cov` as above.
 
+## Smoke matrix (motorxpaleta)
+
+```
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_smoke_matrix.py -q -p no:cacheprovider --no-cov
+```
+
+165 casos en ~1.6s: `METHODS` x `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED x `serpentine=True` (asserts de humo: `Image`, tamano, `convert("RGB")`). Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`).
+
 ## Gates (release)
 
 ```
