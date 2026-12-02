@@ -73,17 +73,18 @@ def tiff_name(base: str) -> str:
     return f"{base}{TIFF_SUFFIX}"
 
 
-def save_tiff_still(img: Image.Image, path: str | Path, dpi: int = 300) -> None:
+def save_tiff_still(img: Image.Image, path: str | Path, dpi: int = 300,
+                    icc: bool = False) -> None:
     """Full-doc RGB TIFF: LZW compression + resolution tags.
 
     LZW keeps it lossless for stores that take TIFF; dither noise does
     not compress well, so the file stays heavy on purpose (honest).
 
     Delega en `_save_raster` (rama `tiff`): mismos bytes, escritura
-    atomica tmp + `os.replace`.
+    atomica tmp + `os.replace`. Con `icc=True` embebe el perfil sRGB.
     """
     dpi = max(72, min(600, int(dpi or 300)))
-    _save_raster(img, Path(path), "tiff", 90, dpi)
+    _save_raster(img, Path(path), "tiff", 90, dpi, icc)
 
 
 def estimate_tiff(w: int, h: int) -> int:
@@ -264,18 +265,57 @@ def plan_export(
     return plan
 
 
+_SRGB_ICC_BLOB: bytes | None = None
+_SRGB_ICC_DONE = False
+
+
+def _srgb_icc_bytes() -> bytes | None:
+    """Blob del perfil sRGB generado offline (Pillow 13: 588 bytes).
+
+    Cacheado a nivel de modulo y perezoso; nunca eleva: si no se
+    puede generar (ImageCms roto), devuelve None y no se embebe.
+    """
+    global _SRGB_ICC_BLOB, _SRGB_ICC_DONE
+    if _SRGB_ICC_DONE:
+        return _SRGB_ICC_BLOB
+    _SRGB_ICC_DONE = True
+    try:
+        from PIL import ImageCms
+
+        profile = ImageCms.createProfile("sRGB")
+        try:
+            blob = ImageCms.core.profile_tobytes(profile)
+        finally:
+            try:
+                profile.close()
+            except AttributeError:
+                pass
+        _SRGB_ICC_BLOB = bytes(blob) if blob else None
+    except Exception:
+        _SRGB_ICC_BLOB = None
+    return _SRGB_ICC_BLOB
+
+
 def _save_raster(img: Image.Image, path: Path, fmt: str, quality: int,
-                 dpi: int | None = None) -> None:
+                 dpi: int | None = None, icc: bool = False) -> None:
     """Guarda un raster de forma atomica: tmp en el mismo dir + `os.replace`.
 
     Un corte a mitad de escritura nunca deja el destino a medias: o
     sigue el fichero anterior o aparece el nuevo completo. En
     excepcion borra el tmp y re-eleva.
+
+    Con `icc=True` embebe el perfil sRGB (`icc_profile`) en
+    PNG/JPEG/WebP/TIFF. Con `icc=False` (default) los bytes son
+    identicos a no pasar el flag.
     """
     path = Path(path)
     kw: dict = {}
     if dpi:
         kw["dpi"] = (int(dpi), int(dpi))  # PNG/JPEG/TIFF resolution tags
+    if icc:
+        blob = _srgb_icc_bytes()
+        if blob:
+            kw["icc_profile"] = blob
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp_",
                                suffix=path.suffix)
     os.close(fd)
@@ -285,7 +325,10 @@ def _save_raster(img: Image.Image, path: Path, fmt: str, quality: int,
         elif fmt == "jpg":
             img.convert("RGB").save(tmp, "JPEG", quality=int(quality), **kw)
         elif fmt == "webp":
-            img.convert("RGB").save(tmp, "WebP", quality=int(quality))
+            webp_kw = {}
+            if "icc_profile" in kw:
+                webp_kw["icc_profile"] = kw["icc_profile"]
+            img.convert("RGB").save(tmp, "WebP", quality=int(quality), **webp_kw)
         elif fmt == "tiff":
             img.convert("RGB").save(tmp, "TIFF", compression="tiff_lzw", **kw)
         else:  # pragma: no cover - validado en ExportOptions
