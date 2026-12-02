@@ -97,7 +97,7 @@ def export(win, quick: bool = False) -> None:
                 selection=selection,
                 gif_opts=gopts_prefs,
                 overwrite="rename",  # never lose a file (old prefs may say otherwise)
-                size=prefs.size, format=prefs.format, quality=prefs.quality,
+                size=int(preset.export_size), format=prefs.format, quality=prefs.quality,
                 mp4=bool(gopts_prefs.get("mp4", False)),
                 mp4_size=str(gopts_prefs.get("mp4_size", "1080p")),
                 webp=bool(gopts_prefs.get("webp", False)),
@@ -114,7 +114,7 @@ def export(win, quick: bool = False) -> None:
         if prefs.out_dir and prefs_match:
             init_sel = prefs.to_selection()
             init_base, init_out = prefs.base, prefs.out_dir
-            init_size, init_fmt, init_q = prefs.size, prefs.format, prefs.quality
+            init_fmt, init_q = prefs.format, prefs.quality
             init_dpi = int(getattr(prefs, "dpi", 300) or 300)
             init_icc = bool(getattr(prefs, "icc", False))
         else:
@@ -126,11 +126,15 @@ def export(win, quick: bool = False) -> None:
                 init_base, init_out = win.src_name, str(win.out_dir)
             init_dpi = 300
             init_icc = False
-            init_size, init_fmt, init_q = (int(preset.export_size),
-                                           str(preset.export_format), int(preset.export_quality))
+            init_fmt, init_q = (str(preset.export_format), int(preset.export_quality))
+        # CANVAS rules the still: live doc size always wins, prefs.size
+        # is stale as soon as the canvas changes (e.g. Spotify 1024 ->
+        # Social 1080 kept showing 1024). Prefs keep dest/name/format.
+        init_size = int(preset.export_size)
         # Animation spec ALWAYS comes from the live VIDEO section (preset),
         # never from stale prefs: the dialog itself says "Edit it in MOTION".
-        # Prefs only persist destination/name/size/format/quality/DPI + MP4 size.
+        # Prefs only persist destination/name/format/quality/DPI + MP4 size
+        # (size rides along in the JSON but never drives the dialog).
         init_gopts = _gif_opts_from_preset(preset)
         if prefs.out_dir and prefs_match:
             init_gopts["mp4_size"] = getattr(prefs, "mp4_size", "1080p")

@@ -879,3 +879,31 @@ def test_export_flow_clip_only_writes_gif(window, tmp_path, qt_app):
     assert names == ["v_clip.gif"]
     assert (tmp_path / "v_clip.gif").is_file()
     cc.close_clip(window)
+
+
+def test_stale_prefs_size_ignored_live_canvas_wins(window, qt_app):
+    # Regression (dic-2026): prefs.size=1024 (Spotify) ganaba al canvas
+    # 1080 (Social 1:1) y el dialogo mostraba 1024x1024. El canvas manda.
+    from app.export_prefs import ExportPrefs, save_prefs
+    from app.ui.export_dialog import ExportDialog
+    from tests.conftest import accept_next_dialog
+
+    window.src_name = "samepic"
+    save_prefs(ExportPrefs(out_dir=str(window.out_dir), base="samepic",
+                           size=1024, src_name="samepic"), window._prefs_path)
+    window.spn_canvas_w.setValue(1080)
+    window.spn_canvas_h.setValue(1080)
+    try:
+        window.cmb_ratio.setCurrentText("1:1")
+    except Exception:
+        pass
+    seen = {}
+
+    def _seen(dlg):
+        seen.setdefault("dims", dlg.lbl_dims.text())
+        dlg.chk_image.setChecked(True)
+
+    accept_next_dialog(ExportDialog, setup=_seen)
+    window.export()
+    assert "1080×1080" in seen.get("dims", ""), seen
+    assert (window.out_dir / "samepic.png").exists()
