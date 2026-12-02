@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Perfil sRGB embebido opt-in (P11): `icc` en `_save_raster`/`ExportOptions` + checkbox "Embed sRGB ICC" en el diálogo + persistencia mirror-DPI; OFF byte-idéntico, ON embebe el blob (generado offline en memoria, cacheado; si falla, OFF silencioso) en PNG/JPG/WebP/TIFF. Pines en `tests/test_export_icc.py` + `tests/test_export.py` (roundtrip, prefs, checkbox).
 - Luz lineal opt-in (P10): `linear_light` en preset/spec/cache/UI
   (`SCHEMA_VERSION` 1→2, `Linear light` en Document junto a Serpentine,
   gateado ED/ordered/hilbert como serpentine) + EOTF sRGB exacta en

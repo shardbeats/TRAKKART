@@ -61,6 +61,8 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_reference_hashes.py -q -s -
 
 Puerta luz lineal (P10, opt-in): ON cambia los píxeles ED/ordered/hilbert (gradiente floyd lineal ≠ gamma, ambos válidos); OFF es byte-idéntico (hashes de arriba verdes sin re-bless). Pines en `tests/test_linear_light.py` (EOTF roundtrip, ON-difiere, OFF-idéntico, specials ignoran el flag).
 
+Puerta sRGB ICC (P11, opt-in): OFF es byte-idéntico (sin flag == `icc=False` en PNG/JPG/WebP/TIFF); ON embebe el blob sRGB (`info["icc_profile"]` releído del fichero, igual al generado). Pines en `tests/test_export_icc.py` (blob válido, OFF-idéntico, ON-embebe PNG/JPG) + `tests/test_export.py` (roundtrip `ExportOptions.icc`, prefs mirror-DPI, checkbox del diálogo).
+
 ## Motors grid (dic-2026)
 
 ```
