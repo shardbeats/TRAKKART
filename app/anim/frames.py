@@ -12,7 +12,7 @@ import random as _random
 from PIL import Image
 
 from app.anim.io import _pingpong
-from app.anim.limits import (GIF_MAX_SIDE, GIF_MIN_FRAMES, GIF_MODES,
+from app.anim.limits import (GIF_LIST_MAX, GIF_MAX_SIDE, GIF_MIN_FRAMES, GIF_MODES,
                              MAX_MP4_FRAMES, MAX_TOTAL_FRAMES)
 from app.anim.plan import _check_gif_budget, _clamp_frames, plan_dissolve
 
@@ -233,9 +233,14 @@ def gif_frames(
     # (preview + GIF + MP4 share the list path here; particle MP4 streams
     # long clips instead). Sacred Length sets n = L x fps upstream.
     try:
-        n = max(GIF_MIN_FRAMES, min(MAX_TOTAL_FRAMES, int(frames)))
+        n_req = int(frames)
     except (TypeError, ValueError):
-        n = GIF_MIN_FRAMES
+        n_req = GIF_MIN_FRAMES
+    if n_req > GIF_LIST_MAX:
+        raise ValueError(
+            f"GIF needs {n_req}f (list max {GIF_LIST_MAX}): shorten Length "
+            f"or shrink canvas — FPS stays")
+    n = max(GIF_MIN_FRAMES, min(GIF_LIST_MAX, n_req))
     side = int(getattr(preset, "gif_size", GIF_MAX_SIDE) if max_side is None else max_side)
     pp = bool(getattr(preset, "gif_pingpong", False)) if pingpong is None else bool(pingpong)
     # Canvas cover first at full magnitude, then fit: cropping the fitted

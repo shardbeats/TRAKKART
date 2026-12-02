@@ -28,6 +28,18 @@ def test_format_caps_are_independent():
     assert MAX_TOTAL_FRAMES == 256  # legacy intacto
 
 
+def test_plain_frames_reach_900_and_refuse_901():
+    import pytest
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (32, 32), (10, 20, 30))
+    p = Preset(name="len", method="bayer4", palette="SLIME", pixel_size=2)
+    frames = gif_frames(tiny, p, frames=900, mode="both", max_side=64)
+    assert len(frames) == 900
+    with pytest.raises(ValueError, match="[Gg][Ii][Ff]"):
+        gif_frames(tiny, p, frames=901, mode="both", max_side=64)
+
+
 def test_frames_count_and_size_cap():
     # Single-anim default 1200: a 1200x800 stays as is, a larger one shrinks to 1200.
     big = Image.new("RGB", (1200, 800), (10, 20, 30))
