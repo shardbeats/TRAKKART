@@ -52,6 +52,36 @@ def pil_to_qimage(img: Image.Image):
     return qimg.copy()
 
 
+_QIMAGE_CACHE_KEY = None
+_QIMAGE_CACHED = None
+
+
+def _qimage_cache_key(img: Image.Image) -> tuple:
+    """Clave por contenido: (size, mode, 256 px muestreados)."""
+    w, h = img.size
+    px = img.load()
+    samples = []
+    for i in range(16):
+        x = int(i * (w - 1) / 15) if w > 1 else 0
+        for j in range(16):
+            y = int(j * (h - 1) / 15) if h > 1 else 0
+            v = px[x, y]
+            samples.append(tuple(v) if isinstance(v, list) else v)
+    return (img.size, img.mode, tuple(samples))
+
+
+def pil_to_qimage_cached(img: Image.Image):
+    """PIL -> QImage con cache de 1 entrada: mismo contenido -> mismo objeto."""
+    global _QIMAGE_CACHE_KEY, _QIMAGE_CACHED
+    key = _qimage_cache_key(img)
+    if key == _QIMAGE_CACHE_KEY and _QIMAGE_CACHED is not None:
+        return _QIMAGE_CACHED
+    qimg = pil_to_qimage(img)
+    _QIMAGE_CACHE_KEY = key
+    _QIMAGE_CACHED = qimg
+    return qimg
+
+
 def qimage_to_pil(qimg) -> Image.Image:
     """QImage -> PIL RGB. Raises ValueError when null."""
     from PySide6.QtGui import QImage
@@ -71,4 +101,4 @@ def qimage_to_pil(qimg) -> Image.Image:
     return Image.fromarray(arr)
 
 
-__all__ = ["pil_to_pixmap", "pil_to_qimage", "qimage_to_pil"]
+__all__ = ["pil_to_pixmap", "pil_to_qimage", "pil_to_qimage_cached", "qimage_to_pil"]

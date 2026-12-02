@@ -18,6 +18,24 @@ if TYPE_CHECKING:
 
 PREVIEW_LONG_SIDE = 640
 
+_DOWNSCALE_CACHE: dict = {}
+_DOWNSCALE_CACHE_MAX = 4
+
+
+def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:
+    """Clave por contenido: (size, mode, max_side, 256 px muestreados)."""
+    w, h = img.size
+    px = img.load()
+    samples = []
+    for i in range(16):
+        x = int(i * (w - 1) / 15) if w > 1 else 0
+        for j in range(16):
+            y = int(j * (h - 1) / 15) if h > 1 else 0
+            v = px[x, y]
+            samples.append(tuple(v) if isinstance(v, list) else v)
+    return (img.size, img.mode, int(max_side), tuple(samples))
+
+
 # Radius-like FX are pixel distances, so they shrink with f to keep
 # proportions. Amount-like FX (grain, vignette, wave) are untouched.
 RADIUS_KEYS = ("glow_radius", "border", "scanlines", "grille", "halftone", "letterbox")
@@ -36,16 +54,28 @@ def compensate_preview_params(kwargs: dict, f: float) -> dict:
 
 
 def downscale_for_preview(img: Image.Image, max_side: int = PREVIEW_LONG_SIDE) -> tuple[Image.Image, float]:
-    """Return (downscaled image, factor) keeping aspect ratio."""
+    """Return (downscaled image, factor) keeping aspect ratio.
+
+    Cachea por contenido (max 4 entradas, evicta la mas antigua):
+    mismo contenido -> mismo objeto en hit.
+    """
     long_side = max(img.width, img.height)
     if long_side <= max_side:
         return img, 1.0
+    key = _downscale_cache_key(img, max_side)
+    hit = _DOWNSCALE_CACHE.get(key)
+    if hit is not None:
+        return hit
     f = max_side / long_side
     small = img.resize(
         (max(1, round(img.width * f)), max(1, round(img.height * f))),
         Image.BICUBIC,
     )
-    return small, f
+    entry = (small, f)
+    _DOWNSCALE_CACHE[key] = entry
+    while len(_DOWNSCALE_CACHE) > _DOWNSCALE_CACHE_MAX:
+        _DOWNSCALE_CACHE.pop(next(iter(_DOWNSCALE_CACHE)))
+    return entry
 
 
 def render_preview_small(img: Image.Image, preset: Preset,
@@ -79,6 +109,8 @@ def should_render_async(img: Image.Image) -> bool:
 __all__ = [
     "PREVIEW_LONG_SIDE",
     "RADIUS_KEYS",
+    "_DOWNSCALE_CACHE",
+    "_downscale_cache_key",
     "compensate_preview_params",
     "downscale_for_preview",
     "render_preview_small",

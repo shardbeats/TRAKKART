@@ -61,7 +61,7 @@ class PreviewWorker(WorkerBase):
         self.max_side = int(max_side)
 
     def work(self) -> None:
-        from app.ui.qt_image import pil_to_qimage
+        from app.ui.qt_image import pil_to_qimage_cached
 
         try:
             if self.full:
@@ -91,7 +91,7 @@ class PreviewWorker(WorkerBase):
             p = compensate_preview_params(dict(self.params), f)
             out = _render(small, **p)
         rgb = out.convert("RGB")
-        self.finished_ok.emit(pil_to_qimage(rgb), rgb.copy(), self.token)
+        self.finished_ok.emit(pil_to_qimage_cached(rgb), rgb.copy(), self.token)
 
     def _report_error(self, exc: Exception) -> None:
         from app.log import report_error
