@@ -205,7 +205,7 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   click: ratio, canvas and Length only — recipe, presets and the dialog
   untouched. Export the still/MP4 from the bundle as usual.
 - **Social + Bandcamp one-clicks:** "Social 1:1" and "Bandcamp 1:1"
-  buttons in IMAGE (same row as "Spotify 9:16") set the doc to 1:1,
+  buttons in IMAGE (own row just below "Spotify 9:16") set the doc to 1:1,
   1080×1080 (social square) and 1:1, 1400×1400 (Bandcamp cover
   minimum) in one click: ratio + canvas only (document-only) — recipe,
   Length, presets and the dialog untouched. Export the still from the
