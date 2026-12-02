@@ -850,6 +850,7 @@ tras el merge (la local la retiene el worktree del host).
 - Multiprocess batch in loose scripts requires the `if __name__ == "__main__"` guard (Windows spawn); without it there is automatic fallback to sequential.
 - Legacy `export_bundle()` (cover/small/1080p/metadata) is kept byte-identical for tests + the export-smoke gate; new code uses `export_with_options()`.
 - Numba warmup done: startup pre-compiles ED + hue kernels in a background daemon thread (silent); first ED/hue preview no longer pays the ~0.4s compile.
+- Stage cache done (preview-only): pre-stack base cached per content + base params (max 2, locked); stack-only tweaks skip the dither. Export untouched.
 
 ## 6. Out of scope (for now)
 

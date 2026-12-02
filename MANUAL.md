@@ -184,6 +184,9 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   with the canvas, so Full/doc looks as dense as the smaller previews.
   The startup pre-compiles the numba kernels in the background (silent
   warmup): the first ED/hue preview does not freeze.
+- **Stage cache (preview):** the pre-stack base is cached per content:
+  touching only the end of the pile (grain, vignette, stack order)
+  re-applies without re-dithering. Export always renders full.
 - **Collision:** nothing is ever lost — if the name exists it suggests
   `name_2`, `name_3`… (or Overwrite if you choose).
 - **SP-404MKII BMP:** tick "SP-404MKII BMP (128×64 1-bit)" to also write

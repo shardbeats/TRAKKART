@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from app.pipeline import render
+from app.pipeline import BASE_FIELDS, RenderSpec, apply_stack, render, render_base
 from app.render_params import preset_to_render_kwargs
 
 if TYPE_CHECKING:
@@ -22,6 +22,35 @@ PREVIEW_LONG_SIDE = 640
 _DOWNSCALE_CACHE: dict = {}
 _DOWNSCALE_CACHE_MAX = 4
 _DOWNSCALE_CACHE_LOCK = threading.Lock()
+
+# Caché de etapas (solo preview): base pre-stack por contenido + params
+# base. La base es compartida y read-only: `apply_stack` devuelve
+# imágenes nuevas y nunca muta la base cacheada.
+_STAGE_CACHE: dict = {}
+_STAGE_CACHE_MAX = 2
+_STAGE_CACHE_LOCK = threading.Lock()
+
+
+def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:
+    """Clave de la base: contenido de la imagen + campos base del spec."""
+    content = _downscale_cache_key(img, max_side)
+    vals = []
+    for f in BASE_FIELDS:
+        try:
+            v = getattr(spec, f, None)
+        except Exception:  # noqa: BLE001
+            v = None
+        try:
+            vals.append(repr(v))
+        except Exception:  # noqa: BLE001
+            vals.append("<?>")
+    return (content, tuple(vals))
+
+
+def clear_stage_cache() -> None:
+    """Vacía la caché de etapas (tests / cambios de documento)."""
+    with _STAGE_CACHE_LOCK:
+        _STAGE_CACHE.clear()
 
 
 def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:
@@ -95,7 +124,19 @@ def render_preview_small(img: Image.Image, preset: Preset,
     small, f = downscale_for_preview(img, max_side=max_side)
     kwargs = preset_to_render_kwargs(preset)
     compensate_preview_params(kwargs, f)
-    return render(small, **kwargs)
+    spec = RenderSpec(**kwargs)
+    key = _stage_key(img, max_side, spec)
+    with _STAGE_CACHE_LOCK:
+        hit = _STAGE_CACHE.get(key)
+    if hit is None:
+        base = render_base(small, spec)
+        with _STAGE_CACHE_LOCK:
+            _STAGE_CACHE[key] = base
+            while len(_STAGE_CACHE) > _STAGE_CACHE_MAX:
+                _STAGE_CACHE.pop(next(iter(_STAGE_CACHE)))
+    else:
+        base = hit
+    return apply_stack(base, spec)
 
 
 def render_full(img: Image.Image, preset: Preset, dpi: int = 300) -> Image.Image:
@@ -115,6 +156,7 @@ __all__ = [
     "RADIUS_KEYS",
     "_DOWNSCALE_CACHE",
     "_downscale_cache_key",
+    "clear_stage_cache",
     "compensate_preview_params",
     "downscale_for_preview",
     "render_preview_small",
