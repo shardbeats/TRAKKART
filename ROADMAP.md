@@ -754,7 +754,8 @@ Motion (always visible; Frames only in dissolve/morph) →
 Water+Oil motor WIP landed. Pending after LIQUID: §12 Fase E (a11y).
 Post-MVP (DONE dic-2026, en `main`): pausa junto al timeline (espejo
 sincronizado del panel) + warp-last en la cadena (goo -> caustic ->
-warp; pin de orden + determinismo).
+warp; pin de orden + determinismo). Rama remota `feat/liquids` borrada
+tras el merge (la local la retiene el worktree del host).
 
 ## 4. Decisions made (do not reopen without reason)
 
