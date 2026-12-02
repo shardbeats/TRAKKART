@@ -771,6 +771,15 @@ pasa por `from_dict`; al añadir/cambiar campos se sube la versión con su
 migración (cadena `0 → 1` junto a la constante, regla en `DEVELOPMENT.md`).
 Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
 
+### Reference hashes (done dic-2026)
+`tests/test_reference_hashes.py` + `tests/reference_hashes.json`: un hash
+sha256 por motor (38, config canónica 32px + `SLIME`, sin hardcodear la
+lista); sin `BLESS` falla listando motores, con `BLESS=1` re-bendice
+imprimiendo el diff (el JSON se commitea a mano tras mirarlo). Es `not
+slow`: corre en la puerta; workflow en `DEVELOPMENT.md`, gate en `QA.md`.
+Hashes duplicados entre motores equivalentes bajo la config canónica
+(p. ej. `diag==pattern`) esperados, no un bug.
+
 ### Siguiente recomendado + aparcado (dic-2026)
 - [x] DONE dic-2026: rejilla de miniaturas por motor (`MotorsDialog`: la imagen actual en los 38 métodos, relleno progresivo por chunks, clic aplica sin cerrar; botón `Motors…` junto al ◀ ▶ + View → Motors grid…; solo cambia `method`).
 - [x] DONE dic-2026: one-clicks Social 1:1 + Bandcamp 1:1 con el patrón Spotify 9:16 (botones "Social 1:1" 1080×1080 y "Bandcamp 1:1" 1400×1400 en fila propia tras el de Spotify, document-only: ratio + canvas, receta y Length intactos; pines en `tests/test_ui_video.py`).
@@ -778,8 +787,8 @@ Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
   solo-símbolo + tab order pineado en la fila del stepper + HiDPI
   verificado sin código; pines `test_icon_buttons_have_accessible_names`
   + `test_method_row_tab_order` en `tests/test_ui_a11y.py`).
-- Aparcado: hashes de referencia por motor (pide workflow `--bless`;
-  frágil hasta estabilizar píxeles); dither en luz lineal opt-in
+- [x] DONE dic-2026: hashes de referencia por motor (`tests/reference_hashes.json` + `BLESS=1` con diff visible; corre en la puerta, ya no aparcado).
+- Aparcado: dither en luz lineal opt-in
   (cambia el look, con pines); perfil sRGB embebido (Pillow no trae el
   blob y casi todo asume sRGB); Qt/LGPL verificar-primero
   (normalmente basta la carpeta portable + oferta escrita).

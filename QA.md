@@ -51,6 +51,14 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_smoke_matrix.py -q -p no:ca
 
 165 casos en ~1.6s: `METHODS` × `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True` (asserts de humo: `Image`, dimensiones, `convert("RGB")`). Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`).
 
+## Reference hashes (puerta de píxeles)
+
+```
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_reference_hashes.py -q -s -p no:cacheprovider --no-cov
+```
+
+38 hashes (`METHODS` sin hardcodear, 32px + `SLIME`, `serpentine=False`) en `tests/reference_hashes.json`: sin `BLESS` compara y falla listando motores (nunca regenera en silencio); con `BLESS=1` (+ `-s` para ver el diff impreso) re-bendice a decisión humana. Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`). Re-bendice tras cambio intencional de píxeles o upgrade de Pillow/numpy, mirando el diff antes de commitear el JSON.
+
 ## Motors grid (dic-2026)
 
 ```

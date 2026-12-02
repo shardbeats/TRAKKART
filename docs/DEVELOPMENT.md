@@ -128,3 +128,25 @@ export smoke (>500B per PNG), no-leak scan (no personal data).
 ```
 .venv\Scripts\python tools\quality_metrics.py
 ```
+
+## Reference hashes (pixel pins)
+
+- `tests/reference_hashes.json`: `{method: sha256}` of `apply_method`
+  over a fixed 32px gradient + `SLIME` palette (`serpentine=False`,
+  the canonical config). One hash per engine, no hardcoded list
+  (iterates `METHODS`).
+- `tests/test_reference_hashes.py` compares and fails listing the
+  changed engines (never regenerates silently); `BLESS=1` regenerates
+  the JSON and prints the diff — run with `-s` so the diff is visible:
+  ```
+  $env:BLESS='1'; .venv\Scripts\python -m pytest tests/test_reference_hashes.py -q -s -p no:cacheprovider --no-cov
+  ```
+- Rule: eyeball the BLESS diff before committing the JSON (the
+  committed JSON is the standing blessing; CI/dev never sets
+  `BLESS=1` on its own).
+- Re-bless after an intentional pixel change or a Pillow/numpy
+  upgrade (dependency drift can move bytes).
+- Notes: duplicate hashes across engines (e.g. `diag==pattern`) are
+  EXPECTED when engines are equivalent under the canonical config —
+  not a bug, no action needed. The test is `not slow`: it runs in the
+  gate (`pytest tests -m 'not slow'`).

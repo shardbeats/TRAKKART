@@ -3,6 +3,12 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Pines de píxeles por motor: `tests/reference_hashes.json` (38 hashes
+  sha256, config canónica 32px + `SLIME`) + `tests/test_reference_hashes.py`
+  (sin `BLESS` falla listando motores; `BLESS=1` re-bendice con diff visible
+  con `-s`, se commitea a mano). Corre en la puerta (`not slow`); workflow
+  en `DEVELOPMENT.md`, gate en `QA.md`. Duplicados entre motores
+  equivalentes bajo la canónica (p. ej. `diag==pattern`) esperados.
 - Rejilla de motores (`Motors…` junto al ◀ ▶ + View → Motors grid…):
   diálogo con la imagen actual en los 38 métodos (relleno progresivo
   por chunks, abre al instante; clic aplica sin cerrar y solo cambia
