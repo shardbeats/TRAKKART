@@ -100,6 +100,22 @@ def test_reduced_motion_envlengthens_timers(monkeypatch, tmp_path):
     os.environ.pop("TRAKKART_REDUCED_MOTION", None)
 
 
+def test_all_value_widgets_have_accessible_names(window):
+    from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSlider, QSpinBox
+    bad = sorted(f"{type(w).__name__}:{w.objectName() or '?'}"
+                 for cls in (QSlider, QSpinBox, QDoubleSpinBox, QComboBox, QCheckBox)
+                 for w in window.findChildren(cls)
+                 if not w.accessibleName())
+    assert bad == []
+
+
+def test_transport_and_canvas_have_names(window):
+    assert window.sld_video.accessibleName()
+    assert window.btn_video_play_top.accessibleName()
+    assert window.btn_video_play.accessibleName()
+    assert window.lbl_res.accessibleName() == "Vista previa del resultado"
+
+
 def test_export_dialog_adapts_to_short_screens(window, tmp_path):
     from app.ui.export_dialog import ExportDialog
 

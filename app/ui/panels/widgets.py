@@ -239,6 +239,7 @@ def random_checkbox(parent, win, attr: str, label: str, tooltip: str = "") -> QC
     """
     chk = QCheckBox(label)
     chk.setChecked(False)
+    chk.setAccessibleName(label)
     if tooltip:
         chk.setToolTip(tooltip)
         chk.setAccessibleDescription(tooltip)
@@ -246,3 +247,44 @@ def random_checkbox(parent, win, attr: str, label: str, tooltip: str = "") -> QC
     parent.addWidget(chk)
     setattr(win, attr, chk)
     return chk
+
+
+def _short_name(tooltip: str) -> str:
+    """First clause of a tooltip: usable as an accessible name."""
+    head = str(tooltip or "").split("·")[0].strip()
+    if len(head) > 80:
+        head = head.split(";")[0].split(".")[0].strip()
+    return head
+
+
+def backfill_a11y_names(root) -> int:
+    """Name every value widget for screen readers (§12 E1).
+
+    Builders name their widgets at birth, but dozens of ad-hoc panel
+    controls only carry tooltips. This single sweep (called once after
+    full assembly) backfills `accessibleName` from the visible text
+    (checkboxes) or the tooltip's first clause (sliders/spins/combos)
+    and mirrors full tooltips into `accessibleDescription`. Only fills
+    empties: explicit names always win. Returns the filled count.
+    """
+    from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSlider, QSpinBox
+
+    filled = 0
+    for cls in (QSlider, QSpinBox, QDoubleSpinBox, QComboBox, QCheckBox):
+        for w in root.findChildren(cls):
+            try:
+                tip = str(w.toolTip() or "")
+                if tip and not w.accessibleDescription():
+                    w.setAccessibleDescription(tip)
+                if w.accessibleName():
+                    continue
+                if isinstance(w, QCheckBox):
+                    name = str(w.text() or "").strip()
+                else:
+                    name = _short_name(tip)
+                if name:
+                    w.setAccessibleName(name)
+                    filled += 1
+            except Exception:  # noqa: BLE001
+                pass
+    return filled

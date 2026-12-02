@@ -112,6 +112,12 @@ def setup_ui(win) -> None:
     ver.setObjectName("subtitleLabel")
     win.statusBar().addPermanentWidget(ver)
     win._sync_crop_label()
+    try:
+        from app.ui.panels.widgets import backfill_a11y_names
+
+        backfill_a11y_names(win)  # §12 E1: screen-reader names for every value widget
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def setup_control_panel(win, panel) -> None:
@@ -271,17 +277,23 @@ def setup_previews(win, root) -> None:
     win.sld_video = QSlider(Qt.Horizontal)
     win.sld_video.setRange(0, 0)
     win.sld_video.setValue(0)
+    win.sld_video.setAccessibleName("Motion timeline")
+    win.sld_video.setAccessibleDescription("Scrub the motion preview frames")
     win.sld_video.valueChanged.connect(win._on_video_scrub)
     win._video_bar.addWidget(win.sld_video, 1)
     win.lbl_video_pos = QLabel("0/0")
     win.lbl_video_pos.setMinimumWidth(52)
     win.lbl_video_pos.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    win.lbl_video_pos.setAccessibleName("Frame position")
+    win.lbl_video_pos.setAccessibleDescription("Current frame over total frames")
     win._video_bar.addWidget(win.lbl_video_pos)
     win._video_bar_widget = QWidget()
     win._video_bar_widget.setLayout(win._video_bar)
     win._video_bar_widget.setVisible(False)
     res_col.addWidget(win._video_bar_widget)
     win.lbl_res = PreviewCanvas()
+    win.lbl_res.setAccessibleName("Vista previa del resultado")
+    win.lbl_res.setAccessibleDescription("Render preview: drag to pan, wheel to zoom, double-click to fit")
     win.lbl_res.setTextFormat(Qt.PlainText)
     win.lbl_res.setText(
         "NO IMAGE\n\n"

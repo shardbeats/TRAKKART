@@ -176,6 +176,8 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     play_row = QHBoxLayout()
     win.btn_video_play = QPushButton("Pause")
     win.btn_video_play.setToolTip("Play / pause video preview")
+    win.btn_video_play.setAccessibleName("Play or pause motion preview")
+    win.btn_video_play.setAccessibleDescription("Play / pause video preview")
     win.btn_video_play.clicked.connect(win._on_video_playpause)
     win.btn_video_play.setEnabled(False)  # no preview until Animate is on
     play_row.addWidget(win.btn_video_play)
