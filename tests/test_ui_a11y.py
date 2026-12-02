@@ -137,6 +137,51 @@ def test_canvas_keyboard_zoom_pan_fit(window):
     assert c.is_fit()
 
 
+def test_playpause_shortcut_toggles(window):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from app.ui import video_controller as vc
+    window.chk_video.setChecked(True); vc.toggle(window)
+    paused = window._video_playing
+    window.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_P, Qt.NoModifier))
+    assert window._video_playing is not paused
+
+
+def test_playpause_shortcut_ignores_text_fields(window):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from app.ui import video_controller as vc
+    window.chk_video.setChecked(True); vc.toggle(window)
+    before = window._video_playing
+    window.edt_preset_name.setFocus()
+    window.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_P, Qt.NoModifier))
+    assert window._video_playing is before
+
+
+def test_reduced_motion_starts_paused(window, monkeypatch):
+    from app.ui import video_controller as vc
+    monkeypatch.setenv("TRAKKART_REDUCED_MOTION", "1")
+    window.chk_video.setChecked(True); vc.toggle(window)
+    assert window._video_playing is False
+    assert window.btn_video_play.text() == "Play"
+
+
+def test_photosensitive_hint(window):
+    from app.anim.limits import photosensitive_hint
+    assert photosensitive_hint("hue", 30) is not None
+    assert photosensitive_hint("phase", 60) is not None
+    assert photosensitive_hint("hue", 8) is None
+    assert photosensitive_hint("dissolve", 60) is None
+    window.cmb_video_mode.setCurrentText("hue")
+    window.cmb_video_fps.setCurrentText("30")
+    window._sync_photo_hint()
+    assert window.lbl_photo_hint.isHidden() is False
+    assert "3 flashes" in window.lbl_photo_hint.text()
+    window.cmb_video_mode.setCurrentText("dissolve")
+    window._sync_photo_hint()
+    assert window.lbl_photo_hint.isHidden() is True
+
+
 def test_export_dialog_adapts_to_short_screens(window, tmp_path):
     from app.ui.export_dialog import ExportDialog
 

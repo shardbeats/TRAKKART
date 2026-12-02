@@ -58,4 +58,27 @@ __all__ = ["GIF_MODES", "GIF_MAX_SIDE", "GIF_MIN_SIDE", "GIF_LIMIT_SIDE",
            "GIF_FPS_SUGGESTED", "GIF_FRAMES_SUGGESTED",
            "VIDEO_DEFAULT_SIZE", "VIDEO_MIN_SIZE", "VIDEO_MAX_SIZE",
            "MAX_TOTAL_FRAMES", "MAX_MP4_FRAMES", "MAX_GIF_PIXELS",
-           "MP4_BYTES_PER_PX_TRANS", "MP4_BYTES_PER_PX_HOLD", "MP4_SIZES"]
+           "MP4_BYTES_PER_PX_TRANS", "MP4_BYTES_PER_PX_HOLD", "MP4_SIZES",
+           "PHOTOSENSITIVE_MODES", "PHOTOSENSITIVE_MIN_FPS",
+           "photosensitive_hint"]
+
+#: Full-frame sweep modes that can exceed 3 flashes/s at high fps
+#: (WCAG 2.3.1): informative only, never a limit (the owner owns motion).
+PHOTOSENSITIVE_MODES = ("phase", "hue", "both", "mix")
+PHOTOSENSITIVE_MIN_FPS = 30
+
+
+def photosensitive_hint(mode: str, fps: int | float) -> str | None:
+    """Honest one-liner for risky motion combos (§12 E4), else None.
+
+    `phase` is the dot march, `hue` the color cycle; `both`/`mix`
+    include them. Only informs: export is never limited.
+    """
+    try:
+        rate = float(fps)
+    except (TypeError, ValueError):
+        return None
+    if str(mode or "") in PHOTOSENSITIVE_MODES and rate >= PHOTOSENSITIVE_MIN_FPS:
+        return (f"Photosensitive: {mode} at {int(rate)}fps can exceed "
+                f"3 flashes/s — pause anytime (P). Export is not limited.")
+    return None

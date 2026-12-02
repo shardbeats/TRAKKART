@@ -19,6 +19,27 @@ from PySide6.QtWidgets import (
 from app.ui.panels.widgets import tight, labeled_slider
 
 
+def sync_photo_hint(win) -> None:
+    """Show the photosensitivity line for risky mode+fps (§12 E4)."""
+    from app.anim.limits import photosensitive_hint
+
+    try:
+        mode = str(win.cmb_video_mode.currentText() or "")
+    except Exception:  # noqa: BLE001
+        mode = ""
+    try:
+        fps = int(float(str(win.cmb_video_fps.currentText() or "0")))
+    except (TypeError, ValueError):
+        fps = 0
+    hint = photosensitive_hint(mode, fps)
+    try:
+        if hint:
+            win.lbl_photo_hint.setText(hint)
+        win.lbl_photo_hint.setVisible(hint is not None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def build_video_section(win, g: QVBoxLayout) -> None:
     """Single place to animate: Mode/Frames/FPS/Ping-pong + preview resolution.
 
@@ -75,12 +96,20 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.cmb_video_mode.setToolTip("March needs an ordered method · others move on any method")
     win.cmb_video_mode.currentTextChanged.connect(lambda _: win._schedule_refresh())
     win.cmb_video_mode.currentTextChanged.connect(lambda _: win._on_video_mode_changed())
+    win.cmb_video_mode.currentTextChanged.connect(lambda _: win._sync_photo_hint())
     row.addWidget(win.cmb_video_mode, 1)
     g.addLayout(row)
     win.lbl_mode_desc = QLabel("")
     win.lbl_mode_desc.setWordWrap(True)
     win.lbl_mode_desc.setObjectName("subtitleLabel")
     g.addWidget(win.lbl_mode_desc)
+    win.lbl_photo_hint = QLabel("")
+    win.lbl_photo_hint.setWordWrap(True)
+    win.lbl_photo_hint.setObjectName("subtitleLabel")
+    win.lbl_photo_hint.setAccessibleName("Photosensitivity warning")
+    win.lbl_photo_hint.setVisible(False)
+    g.addWidget(win.lbl_photo_hint)
+    win._sync_photo_hint = lambda: sync_photo_hint(win)
     win.sld_motion, _ = labeled_slider(win, g, "Motion:", 0, 300, 100, "Animation intensity: 0 = freeze · 100 = classic · up to 300", div=100.0, unit="×")
     win.lbl_compat = QLabel("")
     win.lbl_compat.setWordWrap(True)
@@ -131,6 +160,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.cmb_video_fps.setToolTip("Suggested: 12/24/30/48/60 (editable, 2-60; GIF stores ~50fps max)")
     win.cmb_video_fps.setFixedWidth(72)
     win.cmb_video_fps.currentTextChanged.connect(win._on_video_fps_changed)
+    win.cmb_video_fps.currentTextChanged.connect(lambda _: win._sync_photo_hint())
     row2.addWidget(win.cmb_video_fps)
     details.addLayout(row2)
     dur_row = QHBoxLayout()
