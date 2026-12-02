@@ -2,6 +2,11 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.20.0] (sin publicar) — Botón Spotify 9:16
+- v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,
+  canvas 576×1024 y loop 5s (Length sagrado por modo) sin tocar receta,
+  presets ni diálogo. Pin en `tests/test_ui_video.py`.
+
 ## [2.19.0] (sin publicar) — Preview rápido (A+B+C)
 - v2.19.0: still cachea downscale + QImage por contenido; vídeo con
   Draft 360p por defecto (pinta el draft primero con badge honesto,

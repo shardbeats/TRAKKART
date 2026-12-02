@@ -193,6 +193,10 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   128×64 canvas (document only); the "OLED preview: ON/OFF" toggle in
   IMAGE (same as View menu) shows the 1-bit result the device will show
   (DITHER threshold tunes the cut live).
+- **Spotify Canvas one-click:** "Spotify 9:16" button in IMAGE sets the
+  doc to 9:16, 576×1024 + a 5s loop (Length sacred per mode) in one
+  click: ratio, canvas and Length only — recipe, presets and the dialog
+  untouched. Export the still/MP4 from the bundle as usual.
 - **Link W×H (chain icon, Photoshop-style):** with the link on, editing one side
   scales the other keeping the aspect — link a square canvas, type 3000
   in W and H follows (3000×3000). Ratio presets re-derive the link;
