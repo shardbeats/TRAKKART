@@ -139,6 +139,13 @@ def toggle(win) -> None:
     if win._video_on:
         win._video_playing = True
         try:
+            import os
+
+            if os.environ.get("TRAKKART_REDUCED_MOTION") == "1":
+                win._video_playing = False  # WCAG 2.2.2: start paused
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             from app.ui import clip_controller as _cc
 
             _cc.set_motion_source(win, "still")

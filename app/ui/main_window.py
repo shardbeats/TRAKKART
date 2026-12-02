@@ -756,6 +756,28 @@ class MainWindow(QMainWindow):
                 return
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from PySide6.QtWidgets import QApplication as _QApp
+            from PySide6.QtWidgets import QAbstractSpinBox as _QAbs
+            from PySide6.QtWidgets import QComboBox as _QCmb
+            from PySide6.QtWidgets import QLineEdit as _QLE
+            from PySide6.QtWidgets import QPlainTextEdit as _QPTE
+            from PySide6.QtWidgets import QTextEdit as _QTE
+
+            from app import shortcuts as _keys2
+
+            seq = _keys2.effective_for(self, "video_playpause")
+            if seq and _keys2.event_matches(event, seq) and not event.isAutoRepeat():
+                fw = _QApp.focusWidget()
+                editable = isinstance(fw, (_QLE, _QAbs, _QTE, _QPTE))
+                if isinstance(fw, _QCmb) and fw.isEditable():
+                    editable = True
+                if not editable:
+                    self._on_video_playpause()
+                    event.accept()
+                    return
+        except Exception:  # noqa: BLE001
+            pass
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:  # noqa: N802

@@ -43,6 +43,7 @@ ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("edit_invert", "Invert", ""),
     ("view_refresh", "Refresh preview", "F5"),
     ("view_compare_hold", "Hold to compare (hold key)", "Space"),
+    ("video_playpause", "Play / pause motion", "P"),
     ("view_zoom_in", "Zoom in", "Ctrl+="),
     ("view_zoom_out", "Zoom out", "Ctrl+-"),
     ("view_zoom_fit", "Zoom fit", "Ctrl+0"),
