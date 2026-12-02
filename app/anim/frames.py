@@ -214,9 +214,6 @@ def gif_frames(
     `envelopes` (session-only, never in presets) modulates motion_amount,
     drift_amount and grain over t=i/n; empty/None renders byte-identical.
     """
-    from app.ordered_maps import march_offset
-    from app.render_params import normalize_scanlines, normalize_slice_bands
-
     if mode not in GIF_MODES:
         mode = "both"
     if mode == "dissolve":
@@ -248,10 +245,43 @@ def gif_frames(
     # still came out short-side sized instead of canvas sized). Same
     # framing the dissolve/morph path already uses (_canvas_a).
     small = _canvas_a(img.convert("RGB"), preset, side)
-    # Motion amount: 1.0 = legacy amplitudes (byte-identical), 0 = freeze, up to 3.
-    # (NaN clamps to 0.0 via max below.)
-    base_amt = min(3.0, max(0.0, float(getattr(preset, "motion_amount", 1.0) or 0.0)))
-    base_drift_amt = float(getattr(preset, "drift_amount", 0.0) or 0.0)
+    # RAM guard (honest, never silent): pre-check at fitted dims, exact
+    # post-hold check below counts ping-pong doubling (the transient peak).
+    _check_gif_budget(n, small.width, small.height)
+    out = list(iter_plain_frames(img, preset, n, mode, max_side, fps, envelopes))
+    total = len(out)
+    if pp and total > 2:
+        total = total * 2 - 2
+    if out:
+        _check_gif_budget(total, out[0].width, out[0].height)
+    if pp:
+        out = _pingpong(out)
+    return out
+
+
+def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
+                      max_side: int | None = None, fps: int | None = None,
+                      envelopes=None):
+    """Stream plain-mode frames without the list (MP4-long path).
+
+    Same pixels as `gif_frames` for the same inputs (no full-random flags):
+    `gif_frames` is `list()` over this plus budget guard plus ping-pong.
+    Forward-only plus liquid-hold pauses (long-clip precedent: no
+    ping-pong expansion on streams); MP4 reuses the GIF list only when
+    one is built, never the other way around.
+    """
+    from app.ordered_maps import march_offset
+    from app.render_params import normalize_scanlines, normalize_slice_bands
+
+    if mode not in GIF_MODES:
+        mode = "both"
+    try:
+        total_n = max(GIF_MIN_FRAMES, int(n))
+    except (TypeError, ValueError):
+        total_n = GIF_MIN_FRAMES
+    n = total_n
+    side = int(getattr(preset, "gif_size", GIF_MAX_SIDE) if max_side is None else max_side)
+    small = _canvas_a(img.convert("RGB"), preset, side)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env
@@ -260,15 +290,11 @@ def gif_frames(
         _env_on = bool(_env)
     except Exception:  # noqa: BLE001
         _env, _env_on = {}, False
-
     from app.pipeline import render
     from app.render_params import preset_to_render_kwargs
 
     base_kwargs = preset_to_render_kwargs(preset)
     base_hue = float(preset.pre_hue)
-
-    # Animated post-fx baselines: strict 0=off (MOTION never forces
-    # slices/chroma/wave/grain; FX and DATAMOSH panels rule).
     base_chroma = int(getattr(preset, "glitch_chroma", 0) or 0)
     base_bands = normalize_slice_bands(int(getattr(preset, "glitch_slice_bands", 0) or 0))
     base_max = int(getattr(preset, "glitch_slice_max", 24) or 0)
@@ -276,7 +302,8 @@ def gif_frames(
     base_mosh = float(getattr(preset, "mosh", 0.0) or 0.0)
     base_grain = float(getattr(preset, "grain", 0.0) or 0.0)
     base_dust = float(getattr(preset, "dust", 0.0) or 0.0)
-
+    base_amt = min(3.0, max(0.0, float(getattr(preset, "motion_amount", 1.0) or 0.0)))
+    base_drift_amt = float(getattr(preset, "drift_amount", 0.0) or 0.0)
     want_phase = mode in ("phase", "both", "glitch", "mix", "crt")
     want_hue = mode in ("hue", "both", "mix")
     want_glitch = mode in ("glitch", "mix")
@@ -284,12 +311,7 @@ def gif_frames(
     base_scan = 0
     if want_crt:
         base_scan = normalize_scanlines(int(getattr(preset, "scanlines", 0) or 0))
-    # Light sweep: soft traveling sheen (hue/both/mix). Continuous and
-    # subtle, unlike discrete ink jumps; 0 amount freezes with the rest.
     want_sheen = mode in ("hue", "both", "mix")
-
-    # The base render stays static; animation happens per-frame below.
-    # Zero the animated channels so the effect does not stack twice.
     base_kwargs["glitch_chroma"] = 0
     base_kwargs["glitch_slice_bands"] = 0
     base_kwargs["wave"] = 0
@@ -297,15 +319,8 @@ def gif_frames(
     base_kwargs["grain"] = 0.0
     base_kwargs["dust"] = 0.0
     if want_crt:
-        # Scanlines roll per frame (temporal); the static rows must not
-        # bake in or the roll would double-darken.
         base_kwargs["scanlines"] = 0
-
-    out: list[Image.Image] = []
     march_method = str(getattr(preset, "method", "bayer4"))
-    # LIQUID timeline (once per clip): strict 0=off — Hold 0 means OFF:
-    # no joint envelope, no extra frames, the engines run their native
-    # loop. Hold > 0 enables MORPH-style clean joints + dwell pauses.
     try:
         _spd = int(getattr(preset, "liquid_speed", 1) or 1)
     except (TypeError, ValueError):
@@ -313,12 +328,12 @@ def gif_frames(
     if _spd not in (1, 2, 3, 4):
         _spd = 1
     _hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
-    for i in range(n):
-        progress = float(i) / float(n)
+
+    def _one(i: int):
         if _env_on:
             _fb = {"motion_amount": base_amt, "drift_amount": base_drift_amt,
                    "grain": float(base_grain or 0.0)}
-            _v = _env_vals(_env, progress, _fb)
+            _v = _env_vals(_env, float(i) / float(n), _fb)
             amt = float(_v["motion_amount"])
             drift_amt = float(_v["drift_amount"])
             grain_base = float(_v["grain"])
@@ -329,19 +344,13 @@ def gif_frames(
         kwargs = dict(base_kwargs)
         kwargs["drift_amount"] = drift_amt
         kwargs["phase"] = march_offset(march_method, i, n, amt) if want_phase else 0
-        # Drift owns its timeline: full traverse per clip, not dither march.
-        kwargs["drift_progress"] = progress
-        # LIQUID: same timeline as drift (loop-perfect via envelope).
+        kwargs["drift_progress"] = float(i) / float(n)
         from app.liquid_fields import liquid_frac
 
         kwargs["liquid_progress"] = liquid_frac(
-            progress, flow=getattr(preset, "pre_liquid_flow", "sine"),
+            float(i) / float(n),
+            flow=getattr(preset, "pre_liquid_flow", "sine"),
             speed=getattr(preset, "liquid_speed", 1))
-        # Full-random seeds (opt-in, one flag per engine): a fresh field
-        # every animated frame. Stills keep the seeded peak. NOT
-        # loop-perfect, NOT reproducible: the tradeoff, documented.
-        # Warp + Rise re-rolls only the fast detail (twist_seed): the slow
-        # flow stays on the preset seed, stable and rising.
         from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
 
         _warp_calm = float(getattr(preset, "pre_warp_rise", 0.0) or 0.0) > 0.0
@@ -351,11 +360,6 @@ def gif_frames(
                     kwargs["twist_seed"] = _random.randint(0, 999999)
                 else:
                     kwargs[_seed_attr] = _random.randint(0, 999999)
-        # Joint-clean envelope (MORPH-style, only when Hold is ON): 0 at
-        # each motion joint (clean image, like assembled dissolve), 1
-        # mid-interval. Hold 0 = OFF (env 1: engines run their native
-        # loop, no resting). Raw uses i/(n-1) so the last sampled frame
-        # lands exactly on the closing joint. Stills untouched.
         if _hold_s <= 0.0:
             kwargs["liquid_env"] = 1.0
         else:
@@ -364,7 +368,6 @@ def gif_frames(
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)
-
         t = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
         if want_sheen and amt > 0:
@@ -377,15 +380,11 @@ def gif_frames(
             from app.glitch import slice_shift_loop, wave_loop
             from app.mosh import MOSH_MODES, apply_mosh
 
-            # Strict 0=off: every channel below only runs when its
-            # FX/DATAMOSH value is >0. No forced wobble on clean presets.
             if base_chroma > 0:
                 amp_c = int(base_chroma)
                 dx = int(round(amp_c * amt * math.sin(t)))
                 if dx:
                     frame = chromatic_aberration(frame, dx=dx)
-            # Slices: needs bands (>=2) and max offset (>0) from FX.
-            # Loop-perfect: preset seed + sin envelope (progress 0 == 1).
             if base_bands >= 2 and base_max > 0:
                 maxoff = int(round(float(base_max) * amt))
                 if maxoff > 0:
@@ -393,15 +392,12 @@ def gif_frames(
                                              seed=int(getattr(preset, "glitch_slice_seed",
                                                               0x6A17) or 0),
                                              progress=progress)
-            # Wave: only when FX wave >0.
             if base_wave > 0:
                 amp_w = int(round(float(base_wave) * amt))
                 if amp_w > 0:
                     frame = wave_loop(frame, amplitude=amp_w,
                                       seed=int(getattr(preset, "wave_seed", 0x9A9E) or 0),
                                       progress=progress)
-            # Mosh: only if the preset asks for it (too chaotic as default).
-            # Loop-perfect: fixed seed, periodic amount envelope.
             if base_mosh > 0:
                 mosh_amt = base_mosh * amt * (0.6 + 0.4 * math.sin(t + 1.0))
                 mosh_mode = str(getattr(preset, "mosh_mode", "blocks") or "blocks")
@@ -412,12 +408,7 @@ def gif_frames(
                 frame = apply_mosh(frame, mode=mosh_mode,
                                    amount=max(0.0, mosh_amt),
                                    seed=mosh_seed, size=mosh_size)
-
         if want_crt:
-            # Temporal CRT: scanline roll + tracking wobble + chroma bleed.
-            # Strict 0=off: each channel only runs on its FX value (no
-            # forced wobble on clean presets); the march above still moves
-            # on ordered methods (frozen on error-diffusion, like phase).
             from app.fx import scanlines_roll
             from app.glitch import chromatic_aberration, tracking_wobble
             from app.glitch import wave_loop
@@ -440,10 +431,6 @@ def gif_frames(
                     frame = wave_loop(frame, amplitude=amp_w,
                                       seed=int(getattr(preset, "wave_seed", 0x9A9E) or 0),
                                       progress=progress)
-
-        # Grain shimmer in mix: strict 0=off (no forced grain on clean
-        # presets). Loop-perfect breathing so the loop point has no jump.
-        # `grain_base` is the envelope-modulated grain (flat preset when off).
         g_seed = int(getattr(preset, "grain_seed", 0x7A4B) or 0)
         d_seed = int(getattr(preset, "dust_seed", 0xD57) or 0)
         if mode == "mix":
@@ -458,8 +445,6 @@ def gif_frames(
                 d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t))
                 frame = grain_dust(frame, amount=max(0.0, d_eff), seed=d_seed)
         elif grain_base > 0 or base_dust > 0:
-            # Non-mix modes keep the preset grain but breathing (no freeze,
-            # no jump cut).
             from app.fx import apply_grain
 
             t_grain = 2.0 * math.pi * i / n
@@ -471,59 +456,47 @@ def gif_frames(
 
                 d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t_grain))
                 frame = grain_dust(frame, amount=max(0.0, d_eff), seed=d_seed)
+        return frame
 
-        out.append(frame)
-
-    # LIQUID hold (MORPH-style, only when Hold is ON): clean-image pauses
-    # at each motion joint so the original can be appreciated before the
-    # cycle completes. Copies are the clean joint frame (out[0], env
-    # exactly 0): interior pauses go BEFORE their joint frame, the closing
-    # joint's pause is PREPENDED at the START (MORPH hold_start) so a single
-    # playthrough ends on motion instead of a dead frozen tail; the wrap
-    # still lands clean -> clean.
-    # A pause is only placed where a sampled frame lands (near-)exactly on
-    # the joint (env <= 0.25: neighbors are near-clean, no pops); on a
-    # coarse grid the share folds to the closing pause instead of popping
-    # mid-motion. With Speed 1 the pause sits on the loop joint = between
-    # rounds when looped; raise Speed to 2-4 for pauses between intervals.
-    # `fps` only sets hold durations here (dissolve/morph keep their own);
-    # stills, batch and the clip path are untouched. Hold 0 = OFF above.
-    hold_s = _hold_s
-    if hold_s > 0.0 and out:
-        if fps is None:
-            fps_v = int(getattr(preset, "gif_fps", 8) or 8) if preset is not None else 8
-        else:
-            fps_v = int(fps)
-        fps_v = max(1, fps_v)
-        _bursts = _spd
-        total = min(int(round(hold_s * fps_v)), max(0, MAX_TOTAL_FRAMES - len(out)))
+    # Liquid hold pauses (same joints as the list path, one frame buffered).
+    if fps is None:
+        fps_v = int(getattr(preset, "gif_fps", 8) or 8) if preset is not None else 8
+    else:
+        fps_v = int(fps)
+    fps_v = max(1, fps_v)
+    _bursts = _spd
+    hold_total = 0
+    per: dict[int, int] = {}
+    if _hold_s > 0.0:
+        hold_total = min(int(round(_hold_s * fps_v)), max(0, GIF_LIST_MAX - n))
         raw_joints = sorted({min(n - 1, int(round(j * (n - 1) / _bursts)))
                              for j in range(_bursts)})
-        per: dict[int, int] = {}
         for ij in raw_joints:
             if ij == 0:
                 continue
             _jr = float(ij) / float(n - 1) if n > 1 else 0.0
             if abs(math.sin(math.pi * _bursts * _jr)) <= 0.25:
                 per[ij] = 0
-        if total > 0:
-            base, rem = divmod(total, len(per) + 1)
+        if hold_total > 0:
+            base, rem = divmod(hold_total, len(per) + 1)
             for ij in per:
                 per[ij] = base
-            # The closing joint's pause goes FIRST (MORPH hold_start):
-            # appreciate the original up front, end on motion.
-            held = [out[0]] * (base + rem)
-            for i, frame in enumerate(out):
-                if i in per:
-                    # Pause BEFORE the joint with the clean frame (out[0]
-                    # has env exactly 0): the image rests, then motion resumes.
-                    held.extend([out[0]] * per[i])
-                held.append(frame)
-            out = held
-
-    if pp:
-        out = _pingpong(out)
-    return out
+    else:
+        base, rem = 0, 0
+    first = _one(0)
+    if hold_total > 0:
+        for _ in range(base + rem):
+            yield first
+    if 0 in per:
+        for _ in range(per[0]):
+            yield first
+    yield first
+    for i in range(1, n):
+        frame = _one(i)
+        if i in per:
+            for _ in range(per[i]):
+                yield first
+        yield frame
 
 
 def _canvas_a(img: Image.Image, preset, side: int) -> Image.Image:

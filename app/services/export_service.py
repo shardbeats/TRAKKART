@@ -115,22 +115,34 @@ def export_full(
     pp_eff = bool(gif_pingpong if gif_pingpong is not None
                   else getattr(preset, "gif_pingpong", False))
     mp4_stream_info: dict | None = None
+    mp4_plain_stream = False
     mp4_size_eff = str(mp4_size) if mp4_size not in (None, "") else "1080p"
     if want_gif or want_mp4 or want_webp or want_apng or want_sp404:
+        from app.gif import GIF_LIST_MAX, MAX_GIF_PIXELS
         from app.gif import gif_frames as _gif_frames  # alias: no shadowing of the parameter
 
-        # GIF (and short MP4s) keep the capped list path (<=256f, ping-pong
-        # intact). Long particle MP4s stream below without the huge list.
-        frames = _gif_frames(
-            src, preset,
-            frames=n_req,
-            mode=mode_eff,
-            max_side=size_eff,
-            pingpong=pp_eff,
-            img_b=morph_src,
-            fps=int(fps),
-            envelopes=envelopes,
-        )
+        # Independence: the MP4 never depends on the GIF list. MP4-only
+        # over the GIF list cap (count or RAM budget) streams its frames
+        # instead of building (or dying on) the list other formats need.
+        mp4_only = bool(want_mp4) and not (want_gif or want_webp or want_apng or want_sp404)
+        plain_over = str(mode_eff) not in ("dissolve", "morph") and (
+            int(n_req) > int(GIF_LIST_MAX)
+            or (mp4_only and int(n_req) * int(size_eff) * int(size_eff) > int(MAX_GIF_PIXELS)))
+        if plain_over and mp4_only:
+            mp4_plain_stream = True
+        else:
+            # GIF (and short MP4s) keep the capped list path (<=GIF_LIST_MAX,
+            # ping-pong intact). Long particle MP4s stream below without it.
+            frames = _gif_frames(
+                src, preset,
+                frames=n_req,
+                mode=mode_eff,
+                max_side=size_eff,
+                pingpong=pp_eff,
+                img_b=morph_src,
+                fps=int(fps),
+                envelopes=envelopes,
+            )
         if want_mp4 and mode_eff in ("dissolve", "morph"):
             from app.gif import MAX_MP4_FRAMES, MAX_TOTAL_FRAMES, plan_dissolve
 
@@ -170,7 +182,7 @@ def export_full(
         res, out_dir, options, meta=preset.meta(),
         vector_svg=svg, gif_frames=frames if want_gif else None, gif_fps=fps,
     )
-    if want_mp4 and (frames or mp4_stream_info):
+    if want_mp4 and (frames or mp4_stream_info or mp4_plain_stream):
         from app.exporter import MP4_SUFFIX, mp4_name as _mp4_name
 
         name = _mp4_name(options.base)
@@ -211,6 +223,17 @@ def export_full(
                         max_side=int(mp4_stream_info["size"]),
                         fps=mp4_fps_eff, cap=3600,
                     )
+                write_mp4_iter(stream, mp4_path, fps=mp4_fps_eff)
+            elif mp4_plain_stream:
+                # Long plain clip: forward-only stream (no ping-pong
+                # expansion, same long-clip precedent as dissolve/morph).
+                from app.anim.frames import iter_plain_frames
+                from app.video_io import write_mp4_iter
+
+                stream = iter_plain_frames(
+                    src, preset, n=int(n_req), mode=mode_eff,
+                    max_side=size_eff, fps=int(fps), envelopes=envelopes,
+                )
                 write_mp4_iter(stream, mp4_path, fps=mp4_fps_eff)
             else:
                 from app.video_io import write_mp4

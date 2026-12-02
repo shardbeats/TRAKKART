@@ -40,6 +40,46 @@ def test_plain_frames_reach_900_and_refuse_901():
         gif_frames(tiny, p, frames=901, mode="both", max_side=64)
 
 
+def test_iter_plain_frames_streams_beyond_gif_cap():
+    # El MP4 largo no depende de la lista GIF: itera sin cargarla.
+    from app.anim.frames import iter_plain_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (32, 32), (10, 20, 30))
+    p = Preset(name="len", method="bayer4", palette="SLIME", pixel_size=2)
+    it = iter_plain_frames(tiny, p, n=901, mode="both", max_side=64)
+    first = next(it)
+    assert first.size == (32, 32)
+    assert 1 + sum(1 for _ in it) == 901
+
+
+def test_mp4_long_plain_streams_without_gif_list(tmp_path):
+    # MP4-only por encima del tope GIF: no construye la lista (moriría),
+    # streamea los frames directos. Independencia GIF<->MP4.
+    import pytest
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest.skip("video extra not installed (imageio + imageio-ffmpeg)")
+    import imageio.v3 as iio
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services.export_service import export_full
+
+    src = Image.new("RGB", (64, 48), (90, 40, 140))
+    preset = Preset(name="t", method="bayer4", palette="SLIME",
+                    gif_export=False, gif_frames=6, ratio="1:1", export_size=64)
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=False, metadata=False)
+    paths, _ = export_full(src, preset, tmp_path / "o", base="lng",
+                           selection=sel, mp4=True, gif_frames=1200,
+                           gif_mode="both", gif_size=64, mp4_size="Canvas")
+    assert paths["video"].exists()
+    frames = iio.imread(str(paths["video"]), index=None)
+    assert int(frames.shape[0]) == 1200
+
+
 def test_frames_count_and_size_cap():
     # Single-anim default 1200: a 1200x800 stays as is, a larger one shrinks to 1200.
     big = Image.new("RGB", (1200, 800), (10, 20, 30))
