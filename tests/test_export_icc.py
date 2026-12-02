@@ -19,7 +19,10 @@ def _img(color=(200, 50, 90)):
 def test_srgb_icc_blob_valid():
     blob = exporter._srgb_icc_bytes()
     assert isinstance(blob, bytes)
-    assert len(blob) == 588
+    # Sanity del header ICC (no tamaño exacto: varia entre Pillow):
+    # 0-3 = tamaño del perfil, 36-39 = firma 'acsp'.
+    assert len(blob) >= 128 and int.from_bytes(blob[0:4], "big") == len(blob)
+    assert blob[36:40] == b"acsp"
     ImageCms.getOpenProfile(io.BytesIO(blob))  # no eleva: perfil parseable
 
 
@@ -38,7 +41,8 @@ def test_icc_on_embeds_png_jpg(tmp_path):
     """Con `icc=True`, PNG/JPG reabren con el blob en `info["icc_profile"]`."""
     blob = exporter._srgb_icc_bytes()
     assert blob is not None
-    for fmt, suffix in (("png", ".png"), ("jpg", ".jpg")):
+    for fmt, suffix in (("png", ".png"), ("jpg", ".jpg"), ("webp", ".webp"),
+                        ("tiff", ".tif")):
         dest = tmp_path / f"on{suffix}"
         exporter._save_raster(_img(), dest, fmt, 90, 300, icc=True)
         with Image.open(dest) as reopened:

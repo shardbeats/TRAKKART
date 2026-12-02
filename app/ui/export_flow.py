@@ -105,6 +105,7 @@ def export(win, quick: bool = False) -> None:
                 tiff=bool(gopts_prefs.get("tiff", False)),
                 social=bool(gopts_prefs.get("social", False)),
                 dpi=int(getattr(prefs, "dpi", 300) or 300),
+                icc=bool(getattr(prefs, "icc", False)),
                 sep=bool(gopts_prefs.get("sep", False)),
                 sep_trap=bool(gopts_prefs.get("sep_trap", False)),
                 sp404=bool(gopts_prefs.get("sp404", False)),
@@ -115,6 +116,7 @@ def export(win, quick: bool = False) -> None:
             init_base, init_out = prefs.base, prefs.out_dir
             init_size, init_fmt, init_q = prefs.size, prefs.format, prefs.quality
             init_dpi = int(getattr(prefs, "dpi", 300) or 300)
+            init_icc = bool(getattr(prefs, "icc", False))
         else:
             init_sel = ExportSelection(vector=bool(preset.vector_export),
                                        anim=bool(preset.gif_export))
@@ -123,6 +125,7 @@ def export(win, quick: bool = False) -> None:
             else:
                 init_base, init_out = win.src_name, str(win.out_dir)
             init_dpi = 300
+            init_icc = False
             init_size, init_fmt, init_q = (int(preset.export_size),
                                            str(preset.export_format), int(preset.export_quality))
         # Animation spec ALWAYS comes from the live VIDEO section (preset),
@@ -156,6 +159,7 @@ def export(win, quick: bool = False) -> None:
             tiff=bool(init_gopts.get("tiff", False)),
             social=bool(init_gopts.get("social", False)),
             dpi=int(init_dpi),
+            icc=bool(init_icc),
             sep=bool(init_gopts.get("sep", False)),
             sep_trap=bool(init_gopts.get("sep_trap", False)),
             sp404=bool(init_gopts.get("sp404", False)),
@@ -197,6 +201,7 @@ def export(win, quick: bool = False) -> None:
             tiff=bool(gopts.get("tiff", False)),
             social=bool(gopts.get("social", False)),
             dpi=int(options.dpi),
+            icc=bool(options.icc),
             sep=bool(gopts.get("sep", False)),
             sep_trap=bool(gopts.get("sep_trap", False)),
             sp404=bool(gopts.get("sp404", False)),
@@ -224,7 +229,7 @@ def export(win, quick: bool = False) -> None:
                 mp4_size=str(gopts.get("mp4_size", "1080p")),
                 overwrite="rename",  # per-run choice is not persisted (quick is always safe)
                 size=options.size, format=options.format, quality=options.quality,
-                dpi=int(options.dpi),
+                dpi=int(options.dpi), icc=bool(options.icc),
                 recent_files=recent_files, src_name=win.src_name,
             ), win._prefs_path)
     except Exception as e:  # noqa: BLE001
@@ -528,7 +533,7 @@ def _run_export_sync(win, base: str, out_dir, selection, gif_opts: dict,
                      mp4_size: str = "1080p",
                      webp: bool = False,
                      apng: bool = False,
-                     tiff: bool = False, dpi: int = 300,
+                     tiff: bool = False, dpi: int = 300, icc: bool = False,
                      social: bool = False,
                      sep: bool = False, sep_trap: bool = False,
                      sp404: bool = False, clip: dict | None = None) -> None:
@@ -573,7 +578,7 @@ def _run_export_sync(win, base: str, out_dir, selection, gif_opts: dict,
             webp=bool(webp),
             apng=bool(apng),
             tiff=bool(tiff),
-            dpi=int(dpi or 300),
+            dpi=int(dpi or 300), icc=bool(icc),
             social=bool(social),
             sep=bool(sep),
             sep_trap=bool(sep_trap),
@@ -602,7 +607,7 @@ def run_export(win, base: str, out_dir, selection, gif_opts: dict,
                mp4_size: str = "1080p",
                webp: bool = False,
                apng: bool = False,
-               tiff: bool = False, dpi: int = 300,
+               tiff: bool = False, dpi: int = 300, icc: bool = False,
                social: bool = False,
                sep: bool = False, sep_trap: bool = False,
                sp404: bool = False, _sync: bool = False,
@@ -625,7 +630,7 @@ def run_export(win, base: str, out_dir, selection, gif_opts: dict,
     if bool(_sync) or bool(getattr(win, "_export_sync", False)):
         _run_export_sync(win, base, out_dir, selection, gif_opts,
                          overwrite, size, format, quality, mp4,
-                         mp4_size, webp, apng, tiff, dpi, social, sep, sep_trap, sp404,
+                         mp4_size, webp, apng, tiff, dpi, icc, social, sep, sep_trap, sp404,
                          clip=clip)
         return
     running = getattr(win, "_export_worker", None)
@@ -685,7 +690,7 @@ def run_export(win, base: str, out_dir, selection, gif_opts: dict,
         mp4=bool(mp4), mp4_fps=int(go.get("fps", 8)),
         mp4_size=str(go.get("mp4_size", mp4_size)),
         webp=bool(webp), apng=bool(apng), tiff=bool(tiff), dpi=int(dpi or 300),
-        social=bool(social),
+        icc=bool(icc), social=bool(social),
         sep=bool(sep), sep_trap=bool(sep_trap), morph_src=morph_snapshot,
         sp404=bool(sp404), envelopes=env_snapshot,
         parent=win,

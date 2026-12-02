@@ -70,6 +70,7 @@ class ExportDialog(QDialog):
         tiff: bool = False,
         social: bool = False,
         dpi: int = 300,
+        icc: bool = False,
         sep: bool = False,
         sep_trap: bool = False,
         sp404: bool = False,
@@ -168,6 +169,9 @@ class ExportDialog(QDialog):
         self.chk_lossless.setToolTip("Ignores format combo: exports main + thumb as PNG")
         self.chk_lossless.setChecked(False)
         self.chk_lossless.stateChanged.connect(self._on_lossless)
+        self.chk_icc = QCheckBox("Embed sRGB ICC")
+        self.chk_icc.setChecked(bool(icc))
+        self.chk_icc.setToolTip("Embeds the sRGB profile in JPG/PNG/WebP/TIFF (off = byte-identical files)")
         # -- resolution tags (print; distributors ignore DPI, RISO does not) --
         dpi_row = QHBoxLayout()
         dpi_row.addWidget(QLabel("DPI:"))
@@ -230,13 +234,13 @@ class ExportDialog(QDialog):
             self.chk_mp4.setToolTip("Settings → Extras → Install video")
         for chk in (self.chk_image, self.chk_thumb,
                     self.chk_vector, self.chk_anim, self.chk_webp, self.chk_apng, self.chk_tiff, self.chk_social, self.chk_sep, self.chk_trap, self.chk_meta,
-                    self.chk_black, self.chk_mp4, self.chk_sp404):
+                    self.chk_black, self.chk_mp4, self.chk_sp404, self.chk_icc):
             chk.stateChanged.connect(self._refresh_plan)
         if not self._still_enabled:
             # Clip-only export (no still open): still outputs stay off.
             for chk in (self.chk_image, self.chk_thumb,
                         self.chk_vector, self.chk_anim, self.chk_webp, self.chk_apng, self.chk_tiff, self.chk_social, self.chk_sep, self.chk_trap, self.chk_meta,
-                        self.chk_black, self.chk_mp4, self.chk_sp404, self.chk_lossless):
+                        self.chk_black, self.chk_mp4, self.chk_sp404, self.chk_lossless, self.chk_icc):
                 try:
                     chk.setChecked(False)
                     chk.setEnabled(False)
@@ -252,7 +256,7 @@ class ExportDialog(QDialog):
         grid.setVerticalSpacing(2)
         stills = (self.chk_image, self.chk_thumb, self.chk_vector,
                   self.chk_black, self.chk_social, self.chk_tiff,
-                  self.chk_meta, self.chk_lossless)
+                  self.chk_meta, self.chk_lossless, self.chk_icc)
         for i, chk in enumerate(stills):
             grid.addWidget(chk, i // 2, i % 2)
         col.addLayout(grid)
@@ -623,6 +627,7 @@ class ExportDialog(QDialog):
                 format=self.cmb_format.currentText(),
                 quality=int(self.spn_quality.value()),
                 dpi=int(self.spn_dpi.value()),
+                icc=bool(self.chk_icc.isChecked()),
             )
             if not self._still_enabled or self._img is None:
                 plan = []  # clip-only: no still files planned
@@ -1068,6 +1073,7 @@ class ExportDialog(QDialog):
             format=fmt,
             quality=int(self.spn_quality.value()),
             dpi=int(self.spn_dpi.value()),
+            icc=bool(self.chk_icc.isChecked()),
         )
         return opts, Path(self.edit_dir.text()), self._gif_opts()
 

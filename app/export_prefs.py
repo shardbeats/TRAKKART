@@ -44,6 +44,7 @@ class ExportPrefs:
     format: str = "png"
     quality: int = 90
     dpi: int = 300
+    icc: bool = False  # embed sRGB profile (mirror-DPI: persisted per export)
     recent_files: list = field(default_factory=list)
     src_name: str = ""  # image these prefs were saved for (stale-name guard)
     # -- general app settings (same JSON, backward-compatible) --
@@ -108,7 +109,7 @@ def normalize_prefs(prefs: ExportPrefs) -> ExportPrefs:
         prefs.size = _clamp_int(getattr(prefs, "size", 3000), 64, 8000, 3000)
     for flag in ("image", "thumb_1080p", "vector", "anim", "metadata",
                  "webp", "apng", "tiff", "social", "sep", "sep_trap", "sp404", "mp4",
-                 "gif_pingpong", "drop_batch", "restore_session"):
+                 "gif_pingpong", "drop_batch", "restore_session", "icc"):
         try:
             setattr(prefs, flag, bool(getattr(prefs, flag)))
         except Exception:  # noqa: BLE001

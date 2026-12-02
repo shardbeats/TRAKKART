@@ -54,7 +54,7 @@ def export_full(
     sep: bool = False,
     sep_trap: bool = False,
     sp404: bool = False,
-    dpi: int = 300,
+    dpi: int = 300, icc: bool = False,
     morph_src: Image.Image | None = None,
     envelopes=None,
 ) -> tuple[dict[str, Path], list[str]]:
@@ -181,6 +181,7 @@ def export_full(
         format=str(format if format is not None else preset.export_format),
         quality=int(quality if quality is not None else preset.export_quality),
         dpi=int(dpi if dpi is not None else 300),
+        icc=bool(icc),
     )
     paths, skipped = export_with_options(
         res, out_dir, options, meta=preset.meta(),
@@ -308,7 +309,7 @@ def export_full(
                 while tiff_path.exists():
                     tiff_path = Path(out_dir) / f"{options.base}_{i}{TIFF_SUFFIX}"
                     i += 1
-            save_tiff_still(res, tiff_path, dpi=options.dpi)
+            save_tiff_still(res, tiff_path, dpi=options.dpi, icc=options.icc)
             paths["tiff"] = tiff_path
     if want_social:
         from app.exporter import _save_raster
@@ -328,7 +329,7 @@ def export_full(
                         f"{options.base}_{stem}_{i}.{options.format}")
                     i += 1
             _save_raster(packed, social_path, options.format,
-                         options.quality, options.dpi)
+                         options.quality, options.dpi, options.icc)
             paths[f"social_{stem}"] = social_path
     if want_sep:
         from app.separations import (add_registration_marks,

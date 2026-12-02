@@ -148,6 +148,7 @@ class ExportOptions:
     format: str = "png"  # png | jpg | webp
     quality: int = 90  # jpg/webp only, 1-100
     dpi: int = 300  # resolution tags (print) + metadata + separations, 72-600
+    icc: bool = False  # embed sRGB profile (PNG/JPG/WebP/TIFF); OFF = byte-identical
 
     def __post_init__(self) -> None:
         self.base = sanitize_base(self.base)
@@ -163,6 +164,7 @@ class ExportOptions:
             raise ValueError(f"dpi out of 72-600: {self.dpi}")
         self.size = int(self.size)
         self.quality = int(self.quality)
+        self.icc = bool(self.icc)
         self.dpi = int(self.dpi)
         self.format = str(self.format)
 
@@ -384,8 +386,9 @@ def _thumb_image(rgb: Image.Image, w: int, h: int) -> Image.Image:
 
 
 def _write_raster(rgb: Image.Image, path: Path, w: int, h: int,
-                  fmt: str, quality: int, dpi: int | None = None) -> None:
-    _save_raster(rgb.resize((w, h), Image.NEAREST), path, fmt, quality, dpi)
+                  fmt: str, quality: int, dpi: int | None = None,
+                  icc: bool = False) -> None:
+    _save_raster(rgb.resize((w, h), Image.NEAREST), path, fmt, quality, dpi, icc)
 
 
 def _info_base(base: str, files: list[str], export: dict | None) -> dict:
@@ -487,13 +490,14 @@ def _write_bundle(
     if "image" in keys:
         pmain = out_dir / _raster_name(base, "image", options.format)
         _write_raster(rgb, pmain, main_w, main_h, options.format, options.quality,
-                      options.dpi)
+                      options.dpi, options.icc)
         result["image"] = pmain
 
     if thumb is not None:
         # 1080p thumb: cover fitted over a blurred background (works for any ratio)
         p1080 = out_dir / _raster_name(base, "thumb_1080p", options.format)
-        _save_raster(thumb, p1080, options.format, options.quality, options.dpi)
+        _save_raster(thumb, p1080, options.format, options.quality, options.dpi,
+                     options.icc)
         result["thumb_1080p"] = p1080
 
     files = [result[k].name for k in ("image", "thumb_1080p") if k in result]
@@ -501,7 +505,8 @@ def _write_bundle(
     info = _info_base(base, files, {"size": int(options.size),
                                     "format": str(options.format),
                                     "quality": int(options.quality),
-                                    "dpi": int(options.dpi)})
+                                    "dpi": int(options.dpi),
+                                    "icc": bool(options.icc)})
     if meta:
         info["params"] = meta
     if vector_svg and "vector" in keys:
