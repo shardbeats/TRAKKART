@@ -5,7 +5,7 @@ User documentation lives in `../README.md` and `../MANUAL.md`.
 
 ```
 Image → canvas (ratio preset or free Custom W×H + cover/contain/stretch/blur)
-→ method (36 engines) + palette + pixel + threshold → still/video preview → export
+→ method (38 methods) + palette + pixel + threshold → still/video preview → export
 → main image (canvas W×H + format you choose) + optional 1080p thumb + metadata.json
 + optional vector SVG (logos/merch) + animated GIF (phase/hue/glitch/mix, socials)
 ```
@@ -23,7 +23,7 @@ py -m pytest tests -q -n auto -m "not slow"   :: fast loop (~35 s with xdist)
 ```
 main.py                  :: entry point
 app/__init__.py          :: single-source version
-app/dither.py            :: 11 ordered (incl. checker/ign) + ED + hilbert + cmyk/ascii/edges/motif (36 methods)
+app/dither.py            :: 21 ordered + 13 ED + hilbert + cmyk/ascii/edges/motif (38 methods)
 app/kernels.py           :: error-diffusion kernels + Hilbert order/diffusion
 app/ordered_maps.py      :: ordered threshold maps (bayer/cross/bluenoise/halftone/...)
 app/accelerate.py        :: optional numba backend (bit-identical output, falls back to numpy)

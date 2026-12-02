@@ -14,7 +14,7 @@ nothing is uploaded, nothing is tracked.
 
 ## What it does
 
-- **36 dither engines** — ordered (Bayer, blue-noise, halftone, …), error
+- **38 dither methods** — ordered (Bayer, blue-noise, halftone, …), error
   diffusion, Hilbert, CMYK, ASCII, edges, motif builder.
 - **Canvas-first** — ratio presets or free Custom W×H with
   cover / contain / stretch / blur framing.
@@ -65,7 +65,7 @@ Verify integrity with the published SHA-256 checksums before running.
 
 1. **Open an image** — File → Open (Ctrl+O), drag it onto the window,
    or paste (Ctrl+V).
-2. **Pick a method** — the ◀ ▶ buttons cycle through the 36 engines.
+2. **Pick a method** — the ◀ ▶ buttons cycle through the 38 methods.
 3. **Adjust color** — SOURCE extracts the palette, Depth limits tones,
    🎲 reshuffles (🔒 locks keep the good inks).
 4. **Animate (optional)** — MOTION previews (one source at a time); GIF exports at

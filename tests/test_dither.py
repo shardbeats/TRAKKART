@@ -49,7 +49,7 @@ def test_engine_roster_frozen_r14():
     # visible for covers, each engine is eternal test/preset surface).
     # Reopened narrowly in v1.9 (owner nov-2026, research-backed):
     # +ostromoukhov (variable-coefficient ED) +dizzy (blue-noise-like ED)
-    # + serpentine scan toggle. The list below is exact again.
+    # + serpentine scan toggle. Roster now at 38 (pin above).
     from app.dither import METHODS
 
     assert sorted(METHODS) == [

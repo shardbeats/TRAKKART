@@ -19,7 +19,7 @@ STEPS: tuple[tuple[str, str], ...] = (
      "File → Open image (Ctrl+O), drag&drop onto the window, or paste "
      "from the clipboard (Ctrl+V). Folders can be dropped for batch."),
     ("Method",
-     "Pick 1 of 36 dither engines (◀ ▶ steps through them). Ordered maps "
+     "Pick 1 of 38 dither methods (◀ ▶ steps through them). Ordered maps "
      "march with phase; error-diffusion stays put. Hover Compare (Space) "
      "to hold the original."),
     ("Color",
