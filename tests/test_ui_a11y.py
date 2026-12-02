@@ -116,6 +116,27 @@ def test_transport_and_canvas_have_names(window):
     assert window.lbl_res.accessibleName() == "Vista previa del resultado"
 
 
+def test_canvas_keyboard_zoom_pan_fit(window):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    c = window.lbl_res
+    assert c.focusPolicy() == Qt.StrongFocus
+    from PySide6.QtGui import QPixmap
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.gray)
+    c.setPixmap(pm)
+    c.resize(100, 100)  # deterministic: zoomed image overflows, pan has room
+    before = c.effective_scale()
+    c.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Plus, Qt.NoModifier))
+    assert c.effective_scale() > before
+    c.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Plus, Qt.NoModifier))
+    pan_before = (c._pan.x(), c._pan.y())
+    c.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Right, Qt.NoModifier))
+    assert (c._pan.x(), c._pan.y()) != pan_before
+    c.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_0, Qt.NoModifier))
+    assert c.is_fit()
+
+
 def test_export_dialog_adapts_to_short_screens(window, tmp_path):
     from app.ui.export_dialog import ExportDialog
 

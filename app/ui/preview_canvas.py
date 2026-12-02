@@ -45,8 +45,10 @@ class PreviewCanvas(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(200, 200)
         self.setMinimumWidth(200)
-        self.setToolTip("Wheel: zoom · drag: pan · double-click: fit")
+        self.setToolTip("Wheel: zoom · drag: pan · double-click: fit · keys: + - zoom, 0 fit, arrows pan")
         self.setCursor(Qt.OpenHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAccessibleName("Vista previa del resultado")
         self._mode = "fit"  # "fit" | "manual"
         self._manual = 1.0
         self._pan = QPointF(0.0, 0.0)
@@ -289,6 +291,42 @@ class PreviewCanvas(QLabel):
         self._set_manual(self.effective_scale() * (1.15 ** steps),
                          anchor=QPointF(event.position()))
         event.accept()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        """Keyboard canvas (§12 E2): + / - zoom, 0 fit, arrows pan."""
+        from PySide6.QtCore import Qt
+
+        key = event.key()
+        if key in (Qt.Key_Plus, Qt.Key_Equal):
+            self.zoom_step(1.25)
+            event.accept()
+            return
+        if key in (Qt.Key_Minus, Qt.Key_Underscore):
+            self.zoom_step(1.0 / 1.25)
+            event.accept()
+            return
+        if key == Qt.Key_0:
+            self.fit()
+            event.accept()
+            return
+        step = 20.0
+        if key == Qt.Key_Left:
+            self.pan_by(-step, 0.0)
+            event.accept()
+            return
+        if key == Qt.Key_Right:
+            self.pan_by(step, 0.0)
+            event.accept()
+            return
+        if key == Qt.Key_Up:
+            self.pan_by(0.0, -step)
+            event.accept()
+            return
+        if key == Qt.Key_Down:
+            self.pan_by(0.0, step)
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     # -- paint ---------------------------------------------------------------
     def paintEvent(self, event) -> None:  # noqa: N802
