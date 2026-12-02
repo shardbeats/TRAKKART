@@ -178,8 +178,9 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   v2.x #8) carries the same frames as the GIF in full color — heavier
   than WebP on dither noise, but the first frame doubles as the still
   for viewers without APNG support. The animation
-  always follows the live MOTION section. The MOTION proxy (Draft 720p /
-  HD 1080p / Full doc) never changes the export; particle density scales
+  always follows the live MOTION section. The MOTION proxy (Draft 360p /
+  Draft 720p / HD 1080p / Full doc, default Draft 360p: pinta el draft
+  primero y refina detrás con badge honesto) never changes the export; particle density scales
   with the canvas, so Full/doc looks as dense as the smaller previews.
 - **Collision:** nothing is ever lost — if the name exists it suggests
   `name_2`, `name_3`… (or Overwrite if you choose).

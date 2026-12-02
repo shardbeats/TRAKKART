@@ -2,6 +2,13 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.19.0] (sin publicar) — Preview rápido (A+B+C)
+- v2.19.0: still cachea downscale + QImage por contenido; vídeo con
+  Draft 360p por defecto (pinta el draft primero con badge honesto,
+  refina detrás, export intacto); hue con kernel njit byte-identical +
+  hoist del prefijo invariante (bayer4 6f@720 ~733→~253ms). Sin deps
+  nuevas, sin cambio de píxeles.
+
 ## [2.18.0] (sin publicar) — Length 15s con tracks independientes
 - v2.18.0: GIF y MP4 llegan a 15s a 60fps sin afectarse: `GIF_LIST_MAX=900`
   (lista), MP4 por streaming cuando excede (O(1) RAM, forward-only sin

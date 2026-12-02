@@ -607,7 +607,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 
 1. `run.bat` opens without traceback (offscreen in CI: `QT_QPA_PLATFORM=offscreen`).
 2. Open PNG/JPG → single-canvas preview updates when moving threshold/pixel/method/palette/brightness/ratio. Hold "Hold to compare" (or Space) shows ORIGINAL; release returns to result. CUSTOM PALETTE loads named palettes as editable swatches (dirty shows "(Custom)"); 🎲 generates harmonious ramps.
-2b. VIDEO mode: animated preview plays (Draft 720p default); switching to Full (doc) re-renders bigger; FPS change does NOT re-render (only retimes). `P` toggles play/pause (editable); typing `P` in a text field does NOT toggle. Canvas keys: `+`/`-` zoom, `0` fit, arrows pan. Risky combo (phase/hue/both/mix ≥30fps) shows the photosensitivity line in MOTION.
+2b. VIDEO mode: animated preview plays (Draft 360p default: pinta el draft primero con badge honesto, refina detrás); switching to Full (doc) re-renders bigger; FPS change does NOT re-render (only retimes). `P` toggles play/pause (editable); typing `P` in a text field does NOT toggle. Canvas keys: `+`/`-` zoom, `0` fit, arrows pan. Risky combo (phase/hue/both/mix ≥30fps) shows the photosensitivity line in MOTION.
 3. Preset saves, reloads and applies sliders (incl. grade/texture/glitch + canvas W/H + anim).
 3b. CANVAS → ratio presets fill W/H; typing W/H flips Ratio to Custom. "Adjust crop..." opens the visual editor (frame + grid, drag pans, wheel zooms, Rotate/Reset/ratio/mode incl. Custom with free frame); Done applies, Cancel keeps values.
 4. Export dialog generates `<base>.png|jpg|webp` at the canvas W×H + optional `*_thumb1080p`, `*_vector.svg`, `*_gif.gif`, `*_vid.mp4`, `*_metadata.json` in the chosen folder (no size spin: size comes from CANVAS). MP4 defaults to 1080p (selector: Canvas/1080p/720p); the animation line shows the live VIDEO mode + honest `~MB` estimate.
@@ -619,5 +619,5 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 
 - Floyd B&W 3000px < 30s, Floyd color 1080px < 12s (measured in dev with `tools/bench.py` if present).
 - If Floyd color gets close to the limit, raise the preset `pixel_size` before touching the algorithm.
-- Video preview: 6 mix frames at Draft 720p < 1s; Full-doc render may take seconds on ED presets (background thread, debounced) — expected, not a freeze.
+- Video preview: 6 mix frames at Draft 360p < 1s (draft-first + hue njit + hoist del prefijo); Full-doc render may take seconds on ED presets (background thread, debounced) — expected, not a freeze.
 - GIF exports at canvas size: check the `~MB` plan estimate in the export dialog before writing 12f 3000px+ GIFs.

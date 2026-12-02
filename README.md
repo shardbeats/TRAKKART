@@ -24,7 +24,7 @@ nothing is uploaded, nothing is tracked.
   (incl. codec-style bleed/hold/tear), particle morph chain with per-leg
   repeat and seamless loop.
 - **Motion preview** — still-image preview with fit / zoom / pan + hold-to-compare,
-  VIDEO preview (Draft 720p / HD 1080p / Full doc).
+  VIDEO preview (Draft 360p / Draft 720p / HD 1080p / Full doc, default Draft 360p con draft-first).
 - **Export bundle** — main image at canvas size + optional 1080p thumb,
   vector SVG, animated GIF / WebP, MP4, `metadata.json`, ink separations,
   SP-404MKII BMP (128×64 1-bit still for the Roland OLED).

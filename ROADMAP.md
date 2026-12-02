@@ -157,7 +157,7 @@ Root cause of the WhatsApp bug: `Path("")` == `Path(".")` -> `is_dir()` True + u
 - [x] FX packs: GRADE (duotone/posterize/split-tone/fade/glow threshold), TEXTURE (halftone/dust/border/letterbox), GLITCH+ (pixelsort/wave/mosh/grille) in 3 panel groups.
 - [x] 7 new engines (shiaufan/filterlite/sierralite/sierra3, ign, checker, hilbert). 23 methods, 35/35 Gherkin.
 - [x] GIF overhaul: modes `phase/hue/both/glitch/mix`, 2–24 frames, 2–60 fps, ping-pong, anim at canvas size, shared 128-color palette (no per-frame flicker), deterministic seeded post-fx.
-- [x] Video mode: full-canvas animated preview (QThread worker + tokens) with play/pause/scrub, Draft 720p / HD 1080p / Full proxy tiers — export always full-doc. FPS changes retime only (no re-render).
+- [x] Video mode: full-canvas animated preview (QThread worker + tokens) with play/pause/scrub, Draft 360p (default, draft-first) / Draft 720p / HD 1080p / Full proxy tiers — export always full-doc. FPS changes retime only (no re-render).
 - [x] Single canvas + hold-to-compare (button or Space shows ORIGINAL); export GIF preview removed from the dialog (lives in VIDEO mode).
 - [x] Free Custom canvas (editor-style): `Custom` ratio + free W×H (presets refill W/H, typing flips to Custom); `cover/contain/stretch/blur` honor free aspect; old presets migrate via `ratio+export_size`.
 - [x] Single doc + single anim: CANVAS owns size, VIDEO owns animation (no duplicated size/GIF controls in dialogs).
@@ -846,7 +846,7 @@ tras el merge (la local la retiene el worktree del host).
 ## 5. Known tech debt
 
 - Tests use `get_flattened_data()` (Pillow ≥10). Downgrading Pillow will break them.
-- `floyd_steinberg` color at 3000px is still slow (~45s numpy); with numba <1s. The real flow dithers at source size; video preview defaults to Draft 720p so ED presets stay interactive.
+- `floyd_steinberg` color at 3000px is still slow (~45s numpy); with numba <1s. The real flow dithers at source size; video preview defaults to Draft 360p (draft-first) so ED presets stay interactive.
 - Multiprocess batch in loose scripts requires the `if __name__ == "__main__"` guard (Windows spawn); without it there is automatic fallback to sequential.
 - Legacy `export_bundle()` (cover/small/1080p/metadata) is kept byte-identical for tests + the export-smoke gate; new code uses `export_with_options()`.
 
@@ -1218,7 +1218,7 @@ there. No code-signing cert: ships unsigned + SmartScreen note.
   QThread + Spotify 9:16 + iconos + todo lo 2.8–2.15); después se vuelve
   a releases pequeños normales. No adelantar al 10 dic.
 - Contenido: `[2.15.0]` = Spotify 9:16 exacto + fix iconos ventana/acceso
-  directo (`tests/test_window_icon.py`). `main` ya va en `2.18.0`
+  directo (`tests/test_window_icon.py`). `main` ya va en `2.19.0`
   (LIQUID mergeado dic-2026); el tag sale de `main`. GPL-3.0-only.
 - Dry-run en curso (27 nov): `build_portable.py --full-tests` +
   `build_installer.py` + smoke local + `FFMPEG-BUILD-INFO.txt`.
