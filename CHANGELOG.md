@@ -2,7 +2,9 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [2.20.0] (sin publicar) — Botón Spotify 9:16
+## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba
+- Warmup: el arranque pre-compila los kernels numba (ED + hue) en un hilo
+  de fondo silencioso; la primera preview ED/hue ya no se congela (~0.4s).
 - v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,
   canvas 576×1024 y loop 5s (Length sagrado por modo) sin tocar receta,
   presets ni diálogo. Pin en `tests/test_ui_video.py`.

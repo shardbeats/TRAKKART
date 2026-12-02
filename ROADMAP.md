@@ -849,6 +849,7 @@ tras el merge (la local la retiene el worktree del host).
 - `floyd_steinberg` color at 3000px is still slow (~45s numpy); with numba <1s. The real flow dithers at source size; video preview defaults to Draft 360p (draft-first) so ED presets stay interactive.
 - Multiprocess batch in loose scripts requires the `if __name__ == "__main__"` guard (Windows spawn); without it there is automatic fallback to sequential.
 - Legacy `export_bundle()` (cover/small/1080p/metadata) is kept byte-identical for tests + the export-smoke gate; new code uses `export_with_options()`.
+- Numba warmup done: startup pre-compiles ED + hue kernels in a background daemon thread (silent); first ED/hue preview no longer pays the ~0.4s compile.
 
 ## 6. Out of scope (for now)
 

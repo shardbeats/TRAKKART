@@ -182,6 +182,8 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   Draft 720p / HD 1080p / Full doc, default Draft 360p: pinta el draft
   primero y refina detrás con badge honesto) never changes the export; particle density scales
   with the canvas, so Full/doc looks as dense as the smaller previews.
+  The startup pre-compiles the numba kernels in the background (silent
+  warmup): the first ED/hue preview does not freeze.
 - **Collision:** nothing is ever lost — if the name exists it suggests
   `name_2`, `name_3`… (or Overwrite if you choose).
 - **SP-404MKII BMP:** tick "SP-404MKII BMP (128×64 1-bit)" to also write

@@ -226,6 +226,12 @@ class MainWindow(QMainWindow):
             self._session_restored = bool(_sess.restore(self))
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from app.accelerate import start_warmup_thread as _ww
+
+            _ww()
+        except Exception:  # noqa: BLE001
+            pass
         self._maybe_first_run()
 
     def closeEvent(self, event) -> None:  # noqa: N802
