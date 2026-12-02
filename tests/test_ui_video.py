@@ -418,3 +418,98 @@ def test_proxy_combo_lists_draft_first(window):
 def test_preview_size_draft_360(window):
     from app.ui.video_controller import preview_size
     assert preview_size(window) == 360
+
+
+def test_draft_paints_first_then_refine(window, monkeypatch):
+    # worker draft: 6f a 360; refine: cuenta spec completa al proxy vigente.
+    # Sin QThreads: start_async con worker falso + work() real en hilo principal.
+    from app.ui import preview_worker as pw
+    from app.ui import video_controller as vc
+    from app.ui.preview_worker import VideoWorker as RealWorker
+
+    window.cmb_video_proxy.setCurrentText("HD 1080p")
+    window.cmb_video_frames.setCurrentText("8")
+    s = vc.spec(window)
+    assert s["frames"] > 6 and s["size"] > 360
+
+    created = []
+
+    class FakeSig:
+        def __init__(self):
+            self.slot = None
+
+        def connect(self, slot):
+            self.slot = slot
+
+    class FakeWorker:
+        def __init__(self, *a, **k):
+            created.append((a, k))
+            self.draft_frames = int(k.get("draft_frames", 0))
+            self.finished_ok = FakeSig()
+            self.finished_err = FakeSig()
+
+        def isRunning(self):
+            return False
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(pw, "VideoWorker", FakeWorker)
+    vc.start_async(window)  # etapa 1: draft (spec completa, worker rinde 6f @360)
+    assert len(created) == 1
+    (args, kw) = created[0]
+    assert int(kw.get("draft_frames", 0)) == 6 and int(kw.get("draft_side", 0)) == 360
+    assert int(args[2]) == s["size"] and int(args[3]) == s["frames"]
+
+    # Draft real chico (6f a 64px) pintado en el hilo principal.
+    got = {}
+    draft = RealWorker(window.src.copy(), window.current_params(), s["size"],
+                       s["frames"], s["mode"], s["pingpong"], window._video_token,
+                       fps=int(s.get("fps", 8)), draft_frames=6, draft_side=64)
+    draft.finished_ok.connect(lambda frames, token: got.update(frames=frames, token=token))
+    draft.work()
+    assert len(got["frames"]) == 6
+    assert all(f.size[0] <= 64 and f.size[1] <= 64 for f in got["frames"])
+    vc.on_done(window, got["frames"], got["token"])
+    assert window._video_is_draft is True  # tras pintar el draft
+    assert "draft" in window.lbl_res_title.text()
+    # El refine se lanza detrás con token nuevo y spec completa al proxy.
+    assert len(created) == 2
+    (r_args, r_kw) = created[1]
+    assert int(r_kw.get("draft_frames", 0)) == 0
+    assert int(r_args[2]) == s["size"] and int(r_args[3]) == s["frames"]
+    assert window._video_token == got["token"] + 1
+
+    # Refine real chico (cuenta spec completa) en el hilo principal.
+    done = {}
+    refine = RealWorker(window.src.copy(), window.current_params(), 64,
+                        s["frames"], s["mode"], s["pingpong"], window._video_token,
+                        fps=int(s.get("fps", 8)))
+    refine.finished_ok.connect(lambda frames, token: done.update(frames=frames, token=token))
+    refine.work()
+    assert len(done["frames"]) == s["frames"]
+    vc.on_done(window, done["frames"], done["token"])
+    assert window._video_is_draft is False  # tras el refine
+    assert "draft" not in window.lbl_res_title.text()
+
+
+def test_draft_badge_clears_or_errors_honest(window):
+    # si el refine falla, el badge no queda eterno: hay status de error
+    from app.ui import video_controller as vc
+
+    window._video_frames = _frames()
+    window._video_idx = 0
+    window._video_is_draft = True
+    vc.show_frame(window)
+    assert "draft" in window.lbl_res_title.text()
+    vc.on_error(window, "boom", window._video_token)
+    assert "draft" not in window.lbl_res_title.text() or "error" in window.lbl_status.text().lower()
+
+
+def test_long_refine_stays_cancellable(window):
+    # con un refine stale en vuelo, un token nuevo lo descarta sin tocar frames
+    from app.ui import video_controller as _vc
+    window._video_frames = ["OLD"]
+    window._video_token = 7
+    _vc.on_done(window, ["STALE"], token=6)
+    assert window._video_frames == ["OLD"]

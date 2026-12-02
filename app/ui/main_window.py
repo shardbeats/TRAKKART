@@ -121,6 +121,7 @@ class MainWindow(QMainWindow):
         self._video_token: int = 0
         self._video_fingerprint: str = ""
         self._video_fingerprint_req: str = ""
+        self._video_is_draft: bool = False
         # -- morph chain (B..F images for morph mode, session-only) --
         self.morph_src = None
         self.morph_path = ""

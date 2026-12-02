@@ -17,6 +17,20 @@ from __future__ import annotations
 PROXY_SIDES = {"Draft 360p": 360, "Draft 720p": 720, "HD 1080p": 1080}
 
 
+# Draft-first preview: paint 6f @360px instantly, refine behind it.
+# Export ALWAYS renders the full document, whatever the preview uses.
+DRAFT_FRAMES = 6
+DRAFT_SIDE = 360
+
+
+def _needs_draft(s) -> bool:
+    """Two stages only when the spec exceeds the draft (else one render)."""
+    try:
+        return int(s["frames"]) > DRAFT_FRAMES and int(s["size"]) > DRAFT_SIDE
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def proxy_size(win) -> int:
     """Long side for preview (0 = full doc). Never affects export."""
     try:
@@ -406,13 +420,19 @@ def start_async(win) -> None:
         win._video_fingerprint_req = preview_fingerprint(win)
     except Exception:  # noqa: BLE001
         win._video_fingerprint_req = ""
-    win._status(f"Rendering video {s['frames']}f {s['mode']} @{s['size']}px…")
+    if _needs_draft(s) and not bool(getattr(win, "_video_is_draft", False)):
+        draft = DRAFT_FRAMES  # stage 1: full spec, worker renders 6f @360px
+        win._status(f"Rendering video draft {DRAFT_FRAMES}f @{DRAFT_SIDE}px…")
+    else:  # single render: spec is already the draft (<=6f or proxy 360)
+        draft = 0
+        win._status(f"Rendering video {s['frames']}f {s['mode']} @{s['size']}px…")
     win._video_worker = VideoWorker(
         win.src.copy(), win.current_params(), s["size"],
         s["frames"], s["mode"], s["pingpong"], win._video_token,
         morph_src=(_morph_imgs(win) if str(s["mode"]) in ("dissolve", "morph") else None),
         fps=int(s.get("fps", 8)),
         envelopes=dict(getattr(win, "_envelopes", {}) or {}),
+        draft_frames=draft, draft_side=DRAFT_SIDE,
     )
     win._video_worker.finished_ok.connect(win._on_video_done)
     win._video_worker.finished_err.connect(win._on_video_error)
@@ -442,6 +462,19 @@ def on_done(win, frames: list, token: int) -> None:
     finally:
         win.sld_video.blockSignals(False)
     win._video_idx = 0
+    try:
+        is_draft = int(getattr(w, "draft_frames", 0) or 0) > 0
+    except Exception:  # noqa: BLE001
+        is_draft = False
+    if is_draft:  # stage 1 painted: badge on, refine behind with a new token
+        win._video_is_draft = bool(win._video_frames)
+        show_frame(win)
+        if win._video_playing and len(win._video_frames) > 1:
+            win._video_timer.start()
+        win._status(f"Video draft: {len(win._video_frames)}f @{DRAFT_SIDE}px — refining…")
+        start_async(win)
+        return
+    win._video_is_draft = False
     show_frame(win)
     if win._video_playing and len(win._video_frames) > 1:
         win._video_timer.start()
@@ -479,7 +512,10 @@ def show_frame(win, force: bool = False) -> None:
         mode = "mix"
     win.lbl_res.set_wipe_mode(False)
     win.lbl_res.setPixmap(pil_to_pixmap(frame, max_side=PREVIEW_MAX_SIDE))
-    win.lbl_res_title.setText(f"MOTION · {frame.width}×{frame.height} · f{idx + 1}/{len(win._video_frames)} ({mode})")
+    title = f"MOTION · {frame.width}×{frame.height} · f{idx + 1}/{len(win._video_frames)} ({mode})"
+    if bool(getattr(win, "_video_is_draft", False)):
+        title += " · draft"  # honest badge: these frames are the draft, refine is coming
+    win.lbl_res_title.setText(title)
     win.lbl_video_pos.setText(f"{idx + 1}/{len(win._video_frames)}")
     if win.sld_video.value() != idx:
         win.sld_video.blockSignals(True)

@@ -114,7 +114,8 @@ class VideoWorker(WorkerBase):
     def __init__(self, src: Image.Image, preset, video_size: int,
                  frames: int, mode: str, pingpong: bool, token: int,
                  morph_src=None, fps: int | None = None,
-                 envelopes=None, parent=None) -> None:
+                 envelopes=None, parent=None,
+                 draft_frames: int = 0, draft_side: int = 360) -> None:
         super().__init__(parent)
         self.src = src
         self.preset = preset
@@ -126,13 +127,18 @@ class VideoWorker(WorkerBase):
         self.fps = None if fps is None else int(fps)
         self.morph_src = _copy_morph(morph_src)
         self.envelopes = dict(envelopes or {})
+        self.draft_frames = 0 if draft_frames is None else max(0, int(draft_frames))
+        self.draft_side = 360 if draft_side is None else max(1, int(draft_side))
 
     def work(self) -> None:
         from app.gif import gif_frames as _gif_frames
 
+        n, side = int(self.frames), int(self.video_size)
+        if self.draft_frames > 0 and (n > self.draft_frames or side > self.draft_side):
+            n, side = int(self.draft_frames), int(self.draft_side)
         out = _gif_frames(
-            self.src, self.preset, frames=self.frames, mode=self.mode,
-            max_side=self.video_size, pingpong=self.pingpong,
+            self.src, self.preset, frames=n, mode=self.mode,
+            max_side=side, pingpong=self.pingpong,
             img_b=self.morph_src, fps=self.fps,
             envelopes=self.envelopes,
         )
