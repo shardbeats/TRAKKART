@@ -872,6 +872,7 @@ Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
 - Bridges to other apps (TRAKKOUT/TRAKKNAME) and shared naming: each TRAKK app is standalone.
 - Video BASE: `imageio-ffmpeg` ships in the base exe/requirements since v1.0 (historical opt-in `requirements-video.txt` era over). MP4 single-export only (software `libx264`, no HW probing), batch stays GIF.
 - Explicitly rejected (adds nothing for offline covers): GPU backends (cupy/opencl), preset download from the internet (offline file share instead). Vector export IS in (v0.9, custom rect-only SVG). App themes veto LIFTED and DONE in v1.5 (single-source token variants).
+- Hibernado dic-2026 (owner: poco retorno hasta publicar releases): CI por tag que compile instalador + portable y publique checksums. Los scripts de build ya existen (`build_installer.py`, `build_portable.py`); al retomarlo hacen falta decisiones del dueño (firma/secrets, runners, dónde viven los checksums).
 
 ## 7. MORPH engine — dither-boy particle system (reference)
 
