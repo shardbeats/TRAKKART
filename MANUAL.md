@@ -189,6 +189,8 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   re-applies without re-dithering. Export always renders full.
 - **Collision:** nothing is ever lost — if the name exists it suggests
   `name_2`, `name_3`… (or Overwrite if you choose).
+- **Atomic writes:** a cut mid-write never leaves a corrupt file — the
+  previous file stays or the new one lands complete.
 - **SP-404MKII BMP:** tick "SP-404MKII BMP (128×64 1-bit)" to also write
   `{base}_sp404.bmp`: the current still as a 1-bit OLED file. Rename it
   to `startup_N` / `screen_saver_N` yourself and copy to

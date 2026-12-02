@@ -17,6 +17,9 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   definida por el usuario manda.
 - Stage cache (solo preview): la base pre-stack se cachea por contenido;
   tocar solo el final de la pila reaplica sin redither. Export intacto.
+- Export atómico: `_save_raster` escribe a tmp + `os.replace` (mismo dir,
+  TIFF incluido); un corte a mitad deja el anterior o el nuevo completo,
+  nunca un fichero corrupto. Bundle byte-identical.
 - Diagnóstico: `faulthandler` activo en los tres arranques (GUI, `--cli`,
   `--mcp`, stdlib sin I/O); cada error report trae bloque de entorno
   (`platform`, `python`, `frozen`, `numba` present/missing sin importar
