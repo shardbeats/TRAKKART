@@ -45,19 +45,28 @@
 
 ```python
 def test_downscale_cache_hits_and_matches():
-    from app.services.render_service import downscale_for_preview
-    a, _ = downscale_for_preview(IMG_1920, 640)
-    b, _ = downscale_for_preview(IMG_1920.copy(), 640)  # copia: otro objeto, mismo contenido
-    assert a is b  # hit por contenido, no por identidad
-    assert list(a.getdata()) == list(downscale_uncached(IMG_1920, 640).getdata())
+    from PIL import Image
+    from app.services import render_service as _rs
+    src = Image.new("RGB", (1920, 1080), (90, 40, 140))
+    _rs._DOWNSCALE_CACHE.clear()
+    a, fa = _rs.downscale_for_preview(src, 640)
+    b, fb = _rs.downscale_for_preview(src.copy(), 640)  # copia: otro objeto, mismo contenido
+    assert a is b and fa == fb  # hit por contenido, no por identidad
+    ref = src.resize((640, 360), Image.BICUBIC)
+    assert list(a.getdata()) == list(ref.getdata())
 
 def test_downscale_cache_key_distinguishes_recolor():
+    from PIL import Image
     from app.services.render_service import _downscale_cache_key as key
-    assert key(IMG_RED_64, 640) != key(IMG_BLUE_64, 640)
+    red = Image.new("RGB", (64, 64), (200, 10, 10))
+    blue = Image.new("RGB", (64, 64), (10, 10, 200))
+    assert key(red, 640) != key(blue, 640)
 
 def test_qimage_cached_hits():
+    from PIL import Image
     from app.ui.qt_image import pil_to_qimage_cached as conv
-    assert conv(IMG_A) is conv(IMG_A.copy())
+    a = Image.new("RGB", (64, 64), (10, 20, 30))
+    assert conv(a) is conv(a.copy())
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -155,8 +164,12 @@ def test_draft_badge_clears_or_errors_honest(window):
     assert "draft" not in window.lbl_res_title.text() or "error" in window.lbl_status.text().lower()
 
 def test_long_refine_stays_cancellable(window):
-    # con 900f pedidos, el draft pinta y un re-tick descarta el refine stale
-    assert window._video_worker is None or True  # el token nuevo gana, sin crash
+    # con un refine stale en vuelo, un token nuevo lo descarta sin tocar frames
+    from app.ui import video_controller as _vc
+    window._video_frames = ["OLD"]
+    window._video_token = 7
+    _vc.on_done(window, ["STALE"], token=6)
+    assert window._video_frames == ["OLD"]
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -195,26 +208,31 @@ git commit -m "perf(preview): draft 360p primero, refine detrás (badge honesto)
 
 ```python
 def test_plain_prefix_reused_once_per_call(monkeypatch):
-    import app.pipeline as _pipe
-    from app.anim.frames import gif_frames
-    from app.presets import Preset
-    calls = {"canvas": 0}
-    real = _pipe.render
-    # espía: el render por-frame sigue existiendo, pero to_canvas va 1x
+    from PIL import Image
     import app.anim.frames as _f
+    from app.gif import gif_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (64, 64), (10, 20, 30))
+    calls = {"canvas": 0}
     real_canvas = _f._canvas_a
     def counting(img, preset, side):
         calls["canvas"] += 1
         return real_canvas(img, preset, side)
     monkeypatch.setattr(_f, "_canvas_a", counting)
-    gif_frames(IMG64, Preset(name="t", method="bayer4", palette="SLIME"), frames=6, mode="both", max_side=64)
+    gif_frames(tiny, Preset(name="t", method="bayer4", palette="SLIME"),
+               frames=6, mode="both", max_side=64)
     assert calls["canvas"] == 1
 
 def test_both_mix_deterministic_two_sizes():
+    from PIL import Image
+    from app.gif import gif_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (64, 64), (90, 40, 140))
+    p = Preset(name="t", method="bayer4", palette="SLIME")
     for mode in ("both", "mix"):
         for side in (64, 128):
-            a = gif_frames(IMG, PRESET_BOTH, frames=6, mode=mode, max_side=side)
-            b = gif_frames(IMG, PRESET_BOTH, frames=6, mode=mode, max_side=side)
+            a = gif_frames(tiny, p, frames=6, mode=mode, max_side=side)
+            b = gif_frames(tiny, p, frames=6, mode=mode, max_side=side)
             assert [x.tobytes() for x in a] == [x.tobytes() for x in b]
 ```
 
@@ -254,15 +272,22 @@ git commit -m "perf(anim): hoist del prefijo invariante por llamada (identical)"
 
 ```python
 def test_hue_njit_byte_identical():
+    import numpy as _np
+    from PIL import Image
     from app.fx import apply_hue, _apply_hue_numpy
+    rnd = _np.random.RandomState(0)
+    img = Image.fromarray((rnd.rand(128, 128, 3) * 255).astype("uint8"))
     for deg in (0.0, 14.0, 90.0, 180.0, 359.9, -45.0):
-        assert apply_hue(IMG_RANDOM_128, deg).tobytes() == _apply_hue_numpy(IMG_RANDOM_128, deg).tobytes()
+        assert apply_hue(img, deg).tobytes() == _apply_hue_numpy(img, deg).tobytes()
 
 def test_hue_fallback_without_numba(monkeypatch):
+    import numpy as _np
+    from PIL import Image
     import app.accelerate as _a
     from app.fx import apply_hue, _apply_hue_numpy
+    img = Image.fromarray((_np.random.RandomState(1).rand(32, 32, 3) * 255).astype("uint8"))
     monkeypatch.setattr(_a, "_NUMBA", False)
-    assert apply_hue(IMG_RANDOM_128, 37.0).tobytes() == _apply_hue_numpy(IMG_RANDOM_128, 37.0).tobytes()
+    assert apply_hue(img, 37.0).tobytes() == _apply_hue_numpy(img, 37.0).tobytes()
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
