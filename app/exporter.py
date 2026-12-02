@@ -250,13 +250,11 @@ def plan_export(
     extra: dict | None = None,
 ) -> list[tuple[str, str, int]]:
     """[(key, filename, ~bytes)] without writing anything. What you see is what ships."""
-    rgb = img.convert("RGB")
     main_w, main_h = _main_dims(meta, options.size)
-    gside = max(240, min(1920, int((extra or {}).get("gif_size", 1200))))
-    gr = gside / max(rgb.width, rgb.height)
-    gw, gh = (max(1, round(rgb.width * gr)), max(1, round(rgb.height * gr))) if gr < 1.0 else (rgb.width, rgb.height)
+    # The writer upscales anim frames to the document (_fit_anim_to_doc),
+    # so the ~MB estimate uses the doc dims it will actually ship.
     dims = {"image": (main_w, main_h), "thumb_1080p": (THUMB_LONG_SIDE, THUMB_SHORT_SIDE),
-            "anim": (gw, gh),
+            "anim": (main_w, main_h),
             "vector": (0, 0), "metadata": (0, 0)}
     plan: list[tuple[str, str, int]] = []
     for key, fname in bundle_filenames(options, has_vector, has_gif).items():
@@ -374,6 +372,34 @@ def _attach_meta(result: dict, info: dict, out_dir: Path, base: str, suffix: str
     result["metadata"] = pmeta
 
 
+def _fit_anim_to_doc(frames: list, w: int, h: int) -> list:
+    """GIF/WebP/APNG keep the canvas document dims (the dialog promise).
+
+    The engine caps the long side but never upscales, so small sources
+    used to ship short-side GIFs while the still went full canvas.
+    NEAREST like the still writer (chunky dots, never smoothed);
+    never downscales (the engine fit owns shrinking).
+    """
+    if not frames:
+        return frames
+    try:
+        tw, th = max(1, int(w)), max(1, int(h))
+    except (TypeError, ValueError):
+        return frames
+    out = []
+    for f in frames:
+        try:
+            fw, fh = f.width, f.height
+        except AttributeError:
+            out.append(f)
+            continue
+        if (fw, fh) != (tw, th) and fw <= tw and fh <= th:
+            out.append(f.resize((tw, th), Image.NEAREST))
+        else:
+            out.append(f)
+    return out
+
+
 def _write_bundle(
     img: Image.Image,
     out_dir: Path,
@@ -420,6 +446,7 @@ def _write_bundle(
     if vector_svg and "vector" in keys:
         _attach_vector(result, info, out_dir, base, SUFFIXES["vector"], vector_svg)
     if gif_frames and "anim" in keys:
+        gif_frames = _fit_anim_to_doc(gif_frames, main_w, main_h)
         _attach_anim(result, info, out_dir, base, SUFFIXES["anim"], gif_frames, gif_fps)
     if "metadata" in keys:
         _attach_meta(result, info, out_dir, base, SUFFIXES["metadata"])

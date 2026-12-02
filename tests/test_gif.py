@@ -151,6 +151,33 @@ def test_solve_hold_for_length():
     assert plan2["total"] > plan["total"]
 
 
+def test_plain_frames_frame_canvas_aspect():
+    # Wide source + square doc: the canvas cover happens at full magnitude,
+    # not on the side-fitted image (which used to shrink to the short side).
+    wide = Image.new("RGB", (4000, 3000), (10, 20, 30))
+    frames = gif_frames(wide, _preset(ratio="1:1"), frames=2, mode="both",
+                        max_side=3000)
+    assert frames[0].size == (3000, 3000)
+
+
+def test_export_gif_matches_canvas_size(tmp_path):
+    # Dialog promise ("{w}x{h}px (canvas)"): GIF == still dims end to end.
+    from app.exporter import ExportSelection
+    from app.services.export_service import export_full
+    from PIL import Image as _I
+
+    src = Image.new("RGB", (1200, 300), (200, 50, 90))
+    p = _preset(ratio="1:1", export_size=600, gif_export=True,
+                gif_frames=2, gif_size=600)
+    sel = ExportSelection(image=True, anim=True, metadata=False)
+    paths, _ = export_full(src, p, tmp_path, base="c", selection=sel,
+                           gif_frames=2, gif_mode="both", gif_size=600, gif_fps=8)
+    still = _I.open(paths["image"])
+    gif = _I.open(paths["anim"])
+    assert still.size == (600, 600)
+    assert gif.size == still.size
+
+
 def test_gif_end_to_end_bundle(tmp_path):
     from app.exporter import export_bundle
 

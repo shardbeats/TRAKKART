@@ -79,8 +79,9 @@ def test_mcp_estimate_and_render_use_the_same_plan(tmp_path, monkeypatch):
     assert est["files"]["image"]["bytes"] == int(64 * 64 * 0.35)  # export_size, not source
     # SVG grid: 1:1 cover caps the 500x500 canvas to the 64px document.
     assert est["files"]["vector"]["bytes"] == 8 * 8 * 60
-    # GIF: preset.gif_size (480 long side), not the 1000x500 source.
-    assert est["files"]["anim"]["bytes"] == int(480 * 240 * 0.5 * 6)
+    # GIF: document dims (the writer upscales frames to the canvas, so the
+    # estimate uses export_size, not the 1000x500 source nor gif_size).
+    assert est["files"]["anim"]["bytes"] == int(64 * 64 * 0.5 * 6)
 
 
 def test_mcp_notifications_never_get_a_reply():

@@ -11,7 +11,7 @@ import random as _random
 
 from PIL import Image
 
-from app.anim.io import _fit_small, _pingpong
+from app.anim.io import _pingpong
 from app.anim.limits import (GIF_MAX_SIDE, GIF_MIN_FRAMES, GIF_MODES,
                              MAX_MP4_FRAMES, MAX_TOTAL_FRAMES)
 from app.anim.plan import _check_gif_budget, _clamp_frames, plan_dissolve
@@ -238,7 +238,11 @@ def gif_frames(
         n = GIF_MIN_FRAMES
     side = int(getattr(preset, "gif_size", GIF_MAX_SIDE) if max_side is None else max_side)
     pp = bool(getattr(preset, "gif_pingpong", False)) if pingpong is None else bool(pingpong)
-    small = _fit_small(img.convert("RGB"), side)
+    # Canvas cover first at full magnitude, then fit: cropping the fitted
+    # image shrank wide sources to the short side (square doc from a wide
+    # still came out short-side sized instead of canvas sized). Same
+    # framing the dissolve/morph path already uses (_canvas_a).
+    small = _canvas_a(img.convert("RGB"), preset, side)
     # Motion amount: 1.0 = legacy amplitudes (byte-identical), 0 = freeze, up to 3.
     # (NaN clamps to 0.0 via max below.)
     base_amt = min(3.0, max(0.0, float(getattr(preset, "motion_amount", 1.0) or 0.0)))
