@@ -90,6 +90,7 @@ def test_trakk_missing_morph_warns_not_fails(tmp_path):
 
 def test_recipe_undo_ui_roundtrip(window):
     from app.presets import Preset
+
     window.refresh()
     before = window.current_params().to_dict()
     changed = dict(before)
@@ -112,3 +113,72 @@ def test_trakk_corrupt_raises(tmp_path):
         trakk.load_project(bad)
     with pytest.raises(FileNotFoundError):
         trakk.load_project(tmp_path / "nope.trakk")
+
+
+def test_autosave_roundtrip(window, tmp_path):
+    from app import trakk
+    from app.ui import project_flow as _pf
+    assert _pf.autosave_now(window, data_dir=tmp_path) is True
+    back = trakk.load_project(tmp_path / "recovery.trakk")
+    assert list(back["src"].getdata()) == list(window.src.getdata())
+    assert back["preset_dict"]["method"] == window.current_params().to_dict()["method"]
+
+
+def test_autosave_no_image(window, tmp_path):
+    from app.ui import project_flow as _pf
+    src, window.src = window.src, None
+    try:
+        assert _pf.autosave_now(window, data_dir=tmp_path) is False
+    finally:
+        window.src = src
+    assert not (tmp_path / "recovery.trakk").exists()
+
+
+def test_clear_autosave(window, tmp_path):
+    from app.ui import project_flow as _pf
+    assert _pf.autosave_now(window, data_dir=tmp_path) is True
+    _pf.clear_autosave(data_dir=tmp_path)
+    assert not (tmp_path / "recovery.trakk").exists()
+    _pf.clear_autosave(data_dir=tmp_path)  # idempotente
+
+
+def _mock_question(monkeypatch, answer):
+    from PySide6.QtWidgets import QMessageBox
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        lambda *a, **k: answer)
+
+
+def test_recover_yes_restores(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from app.presets import Preset
+    from app.ui import project_flow as _pf
+    window.refresh()
+    saved = dict(window.current_params().to_dict())
+    saved["grain"] = float(saved.get("grain", 0.0)) + 30.0
+    window._last_recipe_t -= 5.0
+    window._apply_preset_obj(Preset.from_dict(saved))
+    assert _pf.autosave_now(window, data_dir=tmp_path) is True
+    other = dict(saved)
+    other["grain"] = 0.0
+    window._last_recipe_t -= 5.0
+    window._apply_preset_obj(Preset.from_dict(other))
+    assert window.current_params().to_dict()["grain"] == 0.0
+    _mock_question(monkeypatch, QMessageBox.StandardButton.Ok)
+    assert _pf.maybe_recover_crash(window, data_dir=tmp_path) is True
+    assert window.current_params().to_dict()["grain"] == saved["grain"]
+
+
+def test_recover_no_clears(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from app.ui import project_flow as _pf
+    assert _pf.autosave_now(window, data_dir=tmp_path) is True
+    _mock_question(monkeypatch, QMessageBox.StandardButton.Cancel)
+    assert _pf.maybe_recover_crash(window, data_dir=tmp_path) is False
+    assert not (tmp_path / "recovery.trakk").exists()
+
+
+def test_no_recovery_no_dialog(window, tmp_path, monkeypatch):
+    from app.ui import project_flow as _pf
+    _mock_question(monkeypatch, None)  # si pregunta, rompe al comparar
+    assert _pf.maybe_recover_crash(window, data_dir=tmp_path) is False

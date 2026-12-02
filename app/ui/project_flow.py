@@ -242,22 +242,88 @@ def save_project_dialog(win) -> None:
         return
     try:
         from app import trakk
-        from app.ui import envelope_controller as _env
 
-        try:
-            name = str(win.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            name = ""
-        out = trakk.save_project(
-            path, src=win.src, preset_dict=win.current_params().to_dict(),
-            preset_name=name, src_name=getattr(win, "src_name", ""),
-            envelopes=_env.read_envelopes(win),
-            morph=[{k: m.get(k) for k in ("img", "name", "fx", "fy", "zoom", "repeat")}
-                   for m in (getattr(win, "morph_list", []) or [])],
-            clip_ref=_clip_ref_for_save(win))
+        out = trakk.save_project(path, **_project_snapshot(win))
         win._status(f"Project saved: {out.name}")
     except Exception as e:  # noqa: BLE001
         QMessageBox.warning(win, "TRAKKART", f"Could not save project:\n{e}")
+
+
+def _project_snapshot(win) -> dict:
+    """Documento actual como kwargs de `trakk.save_project` (sin diálogo)."""
+    from app.ui import envelope_controller as _env
+
+    try:
+        name = str(win.cmb_preset.currentText())
+    except Exception:  # noqa: BLE001
+        name = ""
+    return dict(
+        src=win.src,
+        preset_dict=win.current_params().to_dict(),
+        preset_name=name,
+        src_name=getattr(win, "src_name", ""),
+        envelopes=_env.read_envelopes(win),
+        morph=[{k: m.get(k) for k in ("img", "name", "fx", "fy", "zoom", "repeat")}
+               for m in (getattr(win, "morph_list", []) or [])],
+        clip_ref=_clip_ref_for_save(win))
+
+
+def apply_project_dict(win, back: dict) -> list[str]:
+    """Aplica un proyecto cargado (Open o Recover). Devuelve warnings."""
+    from pathlib import Path
+
+    from app.presets import Preset
+    from app.ui import clip_controller as _clip
+    from app.ui import params_controller as _par
+
+    warnings = list(back.get("warnings") or [])
+    win._applying_recipe = True
+    try:
+        win.history.clear()
+        win._recipe_undo.clear()
+        win.src = back["src"]
+        win.src_name = back["src_name"]
+        win._apply_preset_obj(Preset.from_dict(back["preset_dict"]),
+                              name=back["preset_name"] or None)
+        _write_envelopes(win, back["envelopes"])
+        win.morph_src = None
+        win.morph_path = ""
+        win.morph_list = list(back["morph"] or [])
+        try:
+            _par._sync_morph_list_ui(win)
+        except Exception:  # noqa: BLE001
+            pass
+        clip_ref = back.get("clip_ref") or {}
+        if isinstance(clip_ref, dict) and clip_ref.get("path"):
+            if Path(clip_ref["path"]).exists():
+                try:
+                    if _clip.open_path(win, clip_ref["path"]):
+                        try:
+                            win.spn_clip_start.blockSignals(True)
+                            win.spn_clip_end.blockSignals(True)
+                            win.spn_clip_start.setValue(int(clip_ref.get("start", 0) or 0))
+                            win.spn_clip_end.setValue(int(clip_ref.get("end", -1) or -1))
+                        finally:
+                            win.spn_clip_start.blockSignals(False)
+                            win.spn_clip_end.blockSignals(False)
+                        _clip.set_range(win)
+                except Exception:  # noqa: BLE001
+                    warnings.append("clip kept untrimmed")
+            else:
+                warnings.append(f"clip missing ({Path(clip_ref['path']).name})")
+        else:
+            _clip.close_clip(win)
+        win._last_recipe = win.current_params().to_dict()
+        try:
+            win._last_recipe_name = str(win.cmb_preset.currentText())
+        except Exception:  # noqa: BLE001
+            win._last_recipe_name = ""
+        import time
+
+        win._last_recipe_t = time.monotonic()
+    finally:
+        win._applying_recipe = False
+    return warnings
 
 
 def open_project_dialog(win) -> None:
@@ -281,73 +347,118 @@ def open_project_dialog(win) -> None:
             return
     try:
         from app import trakk
-        from app.ui import clip_controller as _clip
-        from app.ui import params_controller as _par
-        from app.presets import Preset
 
         back = trakk.load_project(path)
     except Exception as e:  # noqa: BLE001
         QMessageBox.warning(win, "TRAKKART", f"Invalid project:\n{e}")
         return
     try:
-        win._applying_recipe = True
-        win.history.clear()
-        win._recipe_undo.clear()
-        win.src = back["src"]
-        win.src_name = back["src_name"]
-        win._apply_preset_obj(Preset.from_dict(back["preset_dict"]),
-                              name=back["preset_name"] or None)
-        _write_envelopes(win, back["envelopes"])
-        win.morph_src = None
-        win.morph_path = ""
-        win.morph_list = list(back["morph"] or [])
-        try:
-            _par._sync_morph_list_ui(win)
-        except Exception:  # noqa: BLE001
-            pass
-        clip_ref = back.get("clip_ref") or {}
-        clip_warn = ""
-        if isinstance(clip_ref, dict) and clip_ref.get("path"):
-            if Path(clip_ref["path"]).exists():
-                try:
-                    if _clip.open_path(win, clip_ref["path"]):
-                        try:
-                            win.spn_clip_start.blockSignals(True)
-                            win.spn_clip_end.blockSignals(True)
-                            win.spn_clip_start.setValue(int(clip_ref.get("start", 0) or 0))
-                            win.spn_clip_end.setValue(int(clip_ref.get("end", -1) or -1))
-                        finally:
-                            win.spn_clip_start.blockSignals(False)
-                            win.spn_clip_end.blockSignals(False)
-                        _clip.set_range(win)
-                except Exception:  # noqa: BLE001
-                    clip_warn = " · clip kept untrimmed"
-            else:
-                clip_warn = f" · clip missing ({Path(clip_ref['path']).name})"
-        else:
-            _clip.close_clip(win)
-        win._last_recipe = win.current_params().to_dict()
-        try:
-            win._last_recipe_name = str(win.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            win._last_recipe_name = ""
-        import time
-
-        win._last_recipe_t = time.monotonic()
+        warns = apply_project_dict(win, back)
     except Exception as e:  # noqa: BLE001
         QMessageBox.warning(win, "TRAKKART", f"Could not apply project:\n{e}")
         return
-    finally:
-        try:
-            win._applying_recipe = False
-        except Exception:  # noqa: BLE001
-            pass
     try:
         win.refresh()
     except Exception:  # noqa: BLE001
         pass
-    warns = list(back.get("warnings") or [])
-    if clip_warn:
-        warns.append(clip_warn.strip(" ·"))
     extra = f" ({'; '.join(warns)})" if warns else ""
     win._status(f"Project opened: {Path(path).name}{extra}")
+
+
+def recovery_path(data_dir=None):
+    """Fichero del autoguardado (existe = el último cierre fue sucio)."""
+    from pathlib import Path as _P
+
+    from app.paths import get_data_dir
+
+    base = _P(data_dir) if data_dir else get_data_dir()
+    return base / "recovery.trakk"
+
+
+def clear_autosave(data_dir=None) -> None:
+    """Borra el autoguardado (cierre limpio / rechazo del recover)."""
+    try:
+        recovery_path(data_dir).unlink(missing_ok=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def autosave_now(win, data_dir=None) -> bool:
+    """Guarda el documento actual como recovery (atómico, silencioso)."""
+    if getattr(win, "src", None) is None:
+        return False
+    try:
+        import os
+
+        from app import trakk
+
+        rp = recovery_path(data_dir)
+        rp.parent.mkdir(parents=True, exist_ok=True)
+        tmp = rp.with_name(rp.stem + ".tmp.trakk")
+        out = trakk.save_project(tmp, **_project_snapshot(win))
+        os.replace(out, rp)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def maybe_recover_crash(win, data_dir=None) -> bool:
+    """Al arrancar: si hay recovery = crash → ofrece restaurar. Nunca eleva."""
+    try:
+        rp = recovery_path(data_dir)
+        exists = rp.exists()
+    except Exception:  # noqa: BLE001
+        return False
+    if not exists:
+        return False
+    try:
+        import time
+
+        when = time.ctime(rp.stat().st_mtime)
+    except Exception:  # noqa: BLE001
+        when = "last session"
+    try:
+        from PySide6.QtWidgets import QMessageBox
+
+        ans = QMessageBox.question(
+            win, "Recover work?",
+            "Found an autosave from a session that did not close cleanly "
+            f"({when}). Recover it?",
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    if ans != QMessageBox.StandardButton.Ok:
+        clear_autosave(data_dir)
+        return False
+    try:
+        from app import trakk
+
+        back = trakk.load_project(rp)
+    except Exception as e:  # noqa: BLE001
+        try:
+            from PySide6.QtWidgets import QMessageBox as _MB
+
+            _MB.warning(win, "TRAKKART", f"Invalid autosave:\n{e}")
+        except Exception:  # noqa: BLE001
+            pass
+        clear_autosave(data_dir)
+        return False
+    try:
+        warns = apply_project_dict(win, back)
+        win.refresh()
+    except Exception as e:  # noqa: BLE001
+        try:
+            from PySide6.QtWidgets import QMessageBox as _MB
+
+            _MB.warning(win, "TRAKKART", f"Could not recover:\n{e}")
+        except Exception:  # noqa: BLE001
+            pass
+        return False
+    extra = f" ({'; '.join(warns)})" if warns else ""
+    try:
+        win._status(f"Recovered autosave ({when}){extra}")
+    except Exception:  # noqa: BLE001
+        pass
+    return True
