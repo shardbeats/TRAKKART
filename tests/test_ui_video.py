@@ -348,6 +348,28 @@ def test_spotify_button_leaves_canvas_ready(window):
     assert after == before  # receta intacta
 
 
+def test_social_button_leaves_recipe_and_length(window):
+    from app.ui.params_controller import doc_dims
+    before_recipe = (window.current_params().method, window.current_params().palette)
+    before_dur = float(window.spn_duration.value())
+    window.btn_social_canvas.click()
+    assert doc_dims(window) == (1080, 1080)
+    assert window.cmb_ratio.currentText() == "1:1"
+    assert (window.current_params().method, window.current_params().palette) == before_recipe
+    assert float(window.spn_duration.value()) == before_dur
+
+
+def test_bandcamp_button_leaves_recipe_and_length(window):
+    from app.ui.params_controller import doc_dims
+    before_recipe = (window.current_params().method, window.current_params().palette)
+    before_dur = float(window.spn_duration.value())
+    window.btn_bandcamp_canvas.click()
+    assert doc_dims(window) == (1400, 1400)
+    assert window.cmb_ratio.currentText() == "1:1"
+    assert (window.current_params().method, window.current_params().palette) == before_recipe
+    assert float(window.spn_duration.value()) == before_dur
+
+
 def test_preset_apply_syncs_duration(window):
     window._apply_preset("SLIME_FS")
     frames = window._anim_combo_int(window.cmb_video_frames, 6, 2, 64)

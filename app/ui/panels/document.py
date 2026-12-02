@@ -279,6 +279,50 @@ def _apply_spotify_canvas(win) -> None:
         win.spn_duration.setValue(5.0)  # fires _on_duration_changed -> apply_length
 
 
+def _apply_canvas_preset(win, w: int, h: int, ratio: str) -> None:
+    """Generic one-click canvas doc (ratio + W/H), recipe and Length untouched.
+
+    Same W/H + ratio dance as _apply_spotify_canvas (spins with blocked
+    signals, normal W/H path, ratio restored with blocked signals so the
+    preset does NOT refill W/H, then docdims sync + refresh) — without the
+    Spotify Length step (stills: no Canvas loop to solve).
+    """
+    for spn in (win.spn_canvas_w, win.spn_canvas_h):
+        with suppress(Exception):
+            spn.blockSignals(True)
+    with suppress(Exception):
+        win.spn_canvas_w.setValue(int(w))
+    with suppress(Exception):
+        win.spn_canvas_h.setValue(int(h))
+    for spn in (win.spn_canvas_w, win.spn_canvas_h):
+        with suppress(Exception):
+            spn.blockSignals(False)
+    with suppress(Exception):
+        win.btn_canvas_link.setChecked(False)
+    with suppress(Exception):
+        win._on_canvas_wh_changed()
+    try:
+        win.cmb_ratio.blockSignals(True)
+        win.cmb_ratio.setCurrentText(ratio)
+    finally:
+        with suppress(Exception):
+            win.cmb_ratio.blockSignals(False)
+    with suppress(Exception):
+        win._sync_docdims()
+    with suppress(Exception):
+        win._schedule_refresh()
+
+
+def _apply_social_square_canvas(win) -> None:
+    """One click to the social square doc (1:1, 1080x1080), recipe untouched."""
+    _apply_canvas_preset(win, 1080, 1080, "1:1")
+
+
+def _apply_bandcamp_canvas(win) -> None:
+    """One click to the Bandcamp cover doc (1:1, 1400x1400), recipe untouched."""
+    _apply_canvas_preset(win, 1400, 1400, "1:1")
+
+
 def _on_sp404_preview_toggled(win, on: bool) -> None:
     """IMAGE-panel toggle -> same flag as View > SP-404 OLED preview."""
     with suppress(Exception):
@@ -365,6 +409,14 @@ def build_canvas_section(win, g: QVBoxLayout, ratios, crop_modes) -> None:
     win.btn_spotify_canvas.setToolTip("Spotify Canvas doc (9:16, 576×1024) + 5s loop in one click: ratio, canvas and Length (recipe untouched; MP4 size Canvas snaps exact)")
     win.btn_spotify_canvas.clicked.connect(lambda: _apply_spotify_canvas(win))
     sp_row2.addWidget(win.btn_spotify_canvas, 1)
+    win.btn_social_canvas = QPushButton("Social 1:1")
+    win.btn_social_canvas.setToolTip("Social square doc (1:1, 1080×1080) in one click: ratio + canvas (recipe untouched)")
+    win.btn_social_canvas.clicked.connect(lambda: _apply_social_square_canvas(win))
+    sp_row2.addWidget(win.btn_social_canvas, 1)
+    win.btn_bandcamp_canvas = QPushButton("Bandcamp 1:1")
+    win.btn_bandcamp_canvas.setToolTip("Bandcamp cover doc (1:1, 1400×1400) in one click: ratio + canvas (recipe untouched)")
+    win.btn_bandcamp_canvas.clicked.connect(lambda: _apply_bandcamp_canvas(win))
+    sp_row2.addWidget(win.btn_bandcamp_canvas, 1)
     g.addLayout(sp_row2)
     hlab(g, "Crop (visual editor):")
     crop_row = QHBoxLayout()
