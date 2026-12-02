@@ -7,6 +7,8 @@ duplicated the same conversion, and `MainWindow._load_qimage` /
 
 from __future__ import annotations
 
+import threading
+
 from PIL import Image
 
 
@@ -52,8 +54,9 @@ def pil_to_qimage(img: Image.Image):
     return qimg.copy()
 
 
-_QIMAGE_CACHE_KEY = None
-_QIMAGE_CACHED = None
+# Entrada unica (clave, QImage): asignacion atomica bajo GIL + lock, sin interleaving.
+_QIMAGE_CACHE_ENTRY = None
+_QIMAGE_CACHE_LOCK = threading.Lock()
 
 
 def _qimage_cache_key(img: Image.Image) -> tuple:
@@ -71,15 +74,19 @@ def _qimage_cache_key(img: Image.Image) -> tuple:
 
 
 def pil_to_qimage_cached(img: Image.Image):
-    """PIL -> QImage con cache de 1 entrada: mismo contenido -> mismo objeto."""
-    global _QIMAGE_CACHE_KEY, _QIMAGE_CACHED
+    """PIL -> QImage con cache de 1 entrada: mismo contenido -> mismo objeto.
+
+    El objeto devuelto es compartido y read-only: no mutar (QImage mutable).
+    """
+    global _QIMAGE_CACHE_ENTRY
     key = _qimage_cache_key(img)
-    if key == _QIMAGE_CACHE_KEY and _QIMAGE_CACHED is not None:
-        return _QIMAGE_CACHED
-    qimg = pil_to_qimage(img)
-    _QIMAGE_CACHE_KEY = key
-    _QIMAGE_CACHED = qimg
-    return qimg
+    with _QIMAGE_CACHE_LOCK:
+        entry = _QIMAGE_CACHE_ENTRY
+        if entry is not None and key == entry[0]:
+            return entry[1]
+        qimg = pil_to_qimage(img)
+        _QIMAGE_CACHE_ENTRY = (key, qimg)
+        return qimg
 
 
 def qimage_to_pil(qimg) -> Image.Image:

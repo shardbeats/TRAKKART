@@ -6,6 +6,7 @@ downscale and delegates to pipeline.render / vector / gif.
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING
 
 from PIL import Image
@@ -20,6 +21,7 @@ PREVIEW_LONG_SIDE = 640
 
 _DOWNSCALE_CACHE: dict = {}
 _DOWNSCALE_CACHE_MAX = 4
+_DOWNSCALE_CACHE_LOCK = threading.Lock()
 
 
 def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:
@@ -57,25 +59,27 @@ def downscale_for_preview(img: Image.Image, max_side: int = PREVIEW_LONG_SIDE) -
     """Return (downscaled image, factor) keeping aspect ratio.
 
     Cachea por contenido (max 4 entradas, evicta la mas antigua):
-    mismo contenido -> mismo objeto en hit.
+    mismo contenido -> mismo objeto en hit. El `small` devuelto es
+    compartido y read-only: los callers no deben mutarlo.
     """
     long_side = max(img.width, img.height)
     if long_side <= max_side:
         return img, 1.0
     key = _downscale_cache_key(img, max_side)
-    hit = _DOWNSCALE_CACHE.get(key)
-    if hit is not None:
-        return hit
-    f = max_side / long_side
-    small = img.resize(
-        (max(1, round(img.width * f)), max(1, round(img.height * f))),
-        Image.BICUBIC,
-    )
-    entry = (small, f)
-    _DOWNSCALE_CACHE[key] = entry
-    while len(_DOWNSCALE_CACHE) > _DOWNSCALE_CACHE_MAX:
-        _DOWNSCALE_CACHE.pop(next(iter(_DOWNSCALE_CACHE)))
-    return entry
+    with _DOWNSCALE_CACHE_LOCK:
+        hit = _DOWNSCALE_CACHE.get(key)
+        if hit is not None:
+            return hit
+        f = max_side / long_side
+        small = img.resize(
+            (max(1, round(img.width * f)), max(1, round(img.height * f))),
+            Image.BICUBIC,
+        )
+        entry = (small, f)
+        _DOWNSCALE_CACHE[key] = entry
+        while len(_DOWNSCALE_CACHE) > _DOWNSCALE_CACHE_MAX:
+            _DOWNSCALE_CACHE.pop(next(iter(_DOWNSCALE_CACHE)))
+        return entry
 
 
 def render_preview_small(img: Image.Image, preset: Preset,
