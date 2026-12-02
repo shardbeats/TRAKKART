@@ -368,6 +368,37 @@ def test_gif_end_to_end_bundle(tmp_path):
     assert info["params"]["gif"]["export"] is True
 
 
+def test_plain_prefix_reused_once_per_call(monkeypatch):
+    from PIL import Image
+    import app.anim.frames as _f
+    from app.gif import gif_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (64, 64), (10, 20, 30))
+    calls = {"canvas": 0}
+    real_canvas = _f._canvas_a
+
+    def counting(img, preset, side):
+        calls["canvas"] += 1
+        return real_canvas(img, preset, side)
+    monkeypatch.setattr(_f, "_canvas_a", counting)
+    gif_frames(tiny, Preset(name="t", method="bayer4", palette="SLIME"),
+               frames=6, mode="both", max_side=64)
+    assert calls["canvas"] == 1
+
+
+def test_both_mix_deterministic_two_sizes():
+    from PIL import Image
+    from app.gif import gif_frames
+    from app.presets import Preset
+    tiny = Image.new("RGB", (64, 64), (90, 40, 140))
+    p = Preset(name="t", method="bayer4", palette="SLIME")
+    for mode in ("both", "mix"):
+        for side in (64, 128):
+            a = gif_frames(tiny, p, frames=6, mode=mode, max_side=side)
+            b = gif_frames(tiny, p, frames=6, mode=mode, max_side=side)
+            assert [x.tobytes() for x in a] == [x.tobytes() for x in b]
+
+
 def test_sheen_off_and_loop_perfect():
     from app.fx import sheen_sweep
 

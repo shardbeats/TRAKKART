@@ -249,7 +249,8 @@ def gif_frames(
     # post-hold check below counts ping-pong doubling (the transient peak).
     _check_gif_budget(n, small.width, small.height)
     out = list(iter_plain_frames(
-        img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX))
+        img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
+        _small=small))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -262,7 +263,8 @@ def gif_frames(
 
 def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
-                      envelopes=None, hold_cap: int | None = None):
+                      envelopes=None, hold_cap: int | None = None,
+                      _small: Image.Image | None = None):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -270,6 +272,8 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     Forward-only plus liquid-hold pauses (long-clip precedent: no
     ping-pong expansion on streams); MP4 reuses the GIF list only when
     one is built, never the other way around.
+    `_small` reuses an already-fitted canvas (gif_frames shares its own
+    so `_canvas_a` runs once per export, not twice).
     """
     from app.ordered_maps import march_offset
     from app.render_params import normalize_scanlines, normalize_slice_bands
@@ -282,7 +286,10 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         total_n = GIF_MIN_FRAMES
     n = total_n
     side = int(getattr(preset, "gif_size", GIF_MAX_SIDE) if max_side is None else max_side)
-    small = _canvas_a(img.convert("RGB"), preset, side)
+    if _small is not None:
+        small = _small
+    else:
+        small = _canvas_a(img.convert("RGB"), preset, side)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env
@@ -330,6 +337,64 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         _spd = 1
     _hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
 
+    # Prefijo invariante por llamada: todo lo que no depende de `i` se
+    # resuelve una vez aqui; `_one` solo aplica lo que varia por frame
+    # (drift/liquid/hue/phase/dither/sheen-lift). Byte-identical por
+    # construccion: mismo orden de ops, mismos valores.
+    import numpy as _np
+
+    from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
+    from app.liquid_fields import liquid_frac as _liquid_frac
+
+    liquid_flow_v = str(getattr(preset, "pre_liquid_flow", "sine") or "sine")
+    liquid_speed_v = getattr(preset, "liquid_speed", 1)
+    glitch_slice_seed_v = int(getattr(preset, "glitch_slice_seed", 0x6A17) or 0)
+    wave_seed_v = int(getattr(preset, "wave_seed", 0x9A9E) or 0)
+    grain_seed_v = int(getattr(preset, "grain_seed", 0x7A4B) or 0)
+    dust_seed_v = int(getattr(preset, "dust_seed", 0xD57) or 0)
+    _warp_calm = float(getattr(preset, "pre_warp_rise", 0.0) or 0.0) > 0.0
+    _rand_flags = tuple((_flag, _attr) for _flag, _attr in _RAND_SEEDS
+                        if getattr(preset, _flag, False))
+    if want_glitch or want_crt:
+        from app.glitch import chromatic_aberration as _chroma_fn
+        from app.glitch import wave_loop as _wave_fn
+    if want_glitch:
+        from app.glitch import slice_shift_loop as _slice_fn
+        from app.mosh import MOSH_MODES as _MOSH_MODES
+        from app.mosh import apply_mosh as _mosh_fn
+
+        mosh_mode_v = str(getattr(preset, "mosh_mode", "blocks") or "blocks")
+        if mosh_mode_v not in _MOSH_MODES:
+            mosh_mode_v = "blocks"
+        mosh_seed_v = int(getattr(preset, "mosh_seed", 0) or 0)
+        mosh_size_v = int(getattr(preset, "mosh_size", 100) or 100)
+    if want_crt:
+        from app.fx import scanlines_roll as _scanlines_fn
+        from app.glitch import tracking_wobble as _tracking_fn
+    from app.fx import apply_grain as _grain_fn
+    from app.texture import dust as _dust_fn
+    _sheen_grids = {}
+
+    def _sheen(frame: Image.Image, progress: float, amount: float, loops: float) -> Image.Image:
+        """sheen_sweep con la grilla `d` precomputada una vez por dims."""
+        try:
+            p = float(progress) % 1.0
+            n_loops = max(1, int(round(float(loops))))
+        except (TypeError, ValueError):
+            return frame
+        arr = _np.asarray(frame.convert("RGB"), dtype=_np.float32)
+        h, w = arr.shape[:2]
+        key = (int(h), int(w))
+        d = _sheen_grids.get(key)
+        if d is None:
+            ys, xs = _np.mgrid[0:h, 0:w].astype(_np.float32)
+            d = (xs + ys) / float(w + h)
+            _sheen_grids[key] = d
+        pos = (p * n_loops % 1.0) * 1.5 - 0.25
+        band = _np.exp(-((d - pos) / 0.18) ** 2)
+        lift = 1.0 + (float(amount) / 100.0) * band
+        return Image.fromarray(_np.clip(arr * lift[..., None], 0, 255).astype(_np.uint8))
+
     def _one(i: int):
         if _env_on:
             _fb = {"motion_amount": base_amt, "drift_amount": base_drift_amt,
@@ -346,21 +411,13 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         kwargs["drift_amount"] = drift_amt
         kwargs["phase"] = march_offset(march_method, i, n, amt) if want_phase else 0
         kwargs["drift_progress"] = float(i) / float(n)
-        from app.liquid_fields import liquid_frac
-
-        kwargs["liquid_progress"] = liquid_frac(
-            float(i) / float(n),
-            flow=getattr(preset, "pre_liquid_flow", "sine"),
-            speed=getattr(preset, "liquid_speed", 1))
-        from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS
-
-        _warp_calm = float(getattr(preset, "pre_warp_rise", 0.0) or 0.0) > 0.0
-        for _flag, _seed_attr in _RAND_SEEDS:
-            if getattr(preset, _flag, False):
-                if _seed_attr == "warp_seed" and _warp_calm:
-                    kwargs["twist_seed"] = _random.randint(0, 999999)
-                else:
-                    kwargs[_seed_attr] = _random.randint(0, 999999)
+        kwargs["liquid_progress"] = _liquid_frac(
+            float(i) / float(n), flow=liquid_flow_v, speed=liquid_speed_v)
+        for _flag, _seed_attr in _rand_flags:
+            if _seed_attr == "warp_seed" and _warp_calm:
+                kwargs["twist_seed"] = _random.randint(0, 999999)
+            else:
+                kwargs[_seed_attr] = _random.randint(0, 999999)
         if _hold_s <= 0.0:
             kwargs["liquid_env"] = 1.0
         else:
@@ -372,91 +429,64 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         t = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
         if want_sheen and amt > 0:
-            from app.fx import sheen_sweep
-
-            frame = sheen_sweep(frame, progress=progress,
-                                amount=8.0 * amt, loops=max(1, int(round(amt))))
+            frame = _sheen(frame, progress=progress,
+                           amount=8.0 * amt, loops=max(1, int(round(amt))))
         if want_glitch:
-            from app.glitch import chromatic_aberration
-            from app.glitch import slice_shift_loop, wave_loop
-            from app.mosh import MOSH_MODES, apply_mosh
-
             if base_chroma > 0:
                 amp_c = int(base_chroma)
                 dx = int(round(amp_c * amt * math.sin(t)))
                 if dx:
-                    frame = chromatic_aberration(frame, dx=dx)
+                    frame = _chroma_fn(frame, dx=dx)
             if base_bands >= 2 and base_max > 0:
                 maxoff = int(round(float(base_max) * amt))
                 if maxoff > 0:
-                    frame = slice_shift_loop(frame, bands=int(base_bands), max_offset=maxoff,
-                                             seed=int(getattr(preset, "glitch_slice_seed",
-                                                              0x6A17) or 0),
-                                             progress=progress)
+                    frame = _slice_fn(frame, bands=int(base_bands), max_offset=maxoff,
+                                      seed=glitch_slice_seed_v,
+                                      progress=progress)
             if base_wave > 0:
                 amp_w = int(round(float(base_wave) * amt))
                 if amp_w > 0:
-                    frame = wave_loop(frame, amplitude=amp_w,
-                                      seed=int(getattr(preset, "wave_seed", 0x9A9E) or 0),
-                                      progress=progress)
+                    frame = _wave_fn(frame, amplitude=amp_w,
+                                     seed=wave_seed_v,
+                                     progress=progress)
             if base_mosh > 0:
                 mosh_amt = base_mosh * amt * (0.6 + 0.4 * math.sin(t + 1.0))
-                mosh_mode = str(getattr(preset, "mosh_mode", "blocks") or "blocks")
-                if mosh_mode not in MOSH_MODES:
-                    mosh_mode = "blocks"
-                mosh_seed = int(getattr(preset, "mosh_seed", 0) or 0)
-                mosh_size = int(getattr(preset, "mosh_size", 100) or 100)
-                frame = apply_mosh(frame, mode=mosh_mode,
-                                   amount=max(0.0, mosh_amt),
-                                   seed=mosh_seed, size=mosh_size)
+                frame = _mosh_fn(frame, mode=mosh_mode_v,
+                                 amount=max(0.0, mosh_amt),
+                                 seed=mosh_seed_v, size=mosh_size_v)
         if want_crt:
-            from app.fx import scanlines_roll
-            from app.glitch import chromatic_aberration, tracking_wobble
-            from app.glitch import wave_loop
-
             if base_scan >= 2 and amt > 0:
-                frame = scanlines_roll(frame, every=int(base_scan),
-                                       progress=progress)
+                frame = _scanlines_fn(frame, every=int(base_scan),
+                                      progress=progress)
             if base_bands >= 2 and base_max > 0:
                 maxoff = int(round(float(base_max) * amt))
                 if maxoff > 0:
-                    frame = tracking_wobble(frame, max_offset=maxoff,
-                                            progress=progress)
+                    frame = _tracking_fn(frame, max_offset=maxoff,
+                                         progress=progress)
             if base_chroma > 0:
                 dx = int(round(float(base_chroma) * amt * math.sin(t)))
                 if dx:
-                    frame = chromatic_aberration(frame, dx=dx)
+                    frame = _chroma_fn(frame, dx=dx)
             if base_wave > 0:
                 amp_w = int(round(float(base_wave) * amt))
                 if amp_w > 0:
-                    frame = wave_loop(frame, amplitude=amp_w,
-                                      seed=int(getattr(preset, "wave_seed", 0x9A9E) or 0),
-                                      progress=progress)
-        g_seed = int(getattr(preset, "grain_seed", 0x7A4B) or 0)
-        d_seed = int(getattr(preset, "dust_seed", 0xD57) or 0)
+                    frame = _wave_fn(frame, amplitude=amp_w,
+                                     seed=wave_seed_v,
+                                     progress=progress)
         if mode == "mix":
-            from app.fx import apply_grain
-
             if grain_base > 0:
                 g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
-                frame = apply_grain(frame, amount=max(0.0, g_eff), seed=g_seed)
+                frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
             if base_dust > 0:
-                from app.texture import dust as grain_dust
-
                 d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t))
-                frame = grain_dust(frame, amount=max(0.0, d_eff), seed=d_seed)
+                frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
         elif grain_base > 0 or base_dust > 0:
-            from app.fx import apply_grain
-
-            t_grain = 2.0 * math.pi * i / n
             if grain_base > 0:
-                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t_grain))
-                frame = apply_grain(frame, amount=max(0.0, g_eff), seed=g_seed)
+                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
+                frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
             if base_dust > 0:
-                from app.texture import dust as grain_dust
-
-                d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t_grain))
-                frame = grain_dust(frame, amount=max(0.0, d_eff), seed=d_seed)
+                d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t))
+                frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
         return frame
 
     # Liquid hold pauses (same joints as the list path, one frame buffered).
