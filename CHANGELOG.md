@@ -30,6 +30,11 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 - Humo motor×paleta: `tests/test_smoke_matrix.py` (`METHODS` ×
   `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True`;
   165 casos en ~1.6s, `not slow`, corre en la puerta con gate en `QA.md`).
+- Presets con número de esquema: `SCHEMA_VERSION = 1` en `app/presets.py`
+  (`to_dict` sella `"schema": 1`); los dicts viejos sin `schema` migran el
+  canvas W/H como antes y los futuros (`schema` desconocido) cargan lo
+  conocido sin elevar; toda lectura persistida pasa por `from_dict`.
+  Pines en `tests/test_presets.py`.
 
 ## [2.19.0] (sin publicar) — Preview rápido (A+B+C)
 - v2.19.0: still cachea downscale + QImage por contenido; vídeo con

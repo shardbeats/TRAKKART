@@ -106,6 +106,20 @@ features/*.feature       :: 61 Gherkin acceptance scenarios (pytest-bdd)
 tools/quality_metrics.py :: 5 quality gates -> data/quality_report.json
 ```
 
+## Presets — schema chain
+
+- `SCHEMA_VERSION` lives in `app/presets.py` (currently `1`); the chain
+  `0 → 1` is documented next to the constant.
+- `Preset.to_dict()` stamps `{"schema": SCHEMA_VERSION}`; `Preset.from_dict()`
+  reads `d.get("schema", 0)`: `0` runs the legacy canvas W/H migration,
+  an unknown future version loads known fields best-effort (never raises
+  for the version itself; `validate()` rules the known fields).
+- Rule: every read of a persisted preset dict (user presets, `.trakk`
+  `preset_dict`, session) goes through `Preset.from_dict` — never build
+  `Preset(**dict)` from stored data.
+- When adding/changing fields: bump `SCHEMA_VERSION` and add the migration
+  in `from_dict`.
+
 ## Quality gates
 
 100% tests passing, >=80% branch coverage, Gherkin scenarios green,
