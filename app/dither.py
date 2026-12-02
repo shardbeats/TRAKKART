@@ -29,6 +29,45 @@ GLITCH_DITHER = ("white_noise", "blocks", "scan_bayer", "wave_map")
 SPECIAL_RENDER = ("cmyk", "ascii", "edges")
 
 
+def _srgb_to_linear(arr: np.ndarray) -> np.ndarray:
+    """sRGB (0..255) -> luz lineal (0..255), float32 (EOTF sRGB exacta)."""
+    c = np.asarray(arr, dtype=np.float32) / 255.0
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return (lin * 255.0).astype(np.float32)
+
+
+def _linear_to_srgb(arr: np.ndarray) -> np.ndarray:
+    """Luz lineal (0..255) -> sRGB (0..255), float32 (inversa exacta)."""
+    c = np.asarray(arr, dtype=np.float32) / 255.0
+    srgb = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1.0 / 2.4) - 0.055)
+    return (srgb * 255.0).astype(np.float32)
+
+
+def _linearize_image(img: Image.Image) -> Image.Image:
+    """Pasa una imagen sRGB a luz lineal (uint8, con redondeo)."""
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+    lin = np.clip(np.rint(_srgb_to_linear(arr)), 0, 255).astype(np.uint8)
+    return Image.fromarray(lin, mode="RGB")
+
+
+def _linearize_palette(palette: list[tuple] | None) -> list[tuple] | None:
+    """Pasa una paleta sRGB a luz lineal (None -> None)."""
+    if palette is None:
+        return None
+    out = []
+    for col in palette:
+        lin = np.clip(np.rint(_srgb_to_linear(np.asarray(col, dtype=np.float32))), 0, 255)
+        out.append(tuple(int(v) for v in lin))
+    return out
+
+
+def _delinearize_image(img: Image.Image) -> Image.Image:
+    """Devuelve una imagen en luz lineal a sRGB (uint8, con redondeo)."""
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+    back = np.clip(np.rint(_linear_to_srgb(arr)), 0, 255).astype(np.uint8)
+    return Image.fromarray(back, mode="RGB")
+
+
 def _nearest_palette(lum_or_rgb: np.ndarray, palette: list[tuple]) -> np.ndarray:
     """Map each pixel to the closest color (euclidean RGB).
 
@@ -224,7 +263,23 @@ def apply_method(
     rosette: str = "standard",
     lpi: int = 0,
     dpi: int = 300,
+    linear_light: bool = False,
 ) -> Image.Image:
+    if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method == "hilbert"):
+        # Wrapper opt-in: lineariza imagen + paleta + threshold, motor
+        # existente con los mismos args, delineariza la salida.
+        # cmyk/ascii/edges excluidos (el flag se ignora en ellos).
+        lin_img = _linearize_image(img)
+        lin_pal = _linearize_palette(palette)
+        thr = float(np.clip(float(threshold), 0.0, 255.0))
+        thr_lin = float(_srgb_to_linear(np.array([thr], dtype=np.float32))[0])
+        res = apply_method(
+            lin_img, method=method, palette=lin_pal, threshold=thr_lin,
+            pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif,
+            ascii=ascii, serpentine=serpentine, rosette=rosette, lpi=lpi,
+            dpi=dpi, linear_light=False,
+        )
+        return _delinearize_image(res)
     if method in ED_METHODS:
         return error_diffusion(img, kernel=method, palette=palette, threshold=threshold, pixel_size=pixel_size, adjust=adjust, serpentine=serpentine)
     if method == "cmyk":
