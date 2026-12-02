@@ -751,7 +751,7 @@ seeded, loop-perfect, still = peak) → Water timeline
 (AB verdict: smooth + two speeds, seam 32×→2×) → `Drift`/`Twist`
 sliders (per-image tame) → calm full-random → FPS restored in
 Motion (always visible; Frames only in dissolve/morph) →
-Water+Oil motor WIP landed. Pending after LIQUID: §12 Fase E (a11y).
+Water+Oil motor WIP landed. Fase E (a11y) DONE dic-2026 (§12).
 Post-MVP (DONE dic-2026, en `main`): pausa junto al timeline (espejo
 sincronizado del panel) + warp-last en la cadena (goo -> caustic ->
 warp; pin de orden + determinismo). Rama remota `feat/liquids` borrada
@@ -1484,35 +1484,35 @@ Estado: DONE nov-2026 (Fases A-D implementadas). Commit: UI + a11y §12.
 Gates: suite rapida verde + flake8 0 + fuzzer 120 casos + `test_layout` verde.
  pins: `tests/test_ui_a11y.py` (8: foco/teclado/buddies/contraste/estados).
 
-### Fase E — a11y follow-ups (pendiente, tras LIQUID; sin GO no hay codigo)
+### Fase E — a11y follow-ups (DONE dic-2026, en `main`)
 
 Gaps medidos dic-2026 sobre `feat/liquids` (grep, cero `accessibleName`/
 `accessibleDescription` en `app/`; `PreviewCanvas` sin `keyPressEvent`,
 solo `wheelEvent`; `_video_playing=True` por defecto; sin atajo de
 play/pausa): la Fase A dejo `buddy` + foco + contraste disabled, esto
-es lo que falta para teclado + lector + movimiento reducido.
+era lo que faltaba para teclado + lector + movimiento reducido.
 
-- [ ] E1 — Nombres accesibles en constructores compartidos (S).
+- [x] E1 — Nombres accesibles en constructores compartidos (S).
   `labeled_slider`/`mini_slider`/`seed_row`/`spin_row` + barra de video
   + canvas: `accessibleName` (= etiqueta visible) +
   `accessibleDescription` (= tooltip). Un cambio en 2-3 builders cubre
   los ~40 sliders (incl. Rise/Drift/Twist). Pin: `test_ui_a11y.py` +N
   (recorrer widgets y exigir nombre no vacio).
-- [ ] E2 — Canvas operable por teclado (S/M). `PreviewCanvas`
+- [x] E2 — Canvas operable por teclado (S/M). `PreviewCanvas`
   `StrongFocus` + `keyPressEvent`: `+`/`-` zoom, `0` fit, flechas pan;
-  `accessibleName` "Vista previa del resultado". Hoy todo es raton.
+  `accessibleName` "Vista previa del resultado". Hoy todo era raton.
   Pin: eventos de teclado offscreen (zoom/pan cambian, foco visible).
-- [ ] E3 — Atajo Play/Pausa + no-autoplay con movimiento reducido (S).
+- [x] E3 — Atajo Play/Pausa + no-autoplay con movimiento reducido (S).
   Accion `video_playpause` en el registry (editable, sugerido `P`);
   con `TRAKKART_REDUCED_MOTION=1`, Animate arranca pausado en el primer
   frame (WCAG 2.2.2: pausar/detener). Cubre el boton junto al timeline.
   Pin: toggle por atajo + arranque pausado con env.
-- [ ] E4 — Guardia fotosensible (S, solo informa, no limita).
+- [x] E4 — Guardia fotosensible (S, solo informa, no limita).
   `march`/`hue` a >=30fps a pantalla casi completa pueden pasar de
   3 flashes/s (WCAG 2.3.1): una linea honesta en status + nota en
   MANUAL cuando se da el caso. Sin auto-limites (el dueno manda en
   el motion). Pin: hint visible con modo+fps dados.
-- [ ] E5 — Re-auditoria de contraste del tema unico (S, medicion).
+- [x] E5 — Re-auditoria de contraste del tema unico (S, medicion).
   Hay un solo tema (los alternos se descartaron): falta pasar
   `theme.qss` por la misma vara de §12 (incl. `subtitleLabel` gris y
   todo lo nuevo desde entonces: pagina LIQUID, sliders Rise/Drift/

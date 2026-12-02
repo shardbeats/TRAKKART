@@ -137,11 +137,21 @@ def test_canvas_keyboard_zoom_pan_fit(window):
     assert c.is_fit()
 
 
+def test_theme_contrast_audit():
+    from tools.audit_contrast import PAIRS, ratio
+    from pathlib import Path
+    qss = Path("app/ui/theme.qss").read_text(encoding="utf-8").lower()
+    for fg, bg, use, minimum in PAIRS:
+        assert fg.lower() in qss and bg.lower() in qss, (use, fg, bg)
+        assert ratio(fg, bg) >= minimum, (use, fg, bg, ratio(fg, bg))
+
+
 def test_playpause_shortcut_toggles(window):
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     from app.ui import video_controller as vc
-    window.chk_video.setChecked(True); vc.toggle(window)
+    window.chk_video.setChecked(True)
+    vc.toggle(window)
     paused = window._video_playing
     window.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_P, Qt.NoModifier))
     assert window._video_playing is not paused
@@ -151,7 +161,8 @@ def test_playpause_shortcut_ignores_text_fields(window):
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
     from app.ui import video_controller as vc
-    window.chk_video.setChecked(True); vc.toggle(window)
+    window.chk_video.setChecked(True)
+    vc.toggle(window)
     before = window._video_playing
     window.edt_preset_name.setFocus()
     window.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_P, Qt.NoModifier))
@@ -161,7 +172,8 @@ def test_playpause_shortcut_ignores_text_fields(window):
 def test_reduced_motion_starts_paused(window, monkeypatch):
     from app.ui import video_controller as vc
     monkeypatch.setenv("TRAKKART_REDUCED_MOTION", "1")
-    window.chk_video.setChecked(True); vc.toggle(window)
+    window.chk_video.setChecked(True)
+    vc.toggle(window)
     assert window._video_playing is False
     assert window.btn_video_play.text() == "Play"
 

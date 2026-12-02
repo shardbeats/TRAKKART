@@ -338,18 +338,27 @@ and MP4. Nothing to install, nothing to pick.
 | Surprise me | Ctrl+R |
 | Copy result / Paste | Ctrl+C / Ctrl+V |
 | Refresh / Previous-next method | F5 / Alt+Left / Alt+Right |
+| Play / pause motion | P (editable) |
 | Manual | F1 |
 
 Full list: Help → Keyboard shortcuts.
 
 **Teclado en el canvas:** la insignia de zoom (Fit/%) se opera con
-Enter/Espacio; cada slider responde a flechas y vuelve a su valor
-con Inicio (Home); doble-click también restaura. Todas las etiquetas
-están vinculadas a su control (lector de pantalla anuncia nombre +
-ayuda); el estado y los errores exponen descripción accesible.
+Enter/Espacio; el canvas tiene foco y responde a `+`/`-` (zoom),
+`0` (fit) y flechas (pan); cada slider responde a flechas y vuelve
+a su valor con Inicio (Home); doble-click también restaura. Todas
+las etiquetas están vinculadas a su control (lector de pantalla
+anuncia nombre + ayuda); el estado y los errores exponen descripción
+accesible.
 
 **Movimiento reducido:** con `TRAKKART_REDUCED_MOTION=1` el debounce
-del preview pasa a 700ms y los timers de video/resize a 500ms.
+del preview pasa a 700ms y los timers de video/resize a 500ms;
+además Animate arranca en pausa (primer frame) hasta que pulses
+play — WCAG 2.2.2 (pausar/detener).
+
+**Fotosensible:** los modos phase/hue/both/mix a ≥30fps pueden pasar
+de 3 flashes/s (WCAG 2.3.1): el panel MOTION muestra una línea de
+aviso honesta. Solo informa, nunca limita la exportación.
 
 **Vacio y errores:** sin imagen hay un boton `Open image… (Ctrl+O)`;
 ante un fallo del preview aparece `Retry preview (F5)` junto al

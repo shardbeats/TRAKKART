@@ -3,6 +3,12 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.17.0] (sin publicar) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
+- v2.17: Fase E de a11y (roadmap §12, con GO del dueño dic-2026): E1
+  nombres accesibles en builders/transporte/canvas, E2 canvas por
+  teclado, E3 atajo `P` play/pausa + no-autoplay con movimiento
+  reducido, E4 aviso fotosensible (solo informa), E5 auditoría de
+  contraste del tema único (`tools/audit_contrast.py`, 14 pares).
+  Pines en `tests/test_ui_a11y.py`.
 - v2.17: warp deforma al final 2026-12-01 (a petición del dueño: con
   Warp+Goo el warp se minimizaba — medido: el lift bipolar del goo
   satura ~59% de los píxeles a 0/255 y entierra la geometría): la cadena

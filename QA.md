@@ -580,6 +580,25 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   motor Water+Oil aterrizado. MOTION: FPS + Length siempre a la vista
   (Frames solo en dissolve/morph).
 
+## A11y Fase E (v2.17, dic-2026)
+
+```
+.venv\Scripts\python.exe -m pytest tests/test_ui_a11y.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python.exe tools/audit_contrast.py
+```
+
+- E1: todo slider/spin/combo/check de la ventana tiene `accessibleName`
+  (barrido `backfill_a11y_names` + nombres explícitos en builders,
+  transporte y canvas); canvas nombrado "Vista previa del resultado".
+- E2: canvas con foco: `+`/`-` zoom, `0` fit, flechas pan.
+- E3: atajo `P` play/pausa (editable, sin secuestrar tecleo en campos
+  de texto); con `TRAKKART_REDUCED_MOTION=1` Animate arranca en pausa.
+- E4: aviso fotosensible en MOTION con phase/hue/both/mix a ≥30fps
+  (solo informa, nunca limita).
+- E5: `tools/audit_contrast.py` pinea los 14 pares del tema único
+  (mínimos 4.5 texto / 3.0 deshabilitado); el test exige que cada
+  token exista en `theme.qss`.
+
 ## Manual GUI checklist (before each release)
 
 1. `run.bat` opens without traceback (offscreen in CI: `QT_QPA_PLATFORM=offscreen`).
