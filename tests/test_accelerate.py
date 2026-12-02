@@ -158,3 +158,54 @@ def test_batch_jobs(tmp_path):
         a = np.array(Image.open(r1["outputs"][0]).convert("L"))
         b = np.array(Image.open(r2["outputs"][0]).convert("L"))
         assert np.array_equal(a, b)
+
+
+def test_numba_cache_dir_respects_existing_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("NUMBA_CACHE_DIR", str(tmp_path / "mine"))
+    from app.accelerate import ensure_numba_cache_dir
+    assert ensure_numba_cache_dir() == tmp_path / "mine"
+
+
+def test_numba_cache_dir_creates_under_data_dir(monkeypatch, tmp_path):
+    monkeypatch.delenv("NUMBA_CACHE_DIR", raising=False)
+    monkeypatch.setenv("TRAKKART_DATA_DIR", str(tmp_path))
+    from app.accelerate import ensure_numba_cache_dir
+    out = ensure_numba_cache_dir()
+    assert out == tmp_path / "numba_cache" and out.is_dir()
+    import os
+    assert os.environ["NUMBA_CACHE_DIR"] == str(out)
+
+
+def test_numba_cache_dir_idempotent(monkeypatch, tmp_path):
+    monkeypatch.delenv("NUMBA_CACHE_DIR", raising=False)
+    monkeypatch.setenv("TRAKKART_DATA_DIR", str(tmp_path))
+    from app.accelerate import ensure_numba_cache_dir
+    first = ensure_numba_cache_dir()
+    second = ensure_numba_cache_dir()
+    assert first == second == tmp_path / "numba_cache"
+    assert second.is_dir()
+
+
+def test_numba_cache_dir_unwritable_never_raises(monkeypatch, tmp_path):
+    import os
+
+    monkeypatch.delenv("NUMBA_CACHE_DIR", raising=False)
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a dir")
+    from app.accelerate import ensure_numba_cache_dir
+    out = ensure_numba_cache_dir(data_dir=blocker)
+    assert out == blocker / "numba_cache"
+    assert "NUMBA_CACHE_DIR" not in os.environ
+
+
+def test_numba_cache_dir_imports_no_numba():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    code = ("from app.accelerate import ensure_numba_cache_dir; "
+            "ensure_numba_cache_dir(); import sys; "
+            "raise SystemExit(1 if 'numba' in sys.modules else 0)")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(root))
+    assert r.returncode == 0, r.stderr

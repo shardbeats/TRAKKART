@@ -8,7 +8,9 @@ compiles anyway), so the app opens fast everywhere.
 
 from __future__ import annotations
 
+import os
 import threading
+from pathlib import Path
 
 import numpy as np
 
@@ -341,5 +343,31 @@ def start_warmup_thread():
         return None
 
 
-__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "has_numba", "hue",
+__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "ensure_numba_cache_dir", "has_numba", "hue",
            "start_warmup_thread", "warmup"]
+
+
+def ensure_numba_cache_dir(data_dir: Path | str | None = None) -> Path:
+    """Point numba's disk cache at the writable app data dir. Never raises, never imports numba.
+
+    When NUMBA_CACHE_DIR is already set (non-empty) it wins untouched. Otherwise the
+    ``numba_cache`` folder is created under ``data_dir`` (or ``get_data_dir()``) and
+    exported via the env var so the first ``njit`` compilation reuses it. On mkdir
+    failure the intended path is returned and the env is left intact.
+    """
+    existing = os.environ.get("NUMBA_CACHE_DIR", "").strip()
+    if existing:
+        return Path(existing)
+    if data_dir is None:
+        from app.paths import get_data_dir
+
+        base = get_data_dir()
+    else:
+        base = Path(data_dir)
+    target = base / "numba_cache"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return target
+    os.environ["NUMBA_CACHE_DIR"] = str(target)
+    return target
