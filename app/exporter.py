@@ -9,6 +9,8 @@ migrates to the new one via preset).
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -76,13 +78,12 @@ def save_tiff_still(img: Image.Image, path: str | Path, dpi: int = 300) -> None:
 
     LZW keeps it lossless for stores that take TIFF; dither noise does
     not compress well, so the file stays heavy on purpose (honest).
-    """
-    from pathlib import Path as _Path
 
-    p = _Path(path)
+    Delega en `_save_raster` (rama `tiff`): mismos bytes, escritura
+    atomica tmp + `os.replace`.
+    """
     dpi = max(72, min(600, int(dpi or 300)))
-    img.convert("RGB").save(str(p), "TIFF", compression="tiff_lzw",
-                            dpi=(dpi, dpi))
+    _save_raster(img, Path(path), "tiff", 90, dpi)
 
 
 def estimate_tiff(w: int, h: int) -> int:
@@ -265,17 +266,34 @@ def plan_export(
 
 def _save_raster(img: Image.Image, path: Path, fmt: str, quality: int,
                  dpi: int | None = None) -> None:
+    """Guarda un raster de forma atomica: tmp en el mismo dir + `os.replace`.
+
+    Un corte a mitad de escritura nunca deja el destino a medias: o
+    sigue el fichero anterior o aparece el nuevo completo. En
+    excepcion borra el tmp y re-eleva.
+    """
+    path = Path(path)
     kw: dict = {}
     if dpi:
         kw["dpi"] = (int(dpi), int(dpi))  # PNG/JPEG/TIFF resolution tags
-    if fmt == "png":
-        img.save(str(path), "PNG", **kw)
-    elif fmt == "jpg":
-        img.convert("RGB").save(str(path), "JPEG", quality=int(quality), **kw)
-    elif fmt == "webp":
-        img.convert("RGB").save(str(path), "WebP", quality=int(quality))
-    else:  # pragma: no cover - validado en ExportOptions
-        raise ValueError(f"unsupported format: {fmt}")
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp_",
+                               suffix=path.suffix)
+    os.close(fd)
+    try:
+        if fmt == "png":
+            img.save(tmp, "PNG", **kw)
+        elif fmt == "jpg":
+            img.convert("RGB").save(tmp, "JPEG", quality=int(quality), **kw)
+        elif fmt == "webp":
+            img.convert("RGB").save(tmp, "WebP", quality=int(quality))
+        elif fmt == "tiff":
+            img.convert("RGB").save(tmp, "TIFF", compression="tiff_lzw", **kw)
+        else:  # pragma: no cover - validado en ExportOptions
+            raise ValueError(f"unsupported format: {fmt}")
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def export_with_options(
