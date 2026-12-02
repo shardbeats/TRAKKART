@@ -335,6 +335,19 @@ def test_anim_combo_inserts_sorted_without_dupes(window):
     assert items.count("25") == 1
 
 
+def test_spotify_button_leaves_canvas_ready(window):
+    from app.ui.params_controller import doc_dims
+    from app.ui.video_controller import planned_total
+    before = (window.current_params().method, window.current_params().palette)
+    window.btn_spotify_canvas.click()
+    assert doc_dims(window) == (576, 1024)
+    assert window.cmb_ratio.currentText() == "9:16"
+    assert float(window.spn_duration.value()) == 5.0
+    assert 3.0 <= float(planned_total(window)["actual_s"]) <= 8.0
+    after = (window.current_params().method, window.current_params().palette)
+    assert after == before  # receta intacta
+
+
 def test_preset_apply_syncs_duration(window):
     window._apply_preset("SLIME_FS")
     frames = window._anim_combo_int(window.cmb_video_frames, 6, 2, 64)

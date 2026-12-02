@@ -238,6 +238,43 @@ def _apply_sp404_canvas(win) -> None:
         win._on_canvas_wh_changed()
 
 
+def _apply_spotify_canvas(win) -> None:
+    """One click to the Spotify Canvas doc (9:16, 576x1024) + 5s loop.
+
+    Document-only (like SP-404): ratio + W/H + sacred Length, recipe
+    untouched. Spins go through the normal W/H path (which flips Ratio
+    to Custom), then Ratio returns to 9:16 with blocked signals so the
+    ratio preset does NOT refill W/H (that would give 1688x3000).
+    Length 5s solves per mode (dissolve/morph: Hold; rest: n = L x FPS).
+    """
+    for spn in (win.spn_canvas_w, win.spn_canvas_h):
+        with suppress(Exception):
+            spn.blockSignals(True)
+    with suppress(Exception):
+        win.spn_canvas_w.setValue(576)
+    with suppress(Exception):
+        win.spn_canvas_h.setValue(1024)
+    for spn in (win.spn_canvas_w, win.spn_canvas_h):
+        with suppress(Exception):
+            spn.blockSignals(False)
+    with suppress(Exception):
+        win.btn_canvas_link.setChecked(False)
+    with suppress(Exception):
+        win._on_canvas_wh_changed()
+    try:
+        win.cmb_ratio.blockSignals(True)
+        win.cmb_ratio.setCurrentText("9:16")
+    finally:
+        with suppress(Exception):
+            win.cmb_ratio.blockSignals(False)
+    with suppress(Exception):
+        win._sync_docdims()
+    with suppress(Exception):
+        win._schedule_refresh()
+    with suppress(Exception):
+        win.spn_duration.setValue(5.0)  # fires _on_duration_changed -> apply_length
+
+
 def _on_sp404_preview_toggled(win, on: bool) -> None:
     """IMAGE-panel toggle -> same flag as View > SP-404 OLED preview."""
     with suppress(Exception):
@@ -319,6 +356,12 @@ def build_canvas_section(win, g: QVBoxLayout, ratios, crop_modes) -> None:
     win.btn_sp404_preview.toggled.connect(lambda on: _on_sp404_preview_toggled(win, on))
     sp_row.addWidget(win.btn_sp404_preview, 1)
     g.addLayout(sp_row)
+    sp_row2 = QHBoxLayout()
+    win.btn_spotify_canvas = QPushButton("Spotify 9:16")
+    win.btn_spotify_canvas.setToolTip("Spotify Canvas doc (9:16, 576×1024) + 5s loop in one click: ratio, canvas and Length (recipe untouched; MP4 size Canvas snaps exact)")
+    win.btn_spotify_canvas.clicked.connect(lambda: _apply_spotify_canvas(win))
+    sp_row2.addWidget(win.btn_spotify_canvas, 1)
+    g.addLayout(sp_row2)
     hlab(g, "Crop (visual editor):")
     crop_row = QHBoxLayout()
     win.btn_crop = QPushButton("Adjust crop...")
