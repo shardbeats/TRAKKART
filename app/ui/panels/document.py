@@ -186,6 +186,7 @@ def build_color_section(win, g: QVBoxLayout) -> None:
                        ("midtones", "M"), ("highlights", "H")):
         btn = QPushButton("🔓")
         btn.setFixedWidth(36)
+        btn.setAccessibleName(f"Lock {label}")
         btn.setCheckable(True)
         locked = bool(win._adjust_locks.get(key, False))
         btn.setChecked(locked)

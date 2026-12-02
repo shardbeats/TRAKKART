@@ -374,6 +374,7 @@ class ExportDialog(QDialog):
             self.btn_track_clear = QPushButton("X")
             self.btn_track_clear.setFixedWidth(32)
             self.btn_track_clear.setToolTip("Clear the soundtrack (back to silent MP4)")
+            self.btn_track_clear.setAccessibleName("Clear the soundtrack (back to silent MP4)")
             self.btn_track_clear.clicked.connect(lambda: self.edit_track.setText(""))
             track_row.addWidget(self.btn_track_clear)
             col.addLayout(track_row)

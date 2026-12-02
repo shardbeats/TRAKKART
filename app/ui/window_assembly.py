@@ -199,6 +199,7 @@ def setup_action_bar(win) -> None:
     batch_row.addWidget(win.btn_batch, 1)
     win.btn_cancel = QPushButton("X")
     win.btn_cancel.setToolTip("Cancel batch")
+    win.btn_cancel.setAccessibleName("Cancel batch")
     win.btn_cancel.clicked.connect(win.cancel_batch)
     win.btn_cancel.hide()
     batch_row.addWidget(win.btn_cancel)

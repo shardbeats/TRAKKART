@@ -196,6 +196,46 @@ def test_photosensitive_hint(window):
     assert window.lbl_photo_hint.isHidden() is True
 
 
+def test_icon_buttons_have_accessible_names(window, tmp_path):
+    from PySide6.QtWidgets import QPushButton
+
+    def _icon_only(b):
+        text = (b.text() or "").strip()
+        # Solo-simbolo: <=2 chars no alfanumericos ("X" latina es
+        # alfanumerica pero aqui es affordance de limpiar/cancelar).
+        return bool(text) and (text == "X" or (len(text) <= 2 and not text[0].isalnum()))
+
+    def _bad_for(root, tag):
+        return [f"{tag}:{b.objectName() or b.text()}"
+                for b in root.findChildren(QPushButton)
+                if _icon_only(b) and not b.accessibleName()]
+
+    bad = _bad_for(window, "win")
+
+    from app.ui.palette_dialog import CustomPaletteDialog
+
+    pal = CustomPaletteDialog([(255, 0, 0), (0, 255, 0), (0, 0, 255)], parent=window)
+    try:
+        bad += _bad_for(pal, "palette")
+    finally:
+        pal.close()
+        pal.deleteLater()
+
+    from app.ui.export_dialog import ExportDialog
+
+    dlg = ExportDialog(window.src, {"ratio": "1:1"}, base="d", out_dir=str(tmp_path),
+                       clip_info={"name": "clip", "span": 12, "frames": 12, "fps": 24,
+                                  "start": 0, "end": 11, "duration": 0.5, "path": "",
+                                  "size": [320, 240]}, parent=window)
+    try:
+        bad += _bad_for(dlg, "export")
+    finally:
+        dlg.close()
+        dlg.deleteLater()
+
+    assert bad == []
+
+
 def test_export_dialog_adapts_to_short_screens(window, tmp_path):
     from app.ui.export_dialog import ExportDialog
 
