@@ -131,6 +131,8 @@ def build_menus(win) -> None:
     _act(win, m_view, "Refresh preview", win.refresh,
          "", "Re-render the preview now", action_id="view_refresh")
     _act_compare(win, m_view)
+    _act(win, m_view, "Motors grid…", win.open_motors_grid,
+         "", "Compare all 38 dither engines on this image (grid)")
     m_view.addSeparator()
     _act(win, m_view, "Zoom +", lambda: win._zoom_step(1.25),
          "", "Zoom the preview in", action_id="view_zoom_in")

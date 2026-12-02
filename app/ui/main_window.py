@@ -1203,6 +1203,15 @@ class MainWindow(QMainWindow):
 
         _im.open_crop_editor(self)
 
+    def open_motors_grid(self) -> None:
+        """Motors grid: compare all 38 dither engines on the current image."""
+        if self.src is None:
+            self._status("Open an image first")
+            return
+        from app.ui.motors_dialog import MotorsDialog
+
+        MotorsDialog(self).exec()
+
     def save_current_preset(self) -> None:
         from app.ui import params_controller as _par
 

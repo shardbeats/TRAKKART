@@ -1,4 +1,4 @@
-"""Motors grid: 38 thumbnails dialog, fill_all, click-applies (offscreen)."""
+"""Motors grid: 38 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
 
 import pytest
 
@@ -60,3 +60,47 @@ def test_motors_grid_no_image_no_open(window):
     window.src = None
     with pytest.raises(ValueError):
         MotorsDialog(window)
+
+
+def test_motors_grid_chunk_fills_progressively(window):
+    from app.dither import METHODS
+    from app.ui.motors_dialog import CHUNK, MotorsDialog
+    from tests.conftest import close_dialog
+
+    methods = list(METHODS)
+    dlg = MotorsDialog(window)
+    try:
+        dlg._timer.stop()  # sin qtbot en el repo: se avanza manualmente
+        assert len(dlg._pending) == len(methods)
+        dlg._fill_chunk()
+        assert len(dlg._pending) == len(methods) - CHUNK
+        for method in methods[:CHUNK]:
+            assert not dlg._cells[method].icon().isNull(), f"cell {method} has no thumbnail"
+        assert dlg._cells[methods[CHUNK]].icon().isNull()
+        while dlg._pending:
+            dlg._fill_chunk()
+        assert dlg._pending == []
+        assert not dlg._timer.isActive()
+    finally:
+        close_dialog(dlg)
+
+
+def test_open_motors_grid_from_window(window, monkeypatch):
+    from app.ui.motors_dialog import MotorsDialog
+    from tests.conftest import close_dialog
+
+    exec_calls = []
+    monkeypatch.setattr(MotorsDialog, "exec", lambda self: exec_calls.append(self) or 0)
+    try:
+        window.open_motors_grid()
+        assert len(exec_calls) == 1
+        assert isinstance(exec_calls[0], MotorsDialog)
+        assert exec_calls[0].parent() is window
+    finally:
+        for dlg in exec_calls:
+            close_dialog(dlg)
+
+    window.src = None
+    window.open_motors_grid()
+    assert "Open an image first" in window.lbl_status.text()
+    assert len(exec_calls) == 1
