@@ -227,6 +227,23 @@ def test_new_project_discards_late_video_result(window, monkeypatch):
     assert window._video_token > token
 
 
+def test_new_project_clears_video_draft_flag(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from app.ui import video_controller as vc
+
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: QMessageBox.StandardButton.Ok)
+    # Reset-while-draft-visible: flag + badge pintado antes del reset.
+    window._video_frames = [window.src.copy()]
+    window._video_idx = 0
+    window._video_is_draft = True
+    vc.show_frame(window)
+    assert "draft" in window.lbl_res_title.text()
+    window.new_project()
+    assert window._video_is_draft is False
+
+
 def test_reopen_clip_drops_stale_dither_cache(window):
     """Frame 0 of clip B must never reuse clip A's cached bitmap."""
     from app.clip import dither_clip

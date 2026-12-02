@@ -35,6 +35,7 @@ def _reset_common(win) -> None:
         win._video_on = False
         win._video_frames = []
         win._video_idx = 0
+        win._video_is_draft = False
         # Invalidate an in-flight video render: otherwise a late result
         # repopulates frames after the reset (stale video resurrection).
         win._video_token = int(getattr(win, "_video_token", 0) or 0) + 1
