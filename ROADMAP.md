@@ -752,6 +752,9 @@ seeded, loop-perfect, still = peak) → Water timeline
 sliders (per-image tame) → calm full-random → FPS restored in
 Motion (always visible; Frames only in dissolve/morph) →
 Water+Oil motor WIP landed. Pending after LIQUID: §12 Fase E (a11y).
+Post-MVP (DONE dic-2026, en `main`): pausa junto al timeline (espejo
+sincronizado del panel) + warp-last en la cadena (goo -> caustic ->
+warp; pin de orden + determinismo).
 
 ## 4. Decisions made (do not reopen without reason)
 
