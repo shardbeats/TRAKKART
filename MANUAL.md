@@ -236,11 +236,11 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   is seamless by construction. New `3:4` canvas ratio for the tall one.
 - **DPI:** resolution tags (72–600, default 300) written on JPG/PNG/TIFF,
   separations and the metadata JSON. Tags only — pixels never change.
-  Distributors ignore DPI; RISO/screen print does not.
+  Distributors ignore DPI; RISO/screen print does not. The CMYK dot
+  size (LPI) is computed from this DPI at export.
 - **sRGB ICC:** tick "Embed sRGB ICC" to embed the sRGB profile in
   JPG/PNG/WebP/TIFF (off = byte-identical files, same bytes as without
-  the flag). Off by default; the choice persists like DPI. The CMYK dot
-  size (LPI) is computed from this DPI at export.
+  the flag). Off by default; the choice persists like DPI.
 - **RISO trap:** tick "RISO trap (1px ink expand)" with separations to
   grow every ink area by 1px — small misregistrations overprint
   instead of showing white hairlines.
