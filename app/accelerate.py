@@ -305,4 +305,41 @@ def hue(src, shift):
     return _dispatch("hue", (src, float(shift)))
 
 
-__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "has_numba", "hue"]
+_warmup_started: bool = False
+
+
+def warmup() -> None:
+    """Pre-compile the njit kernels on dummy 32px data. Silent, never raises."""
+    try:
+        if not has_numba():
+            return None
+        dys, dxs, wts = coeffs_to_arrays([(1, 0, 0.5)])
+        lum = np.full((32, 32), 128.0, dtype=np.float32)
+        ed_bw(lum.copy(), dys, dxs, wts, 128.0)
+        arr = np.full((32, 32, 3), 128.0, dtype=np.float32)
+        pal = np.array([[0.0, 0.0, 0.0], [255.0, 255.0, 255.0]], dtype=np.float32)
+        ed_color(arr.copy(), pal, dys, dxs, wts)
+        src = np.full((32, 32, 3), 128, dtype=np.uint8)
+        hue(src, 0.1)
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def start_warmup_thread():
+    """Launch `warmup()` once in a daemon thread. Returns the thread or None."""
+    global _warmup_started
+    try:
+        with _lock:
+            if _warmup_started:
+                return None
+            _warmup_started = True
+        t = threading.Thread(target=warmup, daemon=True)
+        t.start()
+        return t
+    except Exception:  # noqa: BLE001
+        return None
+
+
+__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "has_numba", "hue",
+           "start_warmup_thread", "warmup"]

@@ -111,6 +111,37 @@ def test_numba_direct_entry_points():
     assert np.array_equal(c, d)
 
 
+def test_warmup_is_silent_without_numba(monkeypatch):
+    import app.accelerate as acc
+
+    monkeypatch.setattr(acc, "_NUMBA", False)
+    acc._compiled.clear()
+    assert acc.warmup() is None  # no eleva, no compila
+    assert acc._compiled == {}
+    monkeypatch.setattr(acc, "_NUMBA", None)  # re-probe on next use
+
+
+@needs_numba
+def test_warmup_precompiles_all_kernels():
+    import app.accelerate as acc
+
+    acc._compiled.clear()
+    assert acc.warmup() is None
+    assert set(acc._compiled) >= {"bw", "color", "hue"}
+
+
+def test_start_warmup_thread_runs_once():
+    import app.accelerate as acc
+
+    acc._warmup_started = False
+    t = acc.start_warmup_thread()
+    assert t is None or getattr(t, "daemon", True) is True
+    assert acc.start_warmup_thread() is None
+    if t is not None:
+        t.join(timeout=120)
+    acc._warmup_started = False
+
+
 def test_batch_jobs(tmp_path):
     from app.batch import batch_process
     from app.presets import Preset
