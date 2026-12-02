@@ -772,10 +772,8 @@ migración (cadena `0 → 1` junto a la constante, regla en `DEVELOPMENT.md`).
 Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
 
 ### Siguiente recomendado + aparcado (dic-2026)
-- Siguiente: rejilla de miniaturas por motor sobre la imagen actual
-  (con 38 métodos el ◀ ▶ es el cuello de elección; reusa
-  `render_preview_small` + stage-cache, barato por primera vez).
-- Después: más one-clicks con el patrón Spotify 9:16 (cuadrado para
+- [x] DONE dic-2026: rejilla de miniaturas por motor (`MotorsDialog`: la imagen actual en los 38 métodos, relleno progresivo por chunks, clic aplica sin cerrar; botón `Motors…` junto al ◀ ▶ + View → Motors grid…; solo cambia `method`).
+- Siguiente: más one-clicks con el patrón Spotify 9:16 (cuadrado para
   redes sociales, portada de Bandcamp; falta fijar medidas por
   plataforma).
 - Aparcado: hashes de referencia por motor (pide workflow `--bless`;

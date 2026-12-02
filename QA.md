@@ -51,6 +51,14 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_smoke_matrix.py -q -p no:ca
 
 165 casos en ~1.6s: `METHODS` × `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True` (asserts de humo: `Image`, dimensiones, `convert("RGB")`). Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`).
 
+## Motors grid (dic-2026)
+
+```
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_motors_grid.py -q -p no:cacheprovider --no-cov
+```
+
+6 tests: el diálogo levanta 38 celdas (`METHODS`), `fill_all` las rellena, el clic en una celda aplica el método (`cmb_method` + refresh, sin cerrar) y sin imagen no abre (status honesto).
+
 ## Gates (release)
 
 ```

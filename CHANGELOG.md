@@ -3,6 +3,12 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Rejilla de motores (`Motors…` junto al ◀ ▶ + View → Motors grid…):
+  diálogo con la imagen actual en los 38 métodos (relleno progresivo
+  por chunks, abre al instante; clic aplica sin cerrar y solo cambia
+  `method`, undo de receta intacto; sin imagen avisa). Pines en
+  `tests/test_motors_grid.py` (38 celdas, `fill_all`, clic-aplica,
+  chunk progresivo, opener).
 - Proyecto `.trakk` (ZIP offline: imagen + receta + envelopes + chain +
   clip-ref; faltantes avisan) + undo ligero de receta (Ctrl+Shift+Z/Y,
   un drag = un paso; undo de imagen intacto).
