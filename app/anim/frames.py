@@ -13,7 +13,7 @@ from PIL import Image
 
 from app.anim.io import _pingpong
 from app.anim.limits import (GIF_LIST_MAX, GIF_MAX_SIDE, GIF_MIN_FRAMES, GIF_MODES,
-                             MAX_MP4_FRAMES, MAX_TOTAL_FRAMES)
+                             MAX_MP4_FRAMES, MAX_TOTAL_FRAMES, MP4_STREAM_MAX)
 from app.anim.plan import _check_gif_budget, _clamp_frames, plan_dissolve
 
 # Human-facing labels + one-line explanations (ids stay stable for presets).
@@ -248,7 +248,8 @@ def gif_frames(
     # RAM guard (honest, never silent): pre-check at fitted dims, exact
     # post-hold check below counts ping-pong doubling (the transient peak).
     _check_gif_budget(n, small.width, small.height)
-    out = list(iter_plain_frames(img, preset, n, mode, max_side, fps, envelopes))
+    out = list(iter_plain_frames(
+        img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -261,7 +262,7 @@ def gif_frames(
 
 def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
-                      envelopes=None):
+                      envelopes=None, hold_cap: int | None = None):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -468,7 +469,8 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     hold_total = 0
     per: dict[int, int] = {}
     if _hold_s > 0.0:
-        hold_total = min(int(round(_hold_s * fps_v)), max(0, GIF_LIST_MAX - n))
+        hold_room = int(MP4_STREAM_MAX if hold_cap is None else hold_cap)
+        hold_total = min(int(round(_hold_s * fps_v)), max(0, hold_room - n))
         raw_joints = sorted({min(n - 1, int(round(j * (n - 1) / _bursts)))
                              for j in range(_bursts)})
         for ij in raw_joints:

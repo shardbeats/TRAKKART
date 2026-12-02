@@ -208,7 +208,7 @@ def planned_total(win) -> dict:
                 "capped": False, "actual_s": 1.0, "target_s": 1.0,
                 "fps": 8, "segs": 1, "particle": False}
     if mode not in ("dissolve", "morph"):
-        capped = n_req >= GIF_LIST_MAX
+        capped = n_req > GIF_LIST_MAX
         return {"n_trans": n_req, "hs": 0, "he": 0, "pad": 0, "total": n_req,
                 "capped": capped, "actual_s": n_req / fps,
                 "target_s": n_req / fps, "fps": fps, "segs": 1, "particle": False}

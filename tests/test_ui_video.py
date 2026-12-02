@@ -310,6 +310,7 @@ def test_fps_change_keeps_seconds(window):
 
 
 def test_length_cap_is_honest_and_keeps_fps(window):
+    from app.ui.video_controller import planned_total
     window.cmb_video_mode.setCurrentText("mix")
     window.cmb_video_fps.setCurrentText("60")
     window.spn_duration.setValue(60.0)  # 60s @60fps = 3600f > 900
@@ -317,6 +318,8 @@ def test_length_cap_is_honest_and_keeps_fps(window):
     msg = window.lbl_status.text()
     assert "capped at 900f" in msg
     assert "FPS" not in msg  # nunca sugiere bajar FPS
+    window.cmb_video_frames.setCurrentText("900")  # el tope legal no es "capped"
+    assert planned_total(window)["capped"] is False
 
 
 def test_anim_combo_inserts_sorted_without_dupes(window):
