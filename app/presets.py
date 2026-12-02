@@ -338,6 +338,17 @@ def _field_default(name: str):
     return Preset.__dataclass_fields__[name].default
 
 
+# ---------------------------------------------------------------------------
+# Preset schema chain: 0 -> 1.
+# 0: legacy dicts without "schema" (canvas W/H derived ad hoc via doc_dimensions).
+# 1: to_dict stamps {"schema": 1}; from_dict reads d.get("schema", 0):
+#    0 runs the legacy canvas migration below; >1 (unknown future) loads
+#    known fields best-effort and never raises for the version itself
+#    (validate() rules the known fields).
+# ---------------------------------------------------------------------------
+SCHEMA_VERSION = 1
+
+
 @dataclass
 class Preset:
     name: str = ""
@@ -498,12 +509,14 @@ class Preset:
                 d[spec.name] = copy.deepcopy(d[spec.name])
             else:
                 d[spec.name] = _coerce(spec.kind, d[spec.name])
+        d["schema"] = SCHEMA_VERSION
         return d
 
     @staticmethod
     def from_dict(d: dict) -> "Preset":
         data = dict(d)
-        if "canvas_w" not in data or "canvas_h" not in data:
+        schema = data.get("schema", 0)
+        if schema == 0 and ("canvas_w" not in data or "canvas_h" not in data):
             # Migration: old presets (ratio + export_size) -> concrete W/H.
             from app.canvas import doc_dimensions
 

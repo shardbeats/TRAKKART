@@ -310,3 +310,29 @@ def test_windows_reserved_names_get_suffix():
         assert sanitize_base(name) == f"{name}_"
     # The suffix must not undo the no-edge-underscore rule for normal names.
     assert sanitize_base("mix") == "mix"
+
+
+def test_preset_schema_roundtrip():
+    from app.presets import Preset, SCHEMA_VERSION
+    d = Preset().to_dict()
+    assert d["schema"] == SCHEMA_VERSION == 1
+    assert Preset.from_dict(d).to_dict() == d  # idempotente
+
+
+def test_preset_schema_legacy_migrates():
+    from app.presets import Preset
+    d = Preset().to_dict()
+    d.pop("schema")
+    d.pop("canvas_w")
+    d.pop("canvas_h")
+    p = Preset.from_dict(d)  # no eleva; canvas_w/h reconstruidos como hoy
+    assert p.canvas_w > 0 and p.canvas_h > 0
+
+
+def test_preset_schema_future_best_effort():
+    from app.presets import Preset
+    d = Preset().to_dict()
+    d["schema"] = 99
+    p = Preset.from_dict(d)  # carga lo conocido, no eleva
+    p.validate()  # validate() manda: lo conocido sano -> sin error
+    assert (p.method, p.palette) == (Preset().method, Preset().palette)
