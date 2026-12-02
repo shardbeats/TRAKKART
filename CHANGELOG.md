@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Qt/LGPL verificado sin código (P12): build one-dir (`build_portable.py --onedir`, guarda el relink) verificado contra el layout real del venv (`PySide6/` con `Qt6*.dll` + `.pyd`); oferta escrita Qt espejo FFmpeg (petición vía repo, ≥3 años; download.qt.io + sdist PySide6) + ruta frozen (`PySide6/` junto a `TRAKKART.exe`) en `THIRD-PARTY-NOTICES.md`; pines en `tests/test_licenses.py` (oferta, relink, `--onedir`); checklist de release queda FFmpeg-only (la oferta Qt viaja con el binario). Sin cambios de código ni de export.
 - Perfil sRGB embebido opt-in (P11): `icc` en `_save_raster`/`ExportOptions` + checkbox "Embed sRGB ICC" en el diálogo + persistencia mirror-DPI; OFF byte-idéntico, ON embebe el blob (generado offline en memoria, cacheado; si falla, OFF silencioso) en PNG/JPG/WebP/TIFF. Pines en `tests/test_export_icc.py` + `tests/test_export.py` (roundtrip, prefs, checkbox).
 - Luz lineal opt-in (P10): `linear_light` en preset/spec/cache/UI
   (`SCHEMA_VERSION` 1→2, `Linear light` en Document junto a Serpentine,

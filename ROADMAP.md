@@ -790,7 +790,7 @@ Hashes duplicados entre motores equivalentes bajo la config canónica
 - [x] DONE dic-2026: hashes de referencia por motor (`tests/reference_hashes.json` + `BLESS=1` con diff visible; corre en la puerta, ya no aparcado).
 - [x] DONE dic-2026: dither en luz lineal opt-in (P10: `linear_light` en preset/spec/cache/UI + schema 1→2, EOTF sRGB exacta, solo ED/ordered/hilbert; OFF byte-idéntico, hashes verdes sin re-bless; `Linear light` en Document junto a Serpentine). Follow-up: el export `_metadata.json` aún no registra `linear_light` (`RenderSpec.meta()` sí emite `serpentine`; convención existente, no un bug) — futuro one-liner + test de roundtrip.
 - [x] DONE dic-2026: perfil sRGB embebido opt-in (P11: `_srgb_icc_bytes()` en memoria + `icc` en `_save_raster`/`ExportOptions`/diálogo "Embed sRGB ICC"/prefs mirror-DPI; OFF byte-idéntico, ON embebe en PNG/JPG/WebP/TIFF releído del fichero). Pines en `tests/test_export_icc.py` + `tests/test_export.py` (roundtrip, prefs, checkbox).
-- Aparcado: Qt/LGPL verificar-primero (normalmente basta la carpeta portable + oferta escrita).
+- [x] DONE dic-2026: Qt/LGPL verificado sin código (one-dir `build_portable.py --onedir` verificado contra el layout real del venv `PySide6/` con `Qt6*.dll` + `.pyd`; ofertas escritas Qt + FFmpeg en `THIRD-PARTY-NOTICES.md` con ruta frozen `PySide6/` junto a `TRAKKART.exe`; pines en `tests/test_licenses.py`; checklist de release queda FFmpeg-only — la oferta Qt viaja con el binario).
 - CI por tag hibernado → §6 (poco retorno hasta publicar releases).
 
 ## 4. Decisions made (do not reopen without reason)
