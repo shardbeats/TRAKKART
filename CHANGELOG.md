@@ -3,6 +3,12 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Luz lineal opt-in (P10): `linear_light` en preset/spec/cache/UI
+  (`SCHEMA_VERSION` 1→2, `Linear light` en Document junto a Serpentine,
+  gateado ED/ordered/hilbert como serpentine) + EOTF sRGB exacta en
+  `apply_method` (cambia ED con ON, cmyk/ascii/edges ignoran el flag);
+  OFF byte-idéntico (hashes P9 verdes sin re-bless). Pines en
+  `tests/test_linear_light.py` + gate en `QA.md`.
 - Pines de píxeles por motor: `tests/reference_hashes.json` (38 hashes
   sha256, config canónica 32px + `SLIME`) + `tests/test_reference_hashes.py`
   (sin `BLESS` falla listando motores; `BLESS=1` re-bendice con diff visible

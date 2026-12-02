@@ -788,8 +788,8 @@ Hashes duplicados entre motores equivalentes bajo la config canónica
   verificado sin código; pines `test_icon_buttons_have_accessible_names`
   + `test_method_row_tab_order` en `tests/test_ui_a11y.py`).
 - [x] DONE dic-2026: hashes de referencia por motor (`tests/reference_hashes.json` + `BLESS=1` con diff visible; corre en la puerta, ya no aparcado).
-- Aparcado: dither en luz lineal opt-in
-  (cambia el look, con pines); perfil sRGB embebido (Pillow no trae el
+- [x] DONE dic-2026: dither en luz lineal opt-in (P10: `linear_light` en preset/spec/cache/UI + schema 1→2, EOTF sRGB exacta, solo ED/ordered/hilbert; OFF byte-idéntico, hashes verdes sin re-bless; `Linear light` en Document junto a Serpentine). Follow-up: el export `_metadata.json` aún no registra los flags `serpentine`/`linear_light` (convención existente, no un bug) — futuro one-liner + test de roundtrip.
+- Aparcado: perfil sRGB embebido (Pillow no trae el
   blob y casi todo asume sRGB); Qt/LGPL verificar-primero
   (normalmente basta la carpeta portable + oferta escrita).
 - CI por tag hibernado → §6 (poco retorno hasta publicar releases).

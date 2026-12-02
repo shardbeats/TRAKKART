@@ -59,6 +59,8 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_reference_hashes.py -q -s -
 
 38 hashes (`METHODS` sin hardcodear, 32px + `SLIME`, `serpentine=False`) en `tests/reference_hashes.json`: sin `BLESS` compara y falla listando motores (nunca regenera en silencio); con `BLESS=1` (+ `-s` para ver el diff impreso) re-bendice a decisión humana. Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`). Re-bendice tras cambio intencional de píxeles o upgrade de Pillow/numpy, mirando el diff antes de commitear el JSON.
 
+Puerta luz lineal (P10, opt-in): ON cambia los píxeles ED/ordered/hilbert (gradiente floyd lineal ≠ gamma, ambos válidos); OFF es byte-idéntico (hashes de arriba verdes sin re-bless). Pines en `tests/test_linear_light.py` (EOTF roundtrip, ON-difiere, OFF-idéntico, specials ignoran el flag).
+
 ## Motors grid (dic-2026)
 
 ```
