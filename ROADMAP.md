@@ -773,9 +773,7 @@ Pines en `tests/test_presets.py` (roundtrip + legacy + futuro).
 
 ### Siguiente recomendado + aparcado (dic-2026)
 - [x] DONE dic-2026: rejilla de miniaturas por motor (`MotorsDialog`: la imagen actual en los 38 métodos, relleno progresivo por chunks, clic aplica sin cerrar; botón `Motors…` junto al ◀ ▶ + View → Motors grid…; solo cambia `method`).
-- Siguiente: más one-clicks con el patrón Spotify 9:16 (cuadrado para
-  redes sociales, portada de Bandcamp; falta fijar medidas por
-  plataforma).
+- [x] DONE dic-2026: one-clicks Social 1:1 + Bandcamp 1:1 con el patrón Spotify 9:16 (botones "Social 1:1" 1080×1080 y "Bandcamp 1:1" 1400×1400 junto al de Spotify, document-only: ratio + canvas, receta y Length intactos; pines en `tests/test_ui_video.py`).
 - Aparcado: hashes de referencia por motor (pide workflow `--bless`;
   frágil hasta estabilizar píxeles); dither en luz lineal opt-in
   (cambia el look, con pines); perfil sRGB embebido (Pillow no trae el

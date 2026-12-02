@@ -33,6 +33,10 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 - v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,
   canvas 576×1024 y loop 5s (Length sagrado por modo) sin tocar receta,
   presets ni diálogo. Pin en `tests/test_ui_video.py`.
+- v2.20.0: botones `Social 1:1` + `Bandcamp 1:1` one-click en Document
+  (misma fila que `Spotify 9:16`): ratio 1:1, canvas 1080×1080 y
+  1400×1400 (document-only), receta y Length intactos, presets ni
+  diálogo tocados. Pines en `tests/test_ui_video.py`.
 - Humo motor×paleta: `tests/test_smoke_matrix.py` (`METHODS` ×
   `[None, SLIME, VAPOR, EMBER]` a 32px + fila ED × `serpentine=True`;
   165 casos en ~1.6s, `not slow`, corre en la puerta con gate en `QA.md`).
