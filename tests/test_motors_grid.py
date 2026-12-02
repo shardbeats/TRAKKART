@@ -4,8 +4,6 @@ import pytest
 
 from app.dither import METHODS
 
-pytestmark = pytest.mark.slow
-
 
 def test_motors_grid_builds_38_cells(window):
     from app.ui.motors_dialog import MotorsDialog
