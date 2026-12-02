@@ -113,3 +113,33 @@ def test_worker_report_error_logs_in_thread(tmp_path, monkeypatch):
     text = _log.last_report_text()
     assert "video preview" in text and "morph" in text
     assert "ValueError" in text and "traceback:" in text
+
+
+def test_ensure_faulthandler_enabled():
+    import faulthandler
+    from app.log import ensure_faulthandler
+    assert ensure_faulthandler() is True
+    assert faulthandler.is_enabled()
+
+
+def test_format_report_has_env_block():
+    from app.log import format_report
+    _, text = format_report("test-action", ValueError("boom"))
+    for needle in ("platform:", "python:", "frozen:", "numba:", "cpus:"):
+        assert needle in text
+
+
+def test_format_report_numba_missing(monkeypatch):
+    import importlib.util
+    monkeypatch.setattr(importlib.util, "find_spec", lambda *a, **k: None)
+    from app.log import format_report
+    _, text = format_report("test-action", ValueError("boom"))
+    assert "numba: missing" in text
+
+
+def test_format_report_env_never_breaks_report(monkeypatch):
+    import platform
+    monkeypatch.setattr(platform, "platform", lambda: 1/0)
+    from app.log import format_report
+    _, text = format_report("test-action", ValueError("boom"))
+    assert "platform: unknown" in text and "ValueError: boom" in text

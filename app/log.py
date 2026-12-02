@@ -102,6 +102,44 @@ def split_report_tag(msg: str) -> tuple[str | None, str]:
     return m.group(1), str(msg[m.end():])
 
 
+def ensure_faulthandler() -> bool:
+    try:
+        import faulthandler
+        faulthandler.enable()
+        return faulthandler.is_enabled()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _env_lines() -> list[str]:
+    try:
+        import platform
+        lines_platform = f"platform: {platform.platform()}"
+    except Exception:  # noqa: BLE001
+        lines_platform = "platform: unknown"
+    try:
+        import sys
+        lines_python = f"python: {sys.version.split()[0]}"
+    except Exception:  # noqa: BLE001
+        lines_python = "python: unknown"
+    try:
+        import sys
+        lines_frozen = f"frozen: {bool(getattr(sys, 'frozen', False))}"
+    except Exception:  # noqa: BLE001
+        lines_frozen = "frozen: unknown"
+    try:
+        import importlib.util
+        lines_numba = f"numba: {'present' if importlib.util.find_spec('numba') is not None else 'missing'}"
+    except Exception:  # noqa: BLE001
+        lines_numba = "numba: unknown"
+    try:
+        import os
+        lines_cpus = f"cpus: {os.cpu_count()}"
+    except Exception:  # noqa: BLE001
+        lines_cpus = "cpus: unknown"
+    return [lines_platform, lines_python, lines_frozen, lines_numba, lines_cpus]
+
+
 def format_report(action: str, exc: BaseException,
                   context: dict | None = None) -> tuple[str, str]:
     """Build (report id, full text) for an error. No I/O, no Qt."""
@@ -117,8 +155,9 @@ def format_report(action: str, exc: BaseException,
         f"=== TRAKKART ERROR REPORT [{rid}] ===",
         f"when: {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
         f"version: {_v}",
-        f"action: {action}",
     ]
+    lines.extend(_env_lines())
+    lines.append(f"action: {action}")
     for k, v in (context or {}).items():
         lines.append(f"{k}: {v}")
     lines.append(f"error: {type(exc).__name__}: {exc}")
@@ -154,6 +193,6 @@ def last_report_text() -> str:
     return LAST_REPORT or ""
 
 
-__all__ = ["LOG_FILENAME", "LAST_REPORT", "friendly_message", "format_report",
+__all__ = ["LOG_FILENAME", "LAST_REPORT", "ensure_faulthandler", "friendly_message", "format_report",
            "last_report_text", "log_path", "report_error", "setup_logging",
            "split_report_tag"]
