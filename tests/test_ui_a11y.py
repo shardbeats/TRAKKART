@@ -157,14 +157,16 @@ def test_playpause_shortcut_toggles(window):
     assert window._video_playing is not paused
 
 
-def test_playpause_shortcut_ignores_text_fields(window):
+def test_playpause_shortcut_ignores_text_fields(window, monkeypatch):
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
     from app.ui import video_controller as vc
     window.chk_video.setChecked(True)
     vc.toggle(window)
     before = window._video_playing
-    window.edt_preset_name.setFocus()
+    monkeypatch.setattr(QApplication, 'focusWidget',
+                        lambda: window.txt_ascii_custom)
     window.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_P, Qt.NoModifier))
     assert window._video_playing is before
 
