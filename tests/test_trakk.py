@@ -1,0 +1,99 @@
+"""Project (.trakk) round-trip + recipe undo (pure, no UI)."""
+
+from PIL import Image
+
+
+def _img(w=32, h=24, color=(120, 40, 200)):
+    return Image.new("RGB", (w, h), color)
+
+
+def test_recipe_undo_push_undo_redo():
+    from app.recipe_undo import RecipeUndo
+    u = RecipeUndo(limit=3)
+    assert u.push({"grain": 0.0}, "A") is True
+    assert u.push({"grain": 0.0}, "A") is False  # duplicado: no-op
+    assert u.push({"grain": 30.0}, "A") is True
+    got = u.undo({"grain": 30.0}, "A")
+    assert got == ({"grain": 30.0}, "A")
+    assert u.can_redo()
+    got2 = u.redo({"grain": 0.0}, "A")
+    assert got2 == ({"grain": 30.0}, "A")
+    assert not u.can_redo()
+
+
+def test_recipe_undo_empty_and_branch():
+    from app.recipe_undo import RecipeUndo
+    u = RecipeUndo()
+    assert u.undo() is None and u.redo() is None
+    u.push({"a": 1})
+    u.undo({"a": 2})
+    assert u.can_redo()
+    u.push({"a": 3})  # nueva rama: redo se limpia
+    assert not u.can_redo()
+
+
+def test_recipe_undo_independent_from_image_history():
+    from app.ops import ImageHistory
+    from app.recipe_undo import RecipeUndo
+    ih, ru = ImageHistory(), RecipeUndo()
+    ih.push(_img())
+    ru.push({"grain": 5.0})
+    assert ih.undo(_img()) is not None and ru.undo() == ({"grain": 5.0}, "")
+
+
+def test_trakk_roundtrip(tmp_path):
+    from app import trakk
+    from app.presets import Preset
+    src = _img()
+    preset = Preset(name="t", method="floyd", grain=30.0)
+    morph_img = _img(16, 16, (10, 200, 90))
+    p = trakk.save_project(
+        tmp_path / "job.trakk", src=src, preset_dict=preset.to_dict(),
+        preset_name="t", src_name="job",
+        envelopes={"grain": [[0.0, 1.0], [1.0, 0.5]]},
+        morph=[{"img": morph_img, "name": "b.png", "fx": 50.0, "fy": 50.0,
+                "zoom": 1.0, "repeat": 2}],
+        clip_ref={"path": "C:/nope/clip.mp4", "start": 0, "end": -1})
+    back = trakk.load_project(p)
+    assert list(back["src"].getdata()) == list(src.getdata())
+    assert Preset.from_dict(back["preset_dict"]).grain == 30.0
+    assert back["preset_name"] == "t" and back["src_name"] == "job"
+    assert back["envelopes"] == {"grain": [[0.0, 1.0], [1.0, 0.5]]}
+    assert len(back["morph"]) == 1 and back["morph"][0]["repeat"] == 2
+    assert list(back["morph"][0]["img"].getdata()) == list(morph_img.getdata())
+    assert back["clip_ref"]["path"] == "C:/nope/clip.mp4"
+    assert back["warnings"] == []
+
+
+def test_trakk_missing_morph_warns_not_fails(tmp_path):
+    import zipfile
+    from app import trakk
+    p = trakk.save_project(tmp_path / "m.trakk", src=_img(),
+                           preset_dict={"method": "floyd"})
+    # Romper el zip: quitar el morph del json es válido (lista vacía)...
+    back = trakk.load_project(p)
+    assert back["warnings"] == [] and back["preset_dict"]["method"] == "floyd"
+    # ...y un morph declarado sin png avisa en vez de romper.
+    import io
+    import json
+    doc = json.loads(zipfile.ZipFile(p).read("project.json").decode())
+    doc["morph"] = [{"file": "morph_0.png", "name": "ghost",
+                     "fx": 50.0, "fy": 50.0, "zoom": 1.0, "repeat": 1}]
+    with zipfile.ZipFile(tmp_path / "g.trakk", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("project.json", json.dumps(doc))
+        buf = io.BytesIO()
+        _img().save(buf, format="PNG")
+        z.writestr("source.png", buf.getvalue())
+    back2 = trakk.load_project(tmp_path / "g.trakk")
+    assert back2["morph"] == [] and len(back2["warnings"]) == 1
+
+
+def test_trakk_corrupt_raises(tmp_path):
+    import pytest
+    from app import trakk
+    bad = tmp_path / "bad.trakk"
+    bad.write_bytes(b"not a zip")
+    with pytest.raises(ValueError):
+        trakk.load_project(bad)
+    with pytest.raises(FileNotFoundError):
+        trakk.load_project(tmp_path / "nope.trakk")
