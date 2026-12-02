@@ -580,7 +580,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
   motor Water+Oil aterrizado. MOTION: FPS + Length siempre a la vista
   (Frames solo en dissolve/morph).
 
-## A11y Fase E (v2.17, dic-2026)
+## A11y Fase E (v2.17, dic-2026; fix E3 en v2.17.1)
 
 ```
 .venv\Scripts\python.exe -m pytest tests/test_ui_a11y.py -q -p no:cacheprovider --no-cov
@@ -593,6 +593,8 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 - E2: canvas con foco: `+`/`-` zoom, `0` fit, flechas pan.
 - E3: atajo `P` play/pausa (editable, sin secuestrar tecleo en campos
   de texto); con `TRAKKART_REDUCED_MOTION=1` Animate arranca en pausa.
+  v2.17.1: el pin del campo editable es determinista (mock de
+  `focusWidget`; la ventana de tests no se muestra en offscreen).
 - E4: aviso fotosensible en MOTION con phase/hue/both/mix a ≥30fps
   (solo informa, nunca limita).
 - E5: `tools/audit_contrast.py` pinea los 14 pares del tema único
@@ -603,7 +605,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 
 1. `run.bat` opens without traceback (offscreen in CI: `QT_QPA_PLATFORM=offscreen`).
 2. Open PNG/JPG → single-canvas preview updates when moving threshold/pixel/method/palette/brightness/ratio. Hold "Hold to compare" (or Space) shows ORIGINAL; release returns to result. CUSTOM PALETTE loads named palettes as editable swatches (dirty shows "(Custom)"); 🎲 generates harmonious ramps.
-2b. VIDEO mode: animated preview plays (Draft 720p default); switching to Full (doc) re-renders bigger; FPS change does NOT re-render (only retimes).
+2b. VIDEO mode: animated preview plays (Draft 720p default); switching to Full (doc) re-renders bigger; FPS change does NOT re-render (only retimes). `P` toggles play/pause (editable); typing `P` in a text field does NOT toggle. Canvas keys: `+`/`-` zoom, `0` fit, arrows pan. Risky combo (phase/hue/both/mix ≥30fps) shows the photosensitivity line in MOTION.
 3. Preset saves, reloads and applies sliders (incl. grade/texture/glitch + canvas W/H + anim).
 3b. CANVAS → ratio presets fill W/H; typing W/H flips Ratio to Custom. "Adjust crop..." opens the visual editor (frame + grid, drag pans, wheel zooms, Rotate/Reset/ratio/mode incl. Custom with free frame); Done applies, Cancel keeps values.
 4. Export dialog generates `<base>.png|jpg|webp` at the canvas W×H + optional `*_thumb1080p`, `*_vector.svg`, `*_gif.gif`, `*_vid.mp4`, `*_metadata.json` in the chosen folder (no size spin: size comes from CANVAS). MP4 defaults to 1080p (selector: Canvas/1080p/720p); the animation line shows the live VIDEO mode + honest `~MB` estimate.
