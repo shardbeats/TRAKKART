@@ -1218,7 +1218,7 @@ there. No code-signing cert: ships unsigned + SmartScreen note.
   QThread + Spotify 9:16 + iconos + todo lo 2.8–2.15); después se vuelve
   a releases pequeños normales. No adelantar al 10 dic.
 - Contenido: `[2.15.0]` = Spotify 9:16 exacto + fix iconos ventana/acceso
-  directo (`tests/test_window_icon.py`). `main` ya va en `2.17.0`
+  directo (`tests/test_window_icon.py`). `main` ya va en `2.17.1`
   (LIQUID mergeado dic-2026); el tag sale de `main`. GPL-3.0-only.
 - Dry-run en curso (27 nov): `build_portable.py --full-tests` +
   `build_installer.py` + smoke local + `FFMPEG-BUILD-INFO.txt`.

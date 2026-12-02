@@ -2,6 +2,11 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.17.1] (sin publicar) — E3 focus-guard determinista
+- v2.17.1: pin de `video_playpause` en campo editable determinista
+  (mock de `focusWidget`; la ventana de tests nunca se muestra y el
+  foco real no prende en offscreen). Sin cambio de producto.
+
 ## [2.17.0] (sin publicar) — Relicense to GPL-3.0-only + LIQUID effects (v2.16) + Water+Oil method & timeline (v2.17)
 - v2.17: Fase E de a11y (roadmap §12, con GO del dueño dic-2026): E1
   nombres accesibles en builders/transporte/canvas, E2 canvas por
