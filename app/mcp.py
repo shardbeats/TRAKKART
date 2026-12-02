@@ -227,6 +227,11 @@ def handle(msg: dict):
 
 def run_mcp(stdin=None, stdout=None) -> int:
     """Serve JSON-RPC on stdin/stdout until EOF. Returns exit code."""
+    try:
+        from app.accelerate import ensure_numba_cache_dir
+        ensure_numba_cache_dir()
+    except Exception:  # noqa: BLE001
+        pass
     inp = stdin or sys.stdin
     out = stdout or sys.stdout
     for line in inp:

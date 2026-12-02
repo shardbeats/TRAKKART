@@ -73,6 +73,11 @@ def _single(src: Path, dst: Path, preset) -> dict:
 
 def run_cli(argv: list[str] | None = None) -> int:
     """Entry point (no Qt import anywhere on this path). Returns exit code."""
+    try:
+        from app.accelerate import ensure_numba_cache_dir
+        ensure_numba_cache_dir()
+    except Exception:  # noqa: BLE001
+        pass
     args = build_parser().parse_args(argv)
     # Frozen-safe: seed bundled presets/palettes like MainWindow does, so
     # --cli works on a fresh machine before the GUI ever runs (empty data dir

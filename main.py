@@ -48,6 +48,11 @@ def install_crash_hook(log_path):
 
 
 def main() -> int:
+    try:
+        from app.accelerate import ensure_numba_cache_dir
+        ensure_numba_cache_dir()
+    except Exception:  # noqa: BLE001
+        pass
     if "--mcp" in sys.argv[1:]:
         # MCP stdio server (v2.x #9): JSON-RPC over stdin/stdout, no Qt,
         # no network — same headless contract as --cli (see docs/MCP_SPEC.md).
