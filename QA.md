@@ -281,13 +281,15 @@ was read-only): it is the sacred total for every MOTION mode.
 Particle (dissolve/morph): editing Length solves the Hold needed
 (clamped 0–3s, honest short-message when unreachable); dragging Hold
 still adds time and Length follows. Rest (phase/hue/both/glitch/mix):
-editing Length sets n = Length x FPS (capped at 256f, honest message);
-FPS changes keep the seconds and only gain/lose frames (quality).
+editing Length sets n = Length x FPS (capped at 900f, honest message,
+FPS never lowered); FPS changes keep the seconds and only gain/lose
+frames (quality).
 `dissolve_length` stays in presets for compat but is ignored; no new
 preset fields — Length derives from Frames/FPS/Hold. Holds only
-shrink against the output cap (256 GIF/preview, 3600 MP4 streaming);
-transitions always win. Non-particle MP4 over 256f stays capped
-(streaming that path is future work).
+shrink against the output cap (900 GIF list/preview, 3600 MP4
+streaming); transitions always win. Non-particle MP4 over the GIF cap
+streams forward-only (no ping-pong expansion, long-clip precedent);
+MP4-only over the RAM budget skips the list entirely.
 
 ## Social delivery (R1+R2, Spotify Canvas shaped)
 
@@ -318,7 +320,7 @@ Unit-covered, no new Gherkin scenarios (gates stay 52).
 `estimate_gif(n_trans, w, h, n_hold_forms)` = transitions at full
 cost + 1f per still form (Pillow merges identical holds; measured
 114f→1f). Migrated: duration label (mirrored ping-pong no longer doubles),
-dialog (256f plan once for GIF+WebP) and `_estimate_bytes`
+dialog (900f plan once for GIF+WebP) and `_estimate_bytes`
 (extra gif_trans/gif_forms, default = old shape for batch).
 
 ## Ink separations (R9)

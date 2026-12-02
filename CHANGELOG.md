@@ -2,6 +2,14 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.18.0] (sin publicar) — Length 15s con tracks independientes
+- v2.18.0: GIF y MP4 llegan a 15s a 60fps sin afectarse: `GIF_LIST_MAX=900`
+  (lista), MP4 por streaming cuando excede (O(1) RAM, forward-only sin
+  ping-pong). El engine GIF da error honesto por formato en vez de
+  recortar (nunca se baja FPS); la UI admite Frames hasta 900 y los
+  mensajes capped nombran Length (no "lower FPS"). Dissolve/morph
+  conservan su tope 256 (follow-up). Pines en `tests/test_gif.py`.
+
 ## [2.17.2] (sin publicar) — GIF a tamaño canvas
 - v2.17.2: GIF/WebP/APNG salen al tamaño del canvas (diálogo lo promete):
   el engine encuadraba el cover sobre la imagen ya reducida (un pano
