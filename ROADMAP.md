@@ -162,6 +162,7 @@ Root cause of the WhatsApp bug: `Path("")` == `Path(".")` -> `is_dir()` True + u
 - [x] Free Custom canvas (editor-style): `Custom` ratio + free W×H (presets refill W/H, typing flips to Custom); `cover/contain/stretch/blur` honor free aspect; old presets migrate via `ratio+export_size`.
 - [x] Single doc + single anim: CANVAS owns size, VIDEO owns animation (no duplicated size/GIF controls in dialogs).
 - [x] Project + recipe undo: offline `.trakk` bundle (image + full recipe + envelopes + morph-chain + clip-ref, missing media warns); light recipe stack (Ctrl+Shift+Z/Y, drag = one step, image undo separate).
+- [x] Crash recovery: silent 60s autosave to `recovery.trakk` (atomic tmp+replace, clean close deletes it); a leftover at startup offers to recover.
 - [x] Grille `every=2` crash fixed (mixed bool+list fancy index).
 - [x] Refactor: `main_window` 1686→~700 lines (8 controllers + assembly + menus); `FIELDS` preset schema; `BINDINGS` widget table; `RenderSpec` single ~40-param dataclass; unified exporter writer (legacy kept byte-identical). 281 tests, 38/38 Gherkin, gates 5/5.
 

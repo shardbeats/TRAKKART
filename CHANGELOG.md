@@ -6,6 +6,9 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 - Proyecto `.trakk` (ZIP offline: imagen + receta + envelopes + chain +
   clip-ref; faltantes avisan) + undo ligero de receta (Ctrl+Shift+Z/Y,
   un drag = un paso; undo de imagen intacto).
+- Recovery: autoguardado silencioso cada 60s a `recovery.trakk`
+  (atómico); el cierre limpio lo borra y un resto al arrancar ofrece
+  recuperar.
 - Warmup: el arranque pre-compila los kernels numba (ED + hue) en un hilo
   de fondo silencioso; la primera preview ED/hue ya no se congela (~0.4s).
 - Stage cache (solo preview): la base pre-stack se cachea por contenido;

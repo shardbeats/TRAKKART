@@ -293,7 +293,10 @@ never Qt (full spec: `docs/MCP_SPEC.md`).
 - **Backup:** in Settings, Export…/Import… save or restore the whole
   config `.json`.
 - **Session:** by default it reopens your last image and preset on launch
-  (disable in Settings).
+  (disable in Settings). Every 60s the open document autosaves to
+  `recovery.trakk` (silent, atomic); a clean close deletes it, so if it
+  exists at startup the last session crashed and TRAKKART offers to
+  recover it.
 - **Project (.trakk):** File → Save/Open project stores the image +
   full recipe + envelopes + morph-chain + clip reference in one offline
   `.trakk` bundle. A missing clip/morph file loads the rest with an

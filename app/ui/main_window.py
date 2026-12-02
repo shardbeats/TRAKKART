@@ -238,7 +238,30 @@ class MainWindow(QMainWindow):
             _ww()
         except Exception:  # noqa: BLE001
             pass
+        try:
+            from app.ui import project_flow as _pf
+
+            _pf.maybe_recover_crash(self)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from PySide6.QtCore import QTimer as _QTimer
+
+            self._autosave_timer = _QTimer(self)
+            self._autosave_timer.timeout.connect(self._autosave_tick)
+            self._autosave_timer.start(60_000)
+        except Exception:  # noqa: BLE001
+            pass
         self._maybe_first_run()
+
+    def _autosave_tick(self) -> None:
+        """Autoguardado periódico a recovery.trakk (silencioso)."""
+        try:
+            from app.ui import project_flow as _pf
+
+            _pf.autosave_now(self)
+        except Exception:  # noqa: BLE001
+            pass
 
     def closeEvent(self, event) -> None:  # noqa: N802
         """Deterministic cleanup: no orphan timers/slots after closing.
@@ -256,6 +279,10 @@ class MainWindow(QMainWindow):
             pass
         try:
             self._clip_timer.stop()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self._autosave_timer.stop()
         except Exception:  # noqa: BLE001
             pass
         self._batch_cancel[0] = True

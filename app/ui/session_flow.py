@@ -25,6 +25,12 @@ def remember_image(win, path) -> None:
 def save_on_close(win) -> None:
     """Persist the active preset (and clear a stale image) on close."""
     try:
+        from app.ui import project_flow as _pf
+
+        _pf.clear_autosave()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         from app.export_prefs import load_prefs, save_prefs
 
         prefs = load_prefs(getattr(win, "_prefs_path", None))
