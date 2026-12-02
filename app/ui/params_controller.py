@@ -806,15 +806,24 @@ def build_params(win):
 
 
 def apply_preset(win, name: str) -> None:
-    from app.palette_library import palette_colors
     from app.presets import load_preset
 
     try:
         p = load_preset(name)
     except Exception:
         return
-    # Auto -> concrete: old/hand-made presets without W/H inherit ratio+export_size.
+    apply_preset_obj(win, p, name=name)
+
+
+def apply_preset_obj(win, p, name: str | None = None) -> None:
+    """Aplica un objeto Preset a los widgets (undo de receta / .trakk).
+
+    Igual que `apply_preset` pero sin cargar por nombre. El combo solo
+    cambia si el nombre existe en la lista (con señales bloqueadas:
+    no re-dispara la carga); si no, la receta se aplica igual.
+    """
     from app.canvas import doc_dimensions
+    from app.palette_library import palette_colors
 
     cw, ch = doc_dimensions(p.ratio, p.export_size,
                             int(getattr(p, "canvas_w", 0) or 0),
@@ -876,9 +885,13 @@ def apply_preset(win, name: str) -> None:
     sync_anim_ui(win)
     win._sync_duration_ui()
     sync_method_widgets(win)  # setters block signals: refresh ED/CMYK gating
-    if win.cmb_preset.findText(name) < 0:
-        win.refresh_presets()
-    win.cmb_preset.setCurrentText(name)
+    if name is not None:
+        if win.cmb_preset.findText(name) < 0:
+            win.refresh_presets()
+        if win.cmb_preset.findText(name) >= 0:
+            win.cmb_preset.blockSignals(True)
+            win.cmb_preset.setCurrentText(name)
+            win.cmb_preset.blockSignals(False)
     win.refresh()
 
 

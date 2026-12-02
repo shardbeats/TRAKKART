@@ -88,6 +88,21 @@ def test_trakk_missing_morph_warns_not_fails(tmp_path):
     assert back2["morph"] == [] and len(back2["warnings"]) == 1
 
 
+def test_recipe_undo_ui_roundtrip(window):
+    from app.presets import Preset
+    window.refresh()
+    before = window.current_params().to_dict()
+    changed = dict(before)
+    changed["grain"] = float(before.get("grain", 0.0)) + 30.0
+    window._last_recipe_t -= 5.0  # fuera de la ventana: paso discreto
+    window._apply_preset_obj(Preset.from_dict(changed))
+    assert window._recipe_undo.can_undo()
+    window.undo_recipe()
+    assert window.current_params().to_dict() == before
+    window.redo_recipe()
+    assert window.current_params().to_dict()["grain"] == changed["grain"]
+
+
 def test_trakk_corrupt_raises(tmp_path):
     import pytest
     from app import trakk

@@ -294,6 +294,10 @@ never Qt (full spec: `docs/MCP_SPEC.md`).
   config `.json`.
 - **Session:** by default it reopens your last image and preset on launch
   (disable in Settings).
+- **Project (.trakk):** File → Save/Open project stores the image +
+  full recipe + envelopes + morph-chain + clip reference in one offline
+  `.trakk` bundle. A missing clip/morph file loads the rest with an
+  honest note instead of an error.
 
 ## Color confidence (daltonism + contrast + Lospec)
 
@@ -325,6 +329,8 @@ and MP4. Nothing to install, nothing to pick.
 ## Editing the image
 
 - **Undo/Redo:** Edit → Undo (Ctrl+Z) / Redo (Ctrl+Y), 20 levels.
+  Recipe (slider) changes have their own light stack: Edit → Undo/Redo
+  recipe change (Ctrl+Shift+Z / Ctrl+Shift+Y). A slider drag is one step.
 - **Compare:** hold Space or *Hold to compare* to see the ORIGINAL.
 - **Zoom:** Ctrl+= / Ctrl+- / Ctrl+0 (fit) / Ctrl+1 (100%). The canvas
   fits to the available area by default; wheel zooms at the cursor and
@@ -345,6 +351,7 @@ and MP4. Nothing to install, nothing to pick.
 | Open / Export / Quick export | Ctrl+O / Ctrl+Shift+S / Ctrl+S |
 | Batch | Ctrl+B |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
+| Undo / Redo recipe | Ctrl+Shift+Z / Ctrl+Shift+Y |
 | Surprise me | Ctrl+R |
 | Copy result / Paste | Ctrl+C / Ctrl+V |
 | Refresh / Previous-next method | F5 / Alt+Left / Alt+Right |

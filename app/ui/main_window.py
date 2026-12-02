@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (  # noqa: F401 (QMessageBox: test seam, see note 
 from app.adjust import Adjust
 from app.history import HistoryStore
 from app.ops import ImageHistory
+from app.recipe_undo import RecipeUndo
 from app.paths import get_db_path, get_out_dir, get_presets_dir
 from app.presets import Preset, ensure_bundled
 # NOTE: QMessageBox/BatchDialog stay imported (no direct use below) because
@@ -44,6 +45,11 @@ class MainWindow(QMainWindow):
         self.src_name: str = "trakkart_cover"
         self.result: Image.Image | None = None
         self.history = ImageHistory()
+        # -- recipe undo (light param stack, cap 50; image undo is separate) --
+        self._recipe_undo = RecipeUndo()
+        self._last_recipe: dict | None = None
+        self._last_recipe_name: str = ""
+        self._last_recipe_t: float = 0.0
         self.crop_fx = 50.0
         self.crop_fy = 50.0
         self.crop_zoom = 1.0
@@ -530,6 +536,10 @@ class MainWindow(QMainWindow):
         return self.current_params().to_render_kwargs()
 
     def refresh(self) -> None:
+        try:
+            self._note_recipe()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from app.ui import clip_controller as _cc
 
@@ -1052,6 +1062,108 @@ class MainWindow(QMainWindow):
         from app.ui import params_controller as _par
 
         _par.apply_preset(self, name)
+
+    def _apply_preset_obj(self, preset, name: str | None = None) -> None:
+        """Aplica un Preset ya construido (undo de receta / .trakk)."""
+        from app.ui import params_controller as _par
+
+        _par.apply_preset_obj(self, preset, name=name)
+
+    # -- recipe undo (light param stack; image undo lives in image_flow) --
+    def _note_recipe(self) -> None:
+        """Snapshot la receta en el undo (coalescencia 2s: un drag = un paso)."""
+        import time
+
+        if getattr(self, "_applying_recipe", False):
+            return  # el propio undo/redo/load aplica: no versionar eso
+        if self.src is None:
+            return
+        cur = self.current_params().to_dict()
+        try:
+            name = str(self.cmb_preset.currentText())
+        except Exception:  # noqa: BLE001
+            name = ""
+        if self._last_recipe is not None and self._last_recipe == cur:
+            return
+        now = time.monotonic()
+        if self._last_recipe is not None and now - self._last_recipe_t < 2.0:
+            return  # dentro del drag: se conserva el pre-drag en last
+        if self._last_recipe is not None:
+            self._recipe_undo.push(self._last_recipe, getattr(self, "_last_recipe_name", ""))
+        self._last_recipe = cur
+        self._last_recipe_name = name
+        self._last_recipe_t = now
+
+    def _apply_recipe_state(self, state: dict, name: str) -> None:
+        from app.presets import Preset
+
+        self._applying_recipe = True
+        try:
+            self._apply_preset_obj(Preset.from_dict(state), name=name or None)
+        finally:
+            self._applying_recipe = False
+        self._last_recipe = self.current_params().to_dict()
+        try:
+            self._last_recipe_name = str(self.cmb_preset.currentText())
+        except Exception:  # noqa: BLE001
+            self._last_recipe_name = ""
+        import time
+
+        self._last_recipe_t = time.monotonic()
+
+    def undo_recipe(self) -> None:
+        """Deshace el último cambio de receta (Ctrl+Shift+Z)."""
+        try:
+            cur = self.current_params().to_dict()
+            name = str(self.cmb_preset.currentText())
+        except Exception:  # noqa: BLE001
+            return
+        try:
+            got = self._recipe_undo.undo(cur, name)
+        except Exception:  # noqa: BLE001
+            return
+        if got is None:
+            self._status("Nothing to undo (recipe)")
+            return
+        state, nm = got
+        try:
+            self._apply_recipe_state(state, nm)
+        except Exception:  # noqa: BLE001
+            return
+        self._status("Undone recipe change (Ctrl+Shift+Y to redo)")
+
+    def redo_recipe(self) -> None:
+        """Rehace el cambio de receta (Ctrl+Shift+Y)."""
+        try:
+            cur = self.current_params().to_dict()
+            name = str(self.cmb_preset.currentText())
+        except Exception:  # noqa: BLE001
+            return
+        try:
+            got = self._recipe_undo.redo(cur, name)
+        except Exception:  # noqa: BLE001
+            return
+        if got is None:
+            self._status("Nothing to redo (recipe)")
+            return
+        state, nm = got
+        try:
+            self._apply_recipe_state(state, nm)
+        except Exception:  # noqa: BLE001
+            return
+        self._status("Redone recipe change")
+
+    def save_project_dialog(self) -> None:
+        """Guarda el proyecto (.trakk): imagen + receta + sesión."""
+        from app.ui import project_flow as _pf
+
+        _pf.save_project_dialog(self)
+
+    def open_project_dialog(self) -> None:
+        """Abre un proyecto (.trakk) guardado."""
+        from app.ui import project_flow as _pf
+
+        _pf.open_project_dialog(self)
 
     def _sync_crop_label(self) -> None:
         from app.ui import image_flow as _im

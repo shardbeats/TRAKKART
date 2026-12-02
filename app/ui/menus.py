@@ -56,6 +56,12 @@ def build_menus(win) -> None:
          "", "Import a short MP4/GIF/WebP clip (session-only, ≤120f)")
     _act(win, m_file, "Close clip", win.close_clip,
          "", "Drop the session clip (stills untouched)")
+    _act(win, m_file, "Save project (.trakk)...", win.save_project_dialog,
+         "", "Save image + recipe + session as a .trakk bundle (offline)",
+         action_id="file_project_save")
+    _act(win, m_file, "Open project (.trakk)...", win.open_project_dialog,
+         "", "Open a .trakk bundle (offline)",
+         action_id="file_project_open")
     m_recent = m_file.addMenu("Open recent")
     m_recent.aboutToShow.connect(lambda: _refresh_recent(win, m_recent))
     m_file.addSeparator()
@@ -95,6 +101,10 @@ def build_menus(win) -> None:
          "", "Undo the last image op", action_id="edit_undo")
     _act(win, m_edit, "Redo", win.redo_image,
          "", "Redo the last undone op", action_id="edit_redo")
+    _act(win, m_edit, "Undo recipe change", win.undo_recipe,
+         "", "Undo the last recipe (slider) change", action_id="edit_recipe_undo")
+    _act(win, m_edit, "Redo recipe change", win.redo_recipe,
+         "", "Redo the last undone recipe change", action_id="edit_recipe_redo")
     _act(win, m_edit, "Surprise me", win.surprise_me,
          "", "Randomize method/palette/params (fresh chaos seed)", action_id="edit_randomize")
     m_edit.addSeparator()

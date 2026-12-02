@@ -2,7 +2,10 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba
+## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Proyecto `.trakk` (ZIP offline: imagen + receta + envelopes + chain +
+  clip-ref; faltantes avisan) + undo ligero de receta (Ctrl+Shift+Z/Y,
+  un drag = un paso; undo de imagen intacto).
 - Warmup: el arranque pre-compila los kernels numba (ED + hue) en un hilo
   de fondo silencioso; la primera preview ED/hue ya no se congela (~0.4s).
 - Stage cache (solo preview): la base pre-stack se cachea por contenido;
