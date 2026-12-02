@@ -410,6 +410,10 @@ with your `data` folder.
 - **Something broke:** every failure writes a numbered report
   (`[E0007]`: what you did + full technical detail) to `trakkart.log`,
   and the app shows a plain-language hint plus that code instead of
-  the raw error. Help → *Copy last error report* copies the whole
+  the raw error. Each report carries an environment block (`platform`,
+  `python`, `frozen`, `numba` present/missing, `cpus`), so a bug can
+  be diagnosed without follow-up questions; a native crash also leaves
+  a `faulthandler` traceback (enabled at every startup: GUI, `--cli`,
+  `--mcp`). Help → *Copy last error report* copies the whole
   report — paste it when reporting the bug (Help → *Show logs folder*
   reveals the file; Help → *About* shows the exact version).

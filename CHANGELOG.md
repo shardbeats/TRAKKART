@@ -17,6 +17,10 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   definida por el usuario manda.
 - Stage cache (solo preview): la base pre-stack se cachea por contenido;
   tocar solo el final de la pila reaplica sin redither. Export intacto.
+- Diagnóstico: `faulthandler` activo en los tres arranques (GUI, `--cli`,
+  `--mcp`, stdlib sin I/O); cada error report trae bloque de entorno
+  (`platform`, `python`, `frozen`, `numba` present/missing sin importar
+  numba, `cpus`).
 - v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,
   canvas 576×1024 y loop 5s (Length sagrado por modo) sin tocar receta,
   presets ni diálogo. Pin en `tests/test_ui_video.py`.

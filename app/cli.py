@@ -76,6 +76,8 @@ def run_cli(argv: list[str] | None = None) -> int:
     try:
         from app.accelerate import ensure_numba_cache_dir
         ensure_numba_cache_dir()
+        from app.log import ensure_faulthandler
+        ensure_faulthandler()
     except Exception:  # noqa: BLE001
         pass
     args = build_parser().parse_args(argv)
