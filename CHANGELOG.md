@@ -11,6 +11,10 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   recuperar.
 - Warmup: el arranque pre-compila los kernels numba (ED + hue) en un hilo
   de fondo silencioso; la primera preview ED/hue ya no se congela (~0.4s).
+- Caché numba persistente: `NUMBA_CACHE_DIR` apunta al data dir
+  (`<data>/numba_cache`, escribible en instalado y portable); la
+  compilación ED/hue se reusa entre arranques. `NUMBA_CACHE_DIR`
+  definida por el usuario manda.
 - Stage cache (solo preview): la base pre-stack se cachea por contenido;
   tocar solo el final de la pila reaplica sin redither. Export intacto.
 - v2.20.0: botón `Spotify 9:16` one-click en Document: ratio 9:16,

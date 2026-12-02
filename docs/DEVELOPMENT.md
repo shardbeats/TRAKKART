@@ -27,6 +27,7 @@ app/dither.py            :: 21 ordered + 13 ED + hilbert + cmyk/ascii/edges/moti
 app/kernels.py           :: error-diffusion kernels + Hilbert order/diffusion
 app/ordered_maps.py      :: ordered threshold maps (bayer/cross/bluenoise/halftone/...)
 app/accelerate.py        :: optional numba backend (bit-identical output, falls back to numpy)
+                             :: caché en disco vía NUMBA_CACHE_DIR -> <data dir>/numba_cache (la del usuario manda)
 app/adjust.py            :: brightness / contrast / saturation / midtones / highlights
 app/canvas.py            :: ratios + free Custom W×H + cover/contain/stretch/blur
 app/fx.py                :: pre/post fx + replace-color + custom palette
