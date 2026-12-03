@@ -40,7 +40,28 @@ _GPU_MAPS: dict[str, tuple[int, float | None]] = {
 }
 
 _LOCAL = threading.local()
-_LUT_CACHE: dict[tuple, np.ndarray] = {}
+_LUT_CACHE = None
+_LUT_CACHE_MAX = 8
+_LUT_CACHE_LOCK = threading.Lock()
+
+
+def _lut_cache():
+    """La LUT tras la fachada coherente (tope 8, claves mapa+dims+motif)."""
+    global _LUT_CACHE
+    with _LUT_CACHE_LOCK:
+        if _LUT_CACHE is None:
+            from app.services.render_service import PreviewCache
+
+            _LUT_CACHE = PreviewCache(_LUT_CACHE_MAX)
+        return _LUT_CACHE
+
+
+def clear_lut_cache() -> None:
+    """Vacía la caché LUT (la usa `clear_preview_caches`)."""
+    with _LUT_CACHE_LOCK:
+        cache = _LUT_CACHE
+    if cache is not None:
+        cache.clear()
 
 
 def _dummy_tex(unit_size: tuple[int, int], components: int):
@@ -140,16 +161,14 @@ def _lut_mask(map_name: str, w: int, h: int, motif) -> np.ndarray:
 
     mkey = json.dumps(normalize_config(motif), sort_keys=True) if motif else ""
     key = (map_name, w, h, mkey)
-    hit = _LUT_CACHE.get(key)
+    cache = _lut_cache()
+    hit = cache.get(key)
     if hit is not None:
         return hit
     spread = float(np.clip(255.0 - abs(128.0 - 127.5) * 2.0, 32.0, 255.0))
     bias = threshold_bias(map_name, h, w, 128.0, 0, motif=motif)
     mask = ((bias / spread + 0.5) * 255.0).astype("f4")
-    if len(_LUT_CACHE) >= 8:
-        _LUT_CACHE.pop(next(iter(_LUT_CACHE)))
-    _LUT_CACHE[key] = mask
-    return mask
+    return cache.put(key, mask)
 
 
 def _dither_pass(graded: Image.Image, k: dict, palette) -> Image.Image:
@@ -396,4 +415,4 @@ def render_kwargs_or_cpu(img: Image.Image, kwargs: dict,
 
 __all__ = ["available", "render_kwargs_or_cpu", "render_proxy_or_cpu",
            "render_full_or_cpu", "render_proxy_kwargs", "render_full_kwargs",
-           "supports"]
+           "supports", "clear_lut_cache"]

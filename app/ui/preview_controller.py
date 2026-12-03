@@ -27,28 +27,21 @@ def preview_max_side(win) -> int:
 
 
 def _full_dims(preset, src) -> tuple[int, int]:
-    """Dimensions of the full (non-proxy) render, without rendering it."""
-    from app.canvas import crop_box_for, resolve_frame
+    """Dims del full sin renderizar: delega al pipeline (`full_render_dims`).
+
+    Misma cuenta y redondeos que `to_canvas`, incluido el tope de
+    documento en contain (antes sobreestimaba el canvas natural).
+    """
+    from app.services.render_service import full_render_dims
 
     w, h = src.size
-    cw = int(getattr(preset, "canvas_w", 0) or 0)
-    ch = int(getattr(preset, "canvas_h", 0) or 0)
-    mode = str(getattr(preset, "crop_mode", "cover") or "cover")
-    if mode == "cover":
-        _x, _y, bw, bh = crop_box_for(
-            w, h, preset.ratio, float(preset.focus_x), float(preset.focus_y),
-            float(preset.crop_zoom), cw, ch)
-        return int(bw), int(bh)
-    long_side = max(w, h)
-    want, _, _ = resolve_frame(preset.ratio, long_side, cw, ch)
-    if mode == "contain":
-        if w / h > want:  # natural padded canvas before the doc cap
-            return w, max(1, round(w / want))
-        return max(1, round(h * want)), h
-    # stretch / blur preserve the source long side
-    if want >= 1:
-        return long_side, max(1, round(long_side / want))
-    return max(1, round(long_side * want)), long_side
+    return full_render_dims(
+        w, h, ratio=preset.ratio,
+        crop_mode=str(getattr(preset, "crop_mode", "cover") or "cover"),
+        focus_x=float(preset.focus_x), focus_y=float(preset.focus_y),
+        crop_zoom=float(preset.crop_zoom),
+        canvas_w=int(getattr(preset, "canvas_w", 0) or 0),
+        canvas_h=int(getattr(preset, "canvas_h", 0) or 0))
 
 
 def document_target(win, preset) -> tuple[int, int] | None:
@@ -100,10 +93,9 @@ def render_still(win) -> None:
 
     if full_preview:
         win.result, backend = _gpu.render_full_or_cpu(win.src, preset)
-        if target is not None and win.result.size != target:
-            from PIL import Image
+        from app.services.render_service import fit_preview_target
 
-            win.result = win.result.resize(target, Image.NEAREST)
+        win.result = fit_preview_target(win.result, target)
         label = f"100% · {'doc' if target else 'full'} · {backend}"
     elif full:
         win.result, backend = _gpu.render_full_or_cpu(win.src, preset)

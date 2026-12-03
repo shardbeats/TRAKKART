@@ -55,22 +55,34 @@ def pil_to_qimage(img: Image.Image):
 
 
 # Entrada unica (clave, QImage): asignacion atomica bajo GIL + lock, sin interleaving.
-_QIMAGE_CACHE_ENTRY = None
+_QIMAGE_CACHE = None
 _QIMAGE_CACHE_LOCK = threading.Lock()
+
+
+def _qimage_cache():
+    """La entrada QImage tras la fachada coherente (1 entrada, por contenido)."""
+    global _QIMAGE_CACHE
+    with _QIMAGE_CACHE_LOCK:
+        if _QIMAGE_CACHE is None:
+            from app.services.render_service import PreviewCache
+
+            _QIMAGE_CACHE = PreviewCache(1)
+        return _QIMAGE_CACHE
+
+
+def clear_qimage_cache() -> None:
+    """Vacía la caché QImage (la usa `clear_preview_caches`)."""
+    with _QIMAGE_CACHE_LOCK:
+        cache = _QIMAGE_CACHE
+    if cache is not None:
+        cache.clear()
 
 
 def _qimage_cache_key(img: Image.Image) -> tuple:
     """Clave por contenido: (size, mode, 256 px muestreados)."""
-    w, h = img.size
-    px = img.load()
-    samples = []
-    for i in range(16):
-        x = int(i * (w - 1) / 15) if w > 1 else 0
-        for j in range(16):
-            y = int(j * (h - 1) / 15) if h > 1 else 0
-            v = px[x, y]
-            samples.append(tuple(v) if isinstance(v, list) else v)
-    return (img.size, img.mode, tuple(samples))
+    from app.services.render_service import content_key
+
+    return content_key(img)
 
 
 def pil_to_qimage_cached(img: Image.Image):
@@ -78,15 +90,13 @@ def pil_to_qimage_cached(img: Image.Image):
 
     El objeto devuelto es compartido y read-only: no mutar (QImage mutable).
     """
-    global _QIMAGE_CACHE_ENTRY
     key = _qimage_cache_key(img)
-    with _QIMAGE_CACHE_LOCK:
-        entry = _QIMAGE_CACHE_ENTRY
-        if entry is not None and key == entry[0]:
-            return entry[1]
-        qimg = pil_to_qimage(img)
-        _QIMAGE_CACHE_ENTRY = (key, qimg)
-        return qimg
+    cache = _qimage_cache()
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    qimg = pil_to_qimage(img)
+    return cache.put(key, qimg)
 
 
 def qimage_to_pil(qimg) -> Image.Image:
@@ -108,4 +118,4 @@ def qimage_to_pil(qimg) -> Image.Image:
     return Image.fromarray(arr)
 
 
-__all__ = ["pil_to_pixmap", "pil_to_qimage", "pil_to_qimage_cached", "qimage_to_pil"]
+__all__ = ["pil_to_pixmap", "pil_to_qimage", "pil_to_qimage_cached", "qimage_to_pil", "clear_qimage_cache"]

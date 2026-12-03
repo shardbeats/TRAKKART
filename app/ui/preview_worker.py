@@ -73,8 +73,9 @@ class PreviewWorker(WorkerBase):
                     from app.pipeline import render as _render
 
                     out = _render(self.src, **self.params)
-                if self.target is not None and out.size != tuple(self.target):
-                    out = out.resize(tuple(self.target), Image.NEAREST)
+                from app.services.render_service import fit_preview_target
+
+                out = fit_preview_target(out, self.target)
             else:
                 from app import gpu as _gpu
 
