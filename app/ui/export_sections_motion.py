@@ -1,0 +1,116 @@
+"""Export dialog — Motion section.
+
+Owns the motion checkboxes (animated GIF, animated WebP, APNG, MP4), the MP4
+size combo and the animation-spec label. The spec itself is edited in VIDEO;
+here it is only shown. ``ExportDialog`` calls ``build_motion_section`` in
+order; layout, texts and defaults are unchanged.
+"""
+
+from __future__ import annotations
+
+
+def build_motion_section(dlg, col, selection, *, mp4: bool = False,
+                         mp4_size: str = "1080p", webp: bool = False,
+                         apng: bool = False, gif_frames: int = 6,
+                         gif_mode: str = "both", gif_fps: int = 8,
+                         gif_pingpong: bool = False) -> None:
+    """Create motion checkboxes + MP4 size row + GIF spec label."""
+    from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel
+
+    from app.ui.dialog_fields import normalize_gif_spec
+    from app.ui.panels.widgets import hlab
+
+    dlg.chk_anim = QCheckBox("Animated GIF")
+    dlg.chk_anim.setChecked(selection.anim)
+    dlg.chk_anim.setToolTip("Animation for socials (Pillow only)")
+    dlg.chk_webp = QCheckBox("Animated WebP")
+    dlg.chk_webp.setChecked(bool(webp))
+    dlg.chk_webp.setToolTip("Same frames as the GIF, ~1/3 the weight, full color (Pillow only)")
+    dlg.chk_apng = QCheckBox("Animated PNG (APNG)")
+    dlg.chk_apng.setChecked(bool(apng))
+    dlg.chk_apng.setToolTip("Same frames as the GIF, full color like WebP (Pillow only; first frame doubles as the still)")
+    from app.video_io import has_video as _has_video
+
+    dlg._video_ok = bool(_has_video())
+    dlg.chk_mp4 = QCheckBox("MP4 video")
+    dlg.chk_mp4.setChecked(bool(mp4))
+    if dlg._video_ok:
+        dlg.chk_mp4.setToolTip("H.264 clip at MP4 size below (video backend present)")
+    else:
+        dlg.chk_mp4.setEnabled(False)
+        dlg.chk_mp4.setToolTip("Settings → Extras → Install video")
+    hlab(col, "Motion:")
+    for chk in (dlg.chk_anim, dlg.chk_webp, dlg.chk_apng, dlg.chk_mp4):
+        col.addWidget(chk)
+    from PySide6.QtWidgets import QComboBox as _Cmb
+
+    from app.gif import MP4_SIZES
+
+    mp4_row = QHBoxLayout()
+    mp4_row.addWidget(QLabel("MP4 size:"))
+    dlg.cmb_mp4_size = _Cmb()
+    dlg.cmb_mp4_size.addItems(list(MP4_SIZES))
+    cur_mp4 = str(mp4_size) if str(mp4_size) in MP4_SIZES else "1080p"
+    dlg.cmb_mp4_size.setCurrentText(cur_mp4)
+    dlg.cmb_mp4_size.setToolTip("MP4 resolution (main image always stays at canvas size). Canvas keeps the doc exact (Spotify-safe with an exact doc like 576×1024); 720p/1080p snap to the nearest exact 9:16 and stay estimates elsewhere.")
+    dlg.cmb_mp4_size.currentTextChanged.connect(dlg._refresh_plan)
+    mp4_row.addWidget(dlg.cmb_mp4_size, 1)
+    col.addLayout(mp4_row)
+    # -- animation: no duplicates (edited only in VIDEO); on/off here --
+    dlg._gif_spec = normalize_gif_spec(gif_frames, gif_mode, gif_fps, gif_pingpong)
+    dlg.lbl_gifspec = QLabel()
+    dlg.lbl_gifspec.setWordWrap(True)
+    dlg.lbl_gifspec.setObjectName("subtitleLabel")
+    col.addWidget(dlg.lbl_gifspec)
+    sync_gifspec_label(dlg)
+
+
+def sync_gifspec_label(dlg) -> None:
+    """Refresh the animation-spec line (shown here, edited in MOTION)."""
+    from app.exporter import _main_dims
+    from app.gif import mode_label
+
+    g = getattr(dlg, "_gif_spec", {})
+    try:
+        w, h = _main_dims(dlg._meta, int(getattr(dlg, "_doc_size", 3000)))
+    except Exception:  # noqa: BLE001
+        s = int(getattr(dlg, "_doc_size", 3000))
+        w, h = s, s
+    m = str(g.get("mode", "both"))
+    extra = ""
+    if m in ("dissolve", "morph") and getattr(dlg, "_preset", None) is not None:
+        try:
+            hold = float(getattr(dlg._preset, "dissolve_hold", 0.0) or 0.0)
+            if hold > 0:
+                extra = f" · Hold {hold:.1f}s/form (GIF capped 256f, MP4 full)"
+        except (TypeError, ValueError):
+            extra = ""
+    dlg.lbl_gifspec.setText(
+        f"Animation: {g.get('frames', 6)}f · {mode_label(m)} ({m}) · "
+        f"{g.get('fps', 8)}fps"
+        f"{' · ping-pong' if g.get('pingpong') else ''} "
+        f"· {w}×{h}px (canvas){extra}. Edit it in MOTION."
+    )
+
+
+def gif_opts(dlg) -> dict:
+    """Live GIF/extra-output flags for the plan and ``options()``."""
+    g = dict(getattr(dlg, "_gif_spec", {}))
+    g["size"] = int(getattr(dlg, "_doc_size", 3000))  # canvas rules the still + GIF
+    g["pingpong"] = bool(g.get("pingpong", False))
+    g["mp4"] = bool(dlg.chk_mp4.isChecked() and dlg._video_ok)
+    g["webp"] = bool(dlg.chk_webp.isChecked())
+    g["apng"] = bool(dlg.chk_apng.isChecked())
+    g["tiff"] = bool(dlg.chk_tiff.isChecked())
+    g["social"] = bool(dlg.chk_social.isChecked())
+    g["sep"] = bool(dlg.chk_sep.isChecked())
+    g["sep_trap"] = bool(dlg.chk_trap.isChecked())
+    g["sp404"] = bool(dlg.chk_sp404.isChecked())
+    try:
+        g["mp4_size"] = str(dlg.cmb_mp4_size.currentText())
+    except Exception:  # noqa: BLE001
+        g["mp4_size"] = "1080p"
+    return g
+
+
+__all__ = ["build_motion_section", "gif_opts", "sync_gifspec_label"]
