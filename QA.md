@@ -71,6 +71,10 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_motors_grid.py -q -p no:cac
 
 6 tests: el diálogo levanta 38 celdas (`METHODS`), `fill_all` las rellena, el clic en una celda aplica el método (`cmb_method` + refresh, sin cerrar) y sin imagen no abre (status honesto).
 
+## Re-arquitectura R0–R4 (dic-2026, cerrada)
+
+Sin cambios de UX ni de píxeles. Dueños tras el cierre: dims → `app/canvas.py::doc_dimensions` (el canvas vivo manda; `Preset.export_size` es propiedad derivada `max(canvas_w, canvas_h)`); export → `app/services/export_service.py::export_full` con firma keyword-only única (`run_export`/`_run_export_sync`/`ExportWorker` en el mismo orden; el tamaño siempre sale del canvas vivo, las prefs nunca guardan tamaño); UI → `MainWindow` fachada fina (184 nombres públicos intactos, cuerpos en `ui/*_controller|flow|assembly` + `ui/panels/`); preview/anim → un solo `to_canvas` + fachada de cachés coherente, redondeos intactos. Puerta de cierre: cero llamadas posicionales a `run_export`/`export_full` (grep), `tests/reference_hashes.json` sin re-bless, suite `not slow` + `tools/fuzz_presets.py --cases 120 --seed 7` + flake8 120, `main==origin/main`.
+
 ## Gates (release)
 
 ```

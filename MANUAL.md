@@ -167,7 +167,8 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
 - **File name:** base for all files (weird characters → `_`).
 - **Folder:** destination; Settings default.
 - **Format/Quality/DPI:** the document CANVAS dictates size; DPI only tags
-  print metadata (pixels never change).
+  print metadata (pixels never change). The size always comes from the
+  live canvas — the dialog never restores a stale size.
 - **Outputs:** grouped as **Stills** (main image, 1080p thumb, vector SVG,
   black vector, social pack, print TIFF, metadata JSON, lossless),
   **Motion** (GIF/WebP/APNG/MP4) and **Print & device** (separations, RISO trap,
