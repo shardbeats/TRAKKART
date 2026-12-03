@@ -270,103 +270,34 @@ class MainWindow(QMainWindow):
         _wa.close_event(self, event)
 
     def _schedule_refresh(self) -> None:
-        """Viewport-aware re-render: full = now, live = debounced, still = F5 only."""
-        from app.viewport import normalize_mode, resolve_interval
+        """Viewport-aware re-render (body in window_preview)."""
+        from app.ui import window_preview as _wp
 
-        mode = normalize_mode(getattr(self, "viewport_mode", "live"))
-        if mode == "still":
-            try:
-                self._preview_timer.stop()  # cancel any pending auto-refresh
-            except Exception:  # noqa: BLE001
-                pass
-            self._status("Still mode: press Refresh (F5) to update")
-            return
-        if mode == "full":
-            self.refresh()
-            return
-        try:
-            fast = bool(self.sender().property("fast"))
-        except Exception:  # noqa: BLE001
-            fast = False
-        interval = int(resolve_interval("live", fast=fast) or 350)
-        try:
-            import os
-
-            if os.environ.get("TRAKKART_REDUCED_MOTION") == "1":
-                interval = max(interval, 700)
-        except Exception:  # noqa: BLE001
-            pass
-        if not self._preview_timer.isActive():
-            self._preview_timer.setInterval(interval)
-            self._preview_timer.start()
+        _wp.schedule_refresh(self)
 
     def _on_preview_resized(self) -> None:
-        """Canvas grew/shrank: re-render only when the adaptive side changes."""
-        if self.src is None or getattr(self, "_full_preview", False):
-            return
-        if (getattr(self, "_export_worker", None) is not None
-                or getattr(self, "_batch_worker", None) is not None):
-            return  # never steal the status while a background job runs
-        last = getattr(self, "_last_preview_side", None)
-        if last is None:
-            return  # first render has not happened yet
-        from app.ui.preview_controller import preview_max_side
+        """Adaptive resize guard (body in window_preview)."""
+        from app.ui import window_preview as _wp
 
-        if preview_max_side(self) == last:
-            return
-        from app.viewport import normalize_mode
-
-        if normalize_mode(getattr(self, "viewport_mode", "live")) == "full":
-            return
-        self._schedule_refresh()
+        _wp.on_preview_resized(self)
 
     def set_viewport_mode(self, mode: str) -> None:
-        from app.viewport import mode_label, normalize_mode
+        """Viewport mode switch (body in window_preview)."""
+        from app.ui import window_preview as _wp
 
-        self._full_preview = False
-        self.viewport_mode = normalize_mode(mode)
-        for m in ("full", "live", "still"):
-            try:
-                getattr(self, f"_act_viewport_{m}").setChecked(m == self.viewport_mode)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
-            self.lbl_viewport.setText(f"Viewport: {mode_label(self.viewport_mode)}")
-        except Exception:  # noqa: BLE001
-            pass
-        self._status(f"Viewport: {mode_label(self.viewport_mode)}")
-        if self.viewport_mode in ("full", "live"):
-            self.refresh()
+        _wp.set_viewport_mode(self, mode)
 
     def show_tutorial(self, manual: bool = False) -> None:
-        from app.tutorial import ensure_samples, mark_seen
-        from app.ui.tutorial_dialog import TutorialDialog
+        """First-run tour dialog (body in window_dialogs)."""
+        from app.ui import window_dialogs as _wd
 
-        try:
-            ensure_samples()
-        except Exception:  # noqa: BLE001
-            pass
-        dlg = TutorialDialog(parent=self)
-        dlg.exec()
-        try:
-            mark_seen()
-        except Exception:  # noqa: BLE001
-            pass
-        if manual:
-            self._status("Quick tour done")
+        _wd.show_tutorial(self, manual)
 
     def open_samples(self) -> None:
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
+        """Bundled samples folder (body in window_dialogs)."""
+        from app.ui import window_dialogs as _wd
 
-        from app.tutorial import ensure_samples
-
-        try:
-            paths = ensure_samples()
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths[0].parent)))
-            self._status(f"Samples: {len(paths)} images")
-        except Exception as e:  # noqa: BLE001
-            self._status(f"Samples unavailable: {e}")
+        _wd.open_samples(self)
 
     def show_about(self) -> None:
         from app.ui import about_dialog as _about
@@ -458,51 +389,10 @@ class MainWindow(QMainWindow):
         return self.current_params().to_render_kwargs()
 
     def refresh(self) -> None:
-        try:
-            self._note_recipe()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            from app.ui import clip_controller as _cc
+        """Re-render dispatch (body in window_preview)."""
+        from app.ui import window_preview as _wp
 
-            _cc.note_preset_changed(self)
-        except Exception:  # noqa: BLE001
-            pass
-        if self.src is None:
-            return
-        try:
-            self._sync_docdims()
-        except Exception:  # noqa: BLE001
-            pass
-        # Single writer: footage owns the canvas while selected, even
-        # with procedural mode on (XOR enforced by the Source radios).
-        try:
-            from app.ui import clip_controller as _cc2
-
-            if _cc2.motion_source(self) == "clip" and _cc2.has_clip(self):
-                try:
-                    _cc2.show_frame(self, int(self.sld_clip.value()))
-                except Exception:  # noqa: BLE001
-                    _cc2.show_frame(self, 0)
-                return
-        except Exception:  # noqa: BLE001
-            pass
-        if self._video_on:
-            self._start_video_async()
-            return
-        try:
-            from app.ui import preview_controller as _pc
-
-            _pc.render_still(self)
-        except Exception as e:  # noqa: BLE001
-            from app.log import friendly_message, report_error
-
-            try:
-                rid = report_error("still preview",
-                                   e, {"mode": "still"})
-                self._status(f"Error [{rid}]: {friendly_message(e)}")
-            except Exception:  # noqa: BLE001
-                self._status(f"Error: {e}")
+        _wp.refresh(self)
 
     # ------------------------------------------------------------------
     # Single doc (CANVAS) + single anim (VIDEO): one size source each
@@ -632,14 +522,10 @@ class MainWindow(QMainWindow):
         _vc.on_done(self, frames, token)
 
     def _on_video_error(self, msg: str, token: int) -> None:
-        if token != self._video_token:
-            return
-        from app.ui import thread_safe as _ts
+        """Failed video worker retire (body in window_video)."""
+        from app.ui import window_video as _wv
 
-        w = self._video_worker
-        self._video_worker = None
-        _ts.retire(w)  # never drop a live QThread (hard crash)
-        self._report_error("Video error", msg)
+        _wv.on_video_error(self, msg, token)
 
     # -- hold-to-compare (single canvas; behavior in compare_controller) --
     def _compare_pressed(self) -> None:
@@ -683,55 +569,19 @@ class MainWindow(QMainWindow):
         _cc.set_cvd_mode(self, mode)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
-        try:
-            from app import shortcuts as _keys
+        """Shortcut entry point (dispatch in window_keys; super on fallthrough)."""
+        from app.ui import window_keys as _wk
 
-            hold = _keys.effective_for(self, "view_compare_hold")
-            if (hold and _keys.event_matches(event, hold)
-                    and not event.isAutoRepeat() and self.src is not None):
-                self._comparing = True
-                self._paint_compare_orig()
-                event.accept()
-                return
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            from PySide6.QtWidgets import QApplication as _QApp
-            from PySide6.QtWidgets import QAbstractSpinBox as _QAbs
-            from PySide6.QtWidgets import QComboBox as _QCmb
-            from PySide6.QtWidgets import QLineEdit as _QLE
-            from PySide6.QtWidgets import QPlainTextEdit as _QPTE
-            from PySide6.QtWidgets import QTextEdit as _QTE
-
-            from app import shortcuts as _keys2
-
-            seq = _keys2.effective_for(self, "video_playpause")
-            if seq and _keys2.event_matches(event, seq) and not event.isAutoRepeat():
-                fw = _QApp.focusWidget()
-                editable = isinstance(fw, (_QLE, _QAbs, _QTE, _QPTE))
-                if isinstance(fw, _QCmb) and fw.isEditable():
-                    editable = True
-                if not editable:
-                    self._on_video_playpause()
-                    event.accept()
-                    return
-        except Exception:  # noqa: BLE001
-            pass
+        if _wk.key_press(self, event):
+            return
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event) -> None:  # noqa: N802
-        try:
-            from app import shortcuts as _keys
+        """Compare-hold release (dispatch in window_keys; super on fallthrough)."""
+        from app.ui import window_keys as _wk
 
-            hold = _keys.effective_for(self, "view_compare_hold")
-            if (hold and _keys.event_matches(event, hold)
-                    and not event.isAutoRepeat() and self._comparing):
-                self._comparing = False
-                self._paint_compare_result()
-                event.accept()
-                return
-        except Exception:  # noqa: BLE001
-            pass
+        if _wk.key_release(self, event):
+            return
         super().keyReleaseEvent(event)
 
     def _show_video_frame(self, force: bool = False) -> None:
@@ -1028,13 +878,10 @@ class MainWindow(QMainWindow):
         _im.open_crop_editor(self)
 
     def open_motors_grid(self) -> None:
-        """Motors grid: compare all 38 dither engines on the current image."""
-        if self.src is None:
-            self._status("Open an image first")
-            return
-        from app.ui.motors_dialog import MotorsDialog
+        """Motors grid dialog (body in window_dialogs)."""
+        from app.ui import window_dialogs as _wd
 
-        MotorsDialog(self).exec()
+        _wd.open_motors_grid(self)
 
     def save_current_preset(self) -> None:
         from app.ui import params_controller as _par
@@ -1352,11 +1199,10 @@ class MainWindow(QMainWindow):
         _cc.set_motion_source(self, str(which))
 
     def _on_motion_details(self, on: bool) -> None:
-        try:
-            self._motion_details_box.setVisible(bool(on))
-            self.btn_motion_details.setText("Details ▾" if on else "Details ▸")
-        except Exception:  # noqa: BLE001
-            pass
+        """Motion details toggle (body in window_clip)."""
+        from app.ui import window_clip as _wc
+
+        _wc.toggle_motion_details(self, on)
 
     def _on_clip_playpause(self) -> None:
         from app.ui import clip_controller as _cc
