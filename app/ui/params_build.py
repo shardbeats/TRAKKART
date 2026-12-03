@@ -256,8 +256,6 @@ def write_ascii(win, cfg: dict | None) -> None:
     try:
         from app.ascii import ASCII_DEFAULTS, CHARSET_PRESETS, normalize_config
         norm = normalize_config(cfg) if cfg else dict(ASCII_DEFAULTS)
-        for w, v in ((win.cmb_ascii_preset, None),):
-            pass
         # preset combo: match charset or fall back to Classic + custom text
         matched = next((k for k, v in CHARSET_PRESETS.items() if v == norm["charset"]), None)
         try:

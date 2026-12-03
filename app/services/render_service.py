@@ -78,14 +78,12 @@ def content_key(img: Image.Image, *extra) -> tuple:
 
 _DOWNSCALE_CACHE_MAX = 4
 _DOWNSCALE_CACHE = PreviewCache(_DOWNSCALE_CACHE_MAX)
-_DOWNSCALE_CACHE_LOCK = threading.Lock()
 
 # Stage cache (preview only): pre-stack base by content + base params.
 # The base is shared and read-only: `apply_stack` returns new
 # images and never mutates the cached base.
 _STAGE_CACHE_MAX = 2
 _STAGE_CACHE = PreviewCache(_STAGE_CACHE_MAX)
-_STAGE_CACHE_LOCK = threading.Lock()
 
 
 def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:

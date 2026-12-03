@@ -343,21 +343,7 @@ def fit_contain(
     want, _, _ = resolve_frame(ratio, max(img.size), canvas_w, canvas_h)
     w, h = img.size
     exact = abs(w / h - want) < 1e-9
-    if exact:
-        cw, ch = w, h
-    elif w / h > want:  # wider image: bars top/bottom
-        cw, ch = w, max(1, round(w / want))
-    else:  # side bars
-        cw, ch = max(1, round(h * want)), h
-    try:
-        cap = max(int(canvas_w or 0), int(canvas_h or 0))
-    except (TypeError, ValueError):
-        cap = 0
-    if cap <= 0:
-        cap = max(w, h)
-    if max(cw, ch) > cap:
-        s = cap / float(max(cw, ch))
-        cw, ch = max(1, round(cw * s)), max(1, round(ch * s))
+    cw, ch = contain_dims(w, h, ratio, canvas_w, canvas_h)
     if exact and (cw, ch) == (w, h):
         return img.copy()
     # Natural contain never needs to upscale; this rescales only when the

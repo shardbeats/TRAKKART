@@ -4,9 +4,8 @@ from __future__ import annotations
 
 
 # ------------------------------------------------------------------
-# Recipe undo + method stepping (MainWindow facade keeps the names).
-# Bodies moved here in R2: the recipe IS the preset, the method combo
-# lives in the DITHER page this module already owns. Behavior unchanged.
+# Recipe undo (MainWindow facade keeps the names).
+# Recipe-only: snapshot/apply/undo/redo over the preset recipe.
 # ------------------------------------------------------------------
 def note_recipe(win) -> None:
     """Snapshot the recipe into undo (2s coalescing: one drag = one step)."""
@@ -67,7 +66,7 @@ def undo_recipe(win) -> None:
         return
     state, nm = got
     try:
-        apply_recipe_state(win, state, nm)
+        win._apply_recipe_state(state, nm)
     except Exception:  # noqa: BLE001
         return
     win._status("Undone recipe change (Ctrl+Shift+Y to redo)")
@@ -89,7 +88,7 @@ def redo_recipe(win) -> None:
         return
     state, nm = got
     try:
-        apply_recipe_state(win, state, nm)
+        win._apply_recipe_state(state, nm)
     except Exception:  # noqa: BLE001
         return
     win._status("Redone recipe change")

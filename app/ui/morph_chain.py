@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 # ------------------------------------------------------------------
-# Preset build / apply
+# Morph chain + anim visibility sync (owns playlist/crop/budget/hints).
 # ------------------------------------------------------------------
 def sync_anim_ui(win) -> None:
     """Mode description + ED-march compat hint. No render, just labels."""
@@ -231,9 +231,9 @@ def open_morph_crop(win) -> bool:
         from app.ui.crop_editor import CropEditorDialog
 
         if getattr(win, "src", None) is not None:
-            from app.ui import params_controller as _par
+            from app.ui.params_build import doc_dims
 
-            aw, ah = _par.doc_dims(win)
+            aw, ah = doc_dims(win)
         else:
             aw, ah = 1200, 1200
         dlg = CropEditorDialog(
