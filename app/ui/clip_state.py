@@ -1,0 +1,117 @@
+"""Clip state/query: session presence, fps, motion source, trim span."""
+
+from __future__ import annotations
+
+
+def has_clip(win) -> bool:
+    return bool(getattr(win, "_clip_frames", []))
+
+
+def clip_fps(win) -> int:
+    """Playback/export fps: session clip rate, clamped 2–60."""
+    try:
+        from app.clip import _clamp_fps
+
+        return _clamp_fps(dict(getattr(win, "_clip_info", {}) or {}).get("fps", 24))
+    except Exception:  # noqa: BLE001
+        return 24
+
+
+def _export_fps(win, fps: int | None = None) -> int:
+    """Clip fps for export/playback: explicit value wins, then session rate."""
+    from app.ui import clip_controller as _cc
+
+    if fps is not None:
+        try:
+            return max(2, min(60, int(fps)))
+        except (TypeError, ValueError):
+            pass
+    try:
+        return max(2, min(60, int(win.spn_clip_fps.value())))
+    except Exception:  # noqa: BLE001
+        pass
+    return _cc.clip_fps(win)
+
+
+def motion_source(win) -> str:
+    """Selected Motion source: "clip" only when its radio is checked."""
+    try:
+        if bool(win.rb_motion_clip.isChecked()):
+            return "clip"
+    except Exception:  # noqa: BLE001
+        pass
+    return "still"
+
+
+def set_motion_source(win, which: str) -> None:
+    """Show one Motion source; the other stops writing the canvas.
+
+    Opening a clip selects footage; enabling procedural motion selects
+    the still. Timers of the deselected side stop, so the canvas has a
+    single writer again.
+    """
+    from app.ui import clip_controller as _cc
+
+    which = "clip" if str(which) == "clip" else "still"
+    for attr, on in (("rb_motion_still", which == "still"),
+                     ("rb_motion_clip", which == "clip")):
+        try:
+            w = getattr(win, attr)
+            w.blockSignals(True)
+            w.setChecked(on)
+            w.blockSignals(False)
+        except Exception:  # noqa: BLE001
+            pass
+    for attr, on in (("_motion_still_box", which == "still"),
+                     ("_motion_clip_box", which == "clip")):
+        try:
+            getattr(win, attr).setVisible(on)
+        except Exception:  # noqa: BLE001
+            pass
+    if which == "clip":
+        try:
+            from app.ui import video_controller as _vc
+
+            _vc.pause(win)
+        except Exception:  # noqa: BLE001
+            pass
+        if _cc.has_clip(win):
+            try:
+                _cc.scrub(win, int(win.sld_clip.value()))
+            except Exception:  # noqa: BLE001
+                _cc.scrub(win, 0)
+    else:
+        _cc.stop(win)
+        try:
+            win.refresh()
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        from app.ui import envelope_controller as _env
+
+        _env.sync_envelope_source(win)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def trimmed(win) -> list:
+    frames = list(getattr(win, "_clip_frames", []) or [])
+    if not frames:
+        return []
+    try:
+        s = int(getattr(win, "spn_clip_start", None).value())
+    except Exception:  # noqa: BLE001
+        s = 0
+    try:
+        e = int(getattr(win, "spn_clip_end", None).value())
+    except Exception:  # noqa: BLE001
+        e = len(frames) - 1
+    s = max(0, min(len(frames) - 1, s))
+    e = max(0, min(len(frames) - 1, e))
+    if s > e:
+        return []
+    return frames[s:e + 1]
+
+
+__all__ = ["has_clip", "clip_fps", "_export_fps", "motion_source",
+           "set_motion_source", "trimmed"]
