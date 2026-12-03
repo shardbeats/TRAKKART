@@ -878,7 +878,7 @@ Hashes duplicados entre motores equivalentes bajo la config canónica
   ships unsigned with a SmartScreen note in the release + MANUAL
   (`installer/SIGNING.md` holds the unsigned-release notes, not a
   signing plan); the `TRAKKART_PFX` hooks stay as no-op optionals.
-- Internal re-architecture R0–R4 (done dic-2026, closed, no UX/pixel change): single authoritative dims (`app/canvas.py::doc_dimensions`, live canvas rules; `Preset.export_size` derived `max(canvas_w,h)`); single keyword-only export path (`export_full`/`run_export`/`_run_export_sync`/`ExportWorker`, prefs never store size); `MainWindow` thin facade (184 public names kept, bodies in controllers/panels); preview/anim single `to_canvas` + coherent cache facade, roundings untouched. Pinned by `test_docsize_unified` + `test_export_unified` + `test_ui_canvases` + `test_preview_unified`, `reference_hashes.json` un-blessed, full gate green (spec `docs/superpowers/specs/2026-12-03-rearch-design.md`).
+- Internal re-architecture R0–R4 (done dic-2026, closed, no UX/pixel change): single authoritative dims (`app/canvas.py::doc_dimensions`, live canvas rules; `Preset.export_size` derived `max(canvas_w,h)`); single keyword-only export path (`export_full`/`run_export`/`_run_export_sync`/`ExportWorker`, mismo orden `size, format, quality, …, social, dpi, icc, …`, prefs never store size); `MainWindow` thin facade (184 public names kept, bodies in controllers/panels); preview/anim single `to_canvas` + coherent cache facade, roundings untouched. Pinned by `test_docsize_unified` + `test_export_unified` + `test_ui_canvases` + `test_preview_unified`, `reference_hashes.json` un-blessed, full gate green (spec `docs/superpowers/specs/2026-12-03-rearch-design.md`).
 
 ## 5. Known tech debt
 
