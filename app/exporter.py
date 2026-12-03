@@ -35,6 +35,9 @@ from app.export_writers import (
     _write_raster, estimate_tiff, export_bundle, export_with_options,
     save_tiff_still,
 )
+# Note: `_SRGB_ICC_BLOB`/`_SRGB_ICC_DONE` are import-time snapshots for
+# inventory completeness; the live cache lives in `export_writers` and
+# every reader goes through `_srgb_icc_bytes()`, so output is unaffected.
 
 __all__ = ["OVERWRITE_MODES", "EXPORT_FORMATS", "SIZE_PRESETS",
            "MIN_SIDE", "MAX_SIDE", "THUMB_LONG_SIDE", "THUMB_SHORT_SIDE",
