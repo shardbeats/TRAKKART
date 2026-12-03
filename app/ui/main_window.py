@@ -980,7 +980,7 @@ class MainWindow(QMainWindow):
 
         _par.apply_preset_obj(self, preset, name=name)
 
-    # -- recipe undo (body in params_controller; light param stack, image undo lives in image_flow) --
+    # -- recipe undo (bodies in recipe_undo via params_controller facade; light param stack, image undo lives in image_flow) --
     def _note_recipe(self) -> None:
         """Snapshot the recipe into undo (body in params_controller)."""
         from app.ui import params_controller as _par
