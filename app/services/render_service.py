@@ -216,12 +216,12 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
     """Full render dims without rendering: same math as `to_canvas`.
 
     Single truth for preview (`document_target`) and anim: cover delegates
-    to `crop_box_for`; contain/stretch/blur/mirror apply the same
-    formulas and roundings as `fit_contain`/`_scaled_frame`, including the
-    document cap. No rounding changes: the
+    to `crop_box_for`, contain to `contain_dims` and stretch/blur/mirror
+    to `scaled_frame` (same roundings as `fit_contain`/`_scaled_frame`,
+    including the document cap). No rounding changes: the
     `test_contain_matches_pipeline` pin locks it against `to_canvas`.
     """
-    from app.canvas import MIN_DIM, crop_box_for, resolve_frame
+    from app.canvas import contain_dims, crop_box_for, scaled_frame
 
     w, h = max(1, int(src_w)), max(1, int(src_h))
     cw, ch = int(canvas_w or 0), int(canvas_h or 0)
@@ -233,30 +233,12 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
                                       float(focus_y), float(crop_zoom),
                                       cw, ch)
         return int(bw), int(bh)
-    want, _, _ = resolve_frame(ratio, max(w, h), cw, ch)
     if mode == "contain":
-        if abs(w / h - want) < 1e-9:
-            ccw, cch = w, h
-        elif w / h > want:  # bars top/bottom
-            ccw, cch = w, max(1, round(w / want))
-        else:  # side bars
-            ccw, cch = max(1, round(h * want)), h
-        try:
-            cap = max(int(cw or 0), int(ch or 0))
-        except (TypeError, ValueError):
-            cap = 0
-        if cap <= 0:
-            cap = max(w, h)
-        if max(ccw, cch) > cap:
-            s = cap / float(max(ccw, cch))
-            ccw, cch = max(1, round(ccw * s)), max(1, round(cch * s))
+        ccw, cch = contain_dims(w, h, ratio, cw, ch)
         return int(ccw), int(cch)
-    # stretch / blur / mirror: frame at source magnitude (`_scaled_frame`).
-    _want, fw, fh = resolve_frame(ratio, max(max(w, h), MIN_DIM), cw, ch)
-    if max(fw, fh) == max(max(w, h), 1):
-        return int(fw), int(fh)
-    f = max(max(w, h), 1) / max(fw, fh)
-    return max(1, round(fw * f)), max(1, round(fh * f))
+    # stretch / blur / mirror: frame at source magnitude (`scaled_frame`).
+    fw, fh = scaled_frame(ratio, cw, ch, max(w, h))
+    return int(fw), int(fh)
 
 
 def fit_preview_target(img: Image.Image,

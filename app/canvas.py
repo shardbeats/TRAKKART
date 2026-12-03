@@ -285,6 +285,47 @@ def _scaled_frame(
     return max(1, round(fw * f)), max(1, round(fh * f))
 
 
+def scaled_frame(
+    ratio: str, canvas_w: int, canvas_h: int, ref_long: int,
+) -> tuple[int, int]:
+    """Public frame dims for stretch/blur/mirror (source magnitude kept).
+
+    Thin alias over `_scaled_frame` — same roundings — so other modules
+    can delegate to the pipeline without importing an underscore-private.
+    """
+    return _scaled_frame(ratio, canvas_w, canvas_h, ref_long)
+
+
+def contain_dims(
+    src_w: int, src_h: int, ratio: str,
+    canvas_w: int = 0, canvas_h: int = 0,
+) -> tuple[int, int]:
+    """Contain canvas dims without rendering (same math as `fit_contain`).
+
+    Padded size capped at the document long side (or the source long side
+    when no document is known); roundings kept identical so dims callers
+    and the rendered `fit_contain` output can never disagree.
+    """
+    w, h = max(1, int(src_w)), max(1, int(src_h))
+    want, _, _ = resolve_frame(ratio, max(w, h), canvas_w, canvas_h)
+    if abs(w / h - want) < 1e-9:
+        cw, ch = w, h
+    elif w / h > want:  # wider image: bars top/bottom
+        cw, ch = w, max(1, round(w / want))
+    else:  # side bars
+        cw, ch = max(1, round(h * want)), h
+    try:
+        cap = max(int(canvas_w or 0), int(canvas_h or 0))
+    except (TypeError, ValueError):
+        cap = 0
+    if cap <= 0:
+        cap = max(w, h)
+    if max(cw, ch) > cap:
+        s = cap / float(max(cw, ch))
+        cw, ch = max(1, round(cw * s)), max(1, round(ch * s))
+    return int(cw), int(ch)
+
+
 def fit_contain(
     img: Image.Image, ratio: str, fill: tuple[int, int, int] = (0, 0, 0),
     canvas_w: int = 0, canvas_h: int = 0,
