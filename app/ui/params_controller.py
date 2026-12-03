@@ -1480,3 +1480,119 @@ def ensure_morph_budget(win) -> bool:
     except Exception:  # noqa: BLE001
         pass
     return True
+
+
+# ------------------------------------------------------------------
+# Recipe undo + method stepping (MainWindow facade keeps the names).
+# Bodies moved here in R2: the recipe IS the preset, the method combo
+# lives in the DITHER page this module already owns. Behavior unchanged.
+# ------------------------------------------------------------------
+def note_recipe(win) -> None:
+    """Snapshot la receta en el undo (coalescencia 2s: un drag = un paso)."""
+    import time
+
+    if getattr(win, "_applying_recipe", False):
+        return  # el propio undo/redo/load aplica: no versionar eso
+    if win.src is None:
+        return
+    cur = win.current_params().to_dict()
+    try:
+        name = str(win.cmb_preset.currentText())
+    except Exception:  # noqa: BLE001
+        name = ""
+    if win._last_recipe is not None and win._last_recipe == cur:
+        return
+    now = time.monotonic()
+    if win._last_recipe is not None and now - win._last_recipe_t < 2.0:
+        return  # dentro del drag: se conserva el pre-drag en last
+    if win._last_recipe is not None:
+        win._recipe_undo.push(win._last_recipe, getattr(win, "_last_recipe_name", ""))
+    win._last_recipe = cur
+    win._last_recipe_name = name
+    win._last_recipe_t = now
+
+
+def apply_recipe_state(win, state: dict, name: str) -> None:
+    from app.presets import Preset
+
+    win._applying_recipe = True
+    try:
+        win._apply_preset_obj(Preset.from_dict(state), name=name or None)
+    finally:
+        win._applying_recipe = False
+    win._last_recipe = win.current_params().to_dict()
+    try:
+        win._last_recipe_name = str(win.cmb_preset.currentText())
+    except Exception:  # noqa: BLE001
+        win._last_recipe_name = ""
+    import time
+
+    win._last_recipe_t = time.monotonic()
+
+
+def undo_recipe(win) -> None:
+    """Deshace el último cambio de receta (Ctrl+Shift+Z)."""
+    try:
+        cur = win.current_params().to_dict()
+        name = str(win.cmb_preset.currentText())
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        got = win._recipe_undo.undo(cur, name)
+    except Exception:  # noqa: BLE001
+        return
+    if got is None:
+        win._status("Nothing to undo (recipe)")
+        return
+    state, nm = got
+    try:
+        apply_recipe_state(win, state, nm)
+    except Exception:  # noqa: BLE001
+        return
+    win._status("Undone recipe change (Ctrl+Shift+Y to redo)")
+
+
+def redo_recipe(win) -> None:
+    """Rehace el cambio de receta (Ctrl+Shift+Y)."""
+    try:
+        cur = win.current_params().to_dict()
+        name = str(win.cmb_preset.currentText())
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        got = win._recipe_undo.redo(cur, name)
+    except Exception:  # noqa: BLE001
+        return
+    if got is None:
+        win._status("Nothing to redo (recipe)")
+        return
+    state, nm = got
+    try:
+        apply_recipe_state(win, state, nm)
+    except Exception:  # noqa: BLE001
+        return
+    win._status("Redone recipe change")
+
+
+def use_ordered_method(win) -> None:
+    if win.cmb_method.findText("bayer8") >= 0:
+        win.cmb_method.setCurrentText("bayer8")
+    win._sync_anim_ui()
+    win._schedule_refresh()
+
+
+def step_method(win, delta: int) -> str:
+    """Arrow-stepping through algorithms (without touching the combo by hand)."""
+    from app.dither import METHODS
+
+    methods = list(METHODS)
+    try:
+        cur = win.cmb_method.currentText()
+        idx = methods.index(cur) if cur in methods else 0
+    except Exception:  # noqa: BLE001
+        idx = 0
+    nxt = methods[(idx + int(delta)) % len(methods)]
+    win.cmb_method.setCurrentText(nxt)
+    win._schedule_refresh()
+    win._status(f"Method: {nxt}")
+    return nxt

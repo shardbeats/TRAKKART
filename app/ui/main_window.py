@@ -264,66 +264,10 @@ class MainWindow(QMainWindow):
             pass
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        """Deterministic cleanup: no orphan timers/slots after closing.
+        """Deterministic cleanup (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
 
-        Without this, a closed window can outlive GC with the debounce
-        timer armed and render over dead UI (hunting the E2E tests).
-        """
-        try:
-            self._preview_timer.stop()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            self._video_timer.stop()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            self._clip_timer.stop()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            self._autosave_timer.stop()
-        except Exception:  # noqa: BLE001
-            pass
-        self._batch_cancel[0] = True
-        try:
-            self._watch_cancel[0] = True
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            from app.ui import watch_flow as _wf
-
-            _wf.watch_stop(self, quiet=True)
-        except Exception:  # noqa: BLE001
-            pass
-        workers = [self._preview_worker, self._batch_worker,
-                   self._video_worker, getattr(self, "_export_worker", None),
-                   getattr(self, "_clip_worker", None)]
-        try:
-            from app.ui import thread_safe as _ts
-        except Exception:  # noqa: BLE001
-            _ts = None
-        self._preview_pending = False
-        for worker in workers:
-            if worker is None:
-                continue
-            if _ts is not None:
-                # Block signals + bounded wait; a stuck render is held
-                # referenced (never destroyed alive: that is the 0xC0000409
-                # "QThread: Destroyed while thread is still running" abort).
-                _ts.stop(worker)
-                continue
-            try:
-                worker.blockSignals(True)  # sus slots nunca tocan UI muerta
-            except Exception:  # noqa: BLE001
-                pass
-        try:
-            from app.ui import session_flow as _sess
-
-            _sess.save_on_close(self)
-        except Exception:  # noqa: BLE001
-            pass
-        super().closeEvent(event)
+        _wa.close_event(self, event)
 
     def _schedule_refresh(self) -> None:
         """Viewport-aware re-render: full = now, live = debounced, still = F5 only."""
@@ -451,83 +395,34 @@ class MainWindow(QMainWindow):
         _sf.open_settings(self)
 
     def _sync_motif_visibility(self) -> None:
-        """MOTIF/ASCII boxes only matter for their method: hide otherwise."""
-        try:
-            method = self.cmb_method.currentText()
-        except Exception:  # noqa: BLE001
-            return
-        for attr, want in (("_motif_box", "motif"), ("_ascii_box", "ascii")):
-            try:
-                getattr(self, attr).setVisible(method == want)
-            except Exception:  # noqa: BLE001
-                pass
+        """MOTIF/ASCII boxes only matter for their method (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
+
+        _wa.sync_motif_visibility(self)
 
     def _maybe_first_run(self) -> None:
-        """First launch: samples + tour once. Never blocks tests/headless."""
-        import os
+        """First launch: samples + tour once (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
 
-        if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("TRAKKART_SKIP_FIRST_RUN"):
-            return
-        if getattr(self, "_session_restored", False):
-            return  # returning user with a restored session: no tour
-        try:
-            from app.tutorial import ensure_samples, first_run_needed
-
-            if not first_run_needed():
-                return
-            ensure_samples()
-            self.show_tutorial(manual=False)
-        except Exception:  # noqa: BLE001
-            pass
+        _wa.maybe_first_run(self)
 
     def _status(self, msg: str) -> None:
-        """Single status line (action bar). The status bar keeps only the
-        viewport/version readouts, so the same text never appears twice."""
-        self.lbl_status.setText(msg)
-        try:
-            self.lbl_status.setAccessibleDescription(msg)
-        except Exception:  # noqa: BLE001
-            pass
+        """Single status line (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
+
+        _wa.set_status(self, msg)
 
     def _report_error(self, prefix: str, msg: str) -> None:
-        """Show a worker error with its report id + plain-language hint.
+        """Worker error with report id + hint (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
 
-        Workers log the full report in-thread and tag the message as
-        "[E0007] ..."; here we split the tag and translate the rest.
-        """
-        from app.log import friendly_message, split_report_tag
-
-        try:
-            rid, clean = split_report_tag(msg)
-            hint = friendly_message(clean or msg)
-            if rid:
-                self._status(f"{prefix} [{rid}]: {hint}")
-            else:
-                self._status(f"{prefix}: {hint}")
-        except Exception:  # noqa: BLE001
-            self._status(f"{prefix}: {msg}")
-        try:
-            self.lbl_res.setAccessibleDescription(
-                f"{prefix}: {self.lbl_status.text()}. Retry with F5.")
-        except Exception:  # noqa: BLE001
-            pass
+        _wa.report_error(self, prefix, msg)
 
     def copy_last_error(self) -> None:
-        """Help > Copy last error report: full text to the clipboard."""
-        from PySide6.QtWidgets import QApplication
+        """Help > Copy last error report (body in window_assembly)."""
+        from app.ui import window_assembly as _wa
 
-        from app.log import last_report_text
-
-        text = last_report_text()
-        if not text:
-            self._status("No errors logged yet — nothing to copy.")
-            return
-        try:
-            QApplication.clipboard().setText(text)
-            first = text.splitlines()[0] if text else ""
-            self._status(f"Copied {first} — paste it with your bug report.")
-        except Exception as e:  # noqa: BLE001
-            self._status(f"Copy failed: {e}")
+        _wa.copy_last_error(self)
 
     # ------------------------------------------------------------------
     # UI construction (body in window_assembly; orchestrates, does not build)
@@ -1054,26 +949,15 @@ class MainWindow(QMainWindow):
         _par.sync_anim_ui(self)
 
     def _use_ordered_method(self) -> None:
-        if self.cmb_method.findText("bayer8") >= 0:
-            self.cmb_method.setCurrentText("bayer8")
-        self._sync_anim_ui()
-        self._schedule_refresh()
+        from app.ui import params_controller as _par
+
+        _par.use_ordered_method(self)
 
     def step_method(self, delta: int) -> str:
-        """Arrow-stepping through algorithms (without touching the combo by hand)."""
-        from app.dither import METHODS
+        """Arrow-stepping through algorithms (body in params_controller)."""
+        from app.ui import params_controller as _par
 
-        methods = list(METHODS)
-        try:
-            cur = self.cmb_method.currentText()
-            idx = methods.index(cur) if cur in methods else 0
-        except Exception:  # noqa: BLE001
-            idx = 0
-        nxt = methods[(idx + int(delta)) % len(methods)]
-        self.cmb_method.setCurrentText(nxt)
-        self._schedule_refresh()
-        self._status(f"Method: {nxt}")
-        return nxt
+        return _par.step_method(self, delta)
 
     def _sync_fx_list(self) -> None:
         from app.ui import fx_stack_controller as _fx
@@ -1096,89 +980,29 @@ class MainWindow(QMainWindow):
 
         _par.apply_preset_obj(self, preset, name=name)
 
-    # -- recipe undo (light param stack; image undo lives in image_flow) --
+    # -- recipe undo (body in params_controller; light param stack, image undo lives in image_flow) --
     def _note_recipe(self) -> None:
-        """Snapshot la receta en el undo (coalescencia 2s: un drag = un paso)."""
-        import time
+        """Snapshot la receta en el undo (body in params_controller)."""
+        from app.ui import params_controller as _par
 
-        if getattr(self, "_applying_recipe", False):
-            return  # el propio undo/redo/load aplica: no versionar eso
-        if self.src is None:
-            return
-        cur = self.current_params().to_dict()
-        try:
-            name = str(self.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            name = ""
-        if self._last_recipe is not None and self._last_recipe == cur:
-            return
-        now = time.monotonic()
-        if self._last_recipe is not None and now - self._last_recipe_t < 2.0:
-            return  # dentro del drag: se conserva el pre-drag en last
-        if self._last_recipe is not None:
-            self._recipe_undo.push(self._last_recipe, getattr(self, "_last_recipe_name", ""))
-        self._last_recipe = cur
-        self._last_recipe_name = name
-        self._last_recipe_t = now
+        _par.note_recipe(self)
 
     def _apply_recipe_state(self, state: dict, name: str) -> None:
-        from app.presets import Preset
+        from app.ui import params_controller as _par
 
-        self._applying_recipe = True
-        try:
-            self._apply_preset_obj(Preset.from_dict(state), name=name or None)
-        finally:
-            self._applying_recipe = False
-        self._last_recipe = self.current_params().to_dict()
-        try:
-            self._last_recipe_name = str(self.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            self._last_recipe_name = ""
-        import time
-
-        self._last_recipe_t = time.monotonic()
+        _par.apply_recipe_state(self, state, name)
 
     def undo_recipe(self) -> None:
-        """Deshace el último cambio de receta (Ctrl+Shift+Z)."""
-        try:
-            cur = self.current_params().to_dict()
-            name = str(self.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            return
-        try:
-            got = self._recipe_undo.undo(cur, name)
-        except Exception:  # noqa: BLE001
-            return
-        if got is None:
-            self._status("Nothing to undo (recipe)")
-            return
-        state, nm = got
-        try:
-            self._apply_recipe_state(state, nm)
-        except Exception:  # noqa: BLE001
-            return
-        self._status("Undone recipe change (Ctrl+Shift+Y to redo)")
+        """Deshace el último cambio de receta (body in params_controller)."""
+        from app.ui import params_controller as _par
+
+        _par.undo_recipe(self)
 
     def redo_recipe(self) -> None:
-        """Rehace el cambio de receta (Ctrl+Shift+Y)."""
-        try:
-            cur = self.current_params().to_dict()
-            name = str(self.cmb_preset.currentText())
-        except Exception:  # noqa: BLE001
-            return
-        try:
-            got = self._recipe_undo.redo(cur, name)
-        except Exception:  # noqa: BLE001
-            return
-        if got is None:
-            self._status("Nothing to redo (recipe)")
-            return
-        state, nm = got
-        try:
-            self._apply_recipe_state(state, nm)
-        except Exception:  # noqa: BLE001
-            return
-        self._status("Redone recipe change")
+        """Rehace el cambio de receta (body in params_controller)."""
+        from app.ui import params_controller as _par
+
+        _par.redo_recipe(self)
 
     def save_project_dialog(self) -> None:
         """Guarda el proyecto (.trakk): imagen + receta + sesión."""

@@ -153,11 +153,24 @@ class SettingsDialog(QDialog):
             self.spn_size.setValue(max(self._min_side, min(self._max_side, int(getattr(prefs, "size", 3000)))))
         except (TypeError, ValueError):
             self.spn_size.setValue(3000)
-        self.spn_size.setToolTip("Long side of the main image")
-        self.spn_size.setAccessibleName("Export size")
+        # R2: display-only (R1 record-only prefs.size: nothing reads it, the
+        # canvas rules the export). Disabled, not removed: values() still
+        # carries the record for old-JSON/backups and tests read it.
+        self.spn_size.setEnabled(False)
+        self.spn_size.setToolTip("Display-only: the canvas rules the export size")
+        self.spn_size.setAccessibleName("Export size (display-only, canvas rules)")
+        self.spn_size.setAccessibleDescription(
+            "Last exported canvas size, read-only. The canvas rules the export.")
         lbl_size.setBuddy(self.spn_size)
         fmt_row.addWidget(self.spn_size)
         exp_col.addLayout(fmt_row)
+        self.lbl_size_note = QLabel("Size is display-only — the canvas rules the export.")
+        self.lbl_size_note.setObjectName("subtitleLabel")
+        self.lbl_size_note.setWordWrap(True)
+        self.lbl_size_note.setAccessibleName("Export size note")
+        self.lbl_size_note.setAccessibleDescription(
+            "Size is display-only: the canvas rules the export size.")
+        exp_col.addWidget(self.lbl_size_note)
         self.chk_image = QCheckBox("Main image")
         self.chk_image.setChecked(bool(getattr(prefs, "image", True)))
         self.chk_thumb = QCheckBox("Social thumb 1080p")

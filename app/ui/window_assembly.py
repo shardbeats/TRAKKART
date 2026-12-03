@@ -340,3 +340,158 @@ def setup_previews(win, root) -> None:
     res_col.addLayout(wipe_row)
     previews.addLayout(res_col, 1)
     root.addLayout(previews, 1)
+
+
+# ------------------------------------------------------------------
+# Runtime chrome + lifecycle (MainWindow facade keeps the names).
+# Bodies moved here in R2: status line, error reports, first-run and
+# close teardown all belong to the window chrome this module builds.
+# Behavior unchanged.
+# ------------------------------------------------------------------
+def set_status(win, msg: str) -> None:
+    """Single status line (action bar). The status bar keeps only the
+    viewport/version readouts, so the same text never appears twice."""
+    win.lbl_status.setText(msg)
+    try:
+        win.lbl_status.setAccessibleDescription(msg)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def report_error(win, prefix: str, msg: str) -> None:
+    """Show a worker error with its report id + plain-language hint.
+
+    Workers log the full report in-thread and tag the message as
+    "[E0007] ..."; here we split the tag and translate the rest.
+    """
+    from app.log import friendly_message, split_report_tag
+
+    try:
+        rid, clean = split_report_tag(msg)
+        hint = friendly_message(clean or msg)
+        if rid:
+            set_status(win, f"{prefix} [{rid}]: {hint}")
+        else:
+            set_status(win, f"{prefix}: {hint}")
+    except Exception:  # noqa: BLE001
+        set_status(win, f"{prefix}: {msg}")
+    try:
+        win.lbl_res.setAccessibleDescription(
+            f"{prefix}: {win.lbl_status.text()}. Retry with F5.")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def copy_last_error(win) -> None:
+    """Help > Copy last error report: full text to the clipboard."""
+    from PySide6.QtWidgets import QApplication
+
+    from app.log import last_report_text
+
+    text = last_report_text()
+    if not text:
+        set_status(win, "No errors logged yet — nothing to copy.")
+        return
+    try:
+        QApplication.clipboard().setText(text)
+        first = text.splitlines()[0] if text else ""
+        set_status(win, f"Copied {first} — paste it with your bug report.")
+    except Exception as e:  # noqa: BLE001
+        set_status(win, f"Copy failed: {e}")
+
+
+def sync_motif_visibility(win) -> None:
+    """MOTIF/ASCII boxes only matter for their method: hide otherwise."""
+    try:
+        method = win.cmb_method.currentText()
+    except Exception:  # noqa: BLE001
+        return
+    for attr, want in (("_motif_box", "motif"), ("_ascii_box", "ascii")):
+        try:
+            getattr(win, attr).setVisible(method == want)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def maybe_first_run(win) -> None:
+    """First launch: samples + tour once. Never blocks tests/headless."""
+    import os
+
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("TRAKKART_SKIP_FIRST_RUN"):
+        return
+    if getattr(win, "_session_restored", False):
+        return  # returning user with a restored session: no tour
+    try:
+        from app.tutorial import ensure_samples, first_run_needed
+
+        if not first_run_needed():
+            return
+        ensure_samples()
+        win.show_tutorial(manual=False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def close_event(win, event) -> None:
+    """Deterministic cleanup: no orphan timers/slots after closing.
+
+    Without this, a closed window can outlive GC with the debounce
+    timer armed and render over dead UI (hunting the E2E tests).
+    """
+    from PySide6.QtWidgets import QMainWindow
+
+    try:
+        win._preview_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win._video_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win._clip_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win._autosave_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    win._batch_cancel[0] = True
+    try:
+        win._watch_cancel[0] = True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from app.ui import watch_flow as _wf
+
+        _wf.watch_stop(win, quiet=True)
+    except Exception:  # noqa: BLE001
+        pass
+    workers = [win._preview_worker, win._batch_worker,
+               win._video_worker, getattr(win, "_export_worker", None),
+               getattr(win, "_clip_worker", None)]
+    try:
+        from app.ui import thread_safe as _ts
+    except Exception:  # noqa: BLE001
+        _ts = None
+    win._preview_pending = False
+    for worker in workers:
+        if worker is None:
+            continue
+        if _ts is not None:
+            # Block signals + bounded wait; a stuck render is held
+            # referenced (never destroyed alive: that is the 0xC0000409
+            # "QThread: Destroyed while thread is still running" abort).
+            _ts.stop(worker)
+            continue
+        try:
+            worker.blockSignals(True)  # sus slots nunca tocan UI muerta
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        from app.ui import session_flow as _sess
+
+        _sess.save_on_close(win)
+    except Exception:  # noqa: BLE001
+        pass
+    QMainWindow.closeEvent(win, event)
