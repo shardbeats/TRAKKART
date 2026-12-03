@@ -1565,21 +1565,23 @@ class MainWindow(QMainWindow):
 
         return _ef.estimate_vector_cells(self, preset)
 
-    def _run_export(self, base: str, out_dir: Path, selection, gif_opts: dict,
+    def _run_export(self, *, base: str, out_dir: Path, selection, gif_opts: dict,
                     overwrite: str, size: int, format: str,
                     quality: int, mp4: bool = False,
                     mp4_size: str = "1080p",
                     webp: bool = False,
                     apng: bool = False,
-                    tiff: bool = False, dpi: int = 300, icc: bool = False,
-                    social: bool = False,
+                    tiff: bool = False, social: bool = False,
+                    dpi: int = 300, icc: bool = False,
                     sep: bool = False, sep_trap: bool = False,
                     sp404: bool = False, _sync: bool = False,
                     clip: dict | None = None) -> None:
         """Render full-res + bundle per options. Stills full-res, MP4 sized."""
         from app.ui import export_flow as _ef
 
-        _ef.run_export(self, base, out_dir, selection, gif_opts,
-                       overwrite, size, format, quality, mp4, mp4_size,
-                       webp, apng, tiff, dpi, icc, social, sep, sep_trap,
-                       sp404=bool(sp404), _sync=_sync, clip=clip)
+        _ef.run_export(self, base=base, out_dir=out_dir, selection=selection,
+                       gif_opts=gif_opts, overwrite=overwrite,
+                       size=size, format=format, quality=quality, mp4=mp4,
+                       mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
+                       social=social, dpi=dpi, icc=icc, sep=sep,
+                       sep_trap=sep_trap, sp404=bool(sp404), _sync=_sync, clip=clip)

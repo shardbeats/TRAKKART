@@ -35,6 +35,73 @@ def _gif_opts_from_preset(preset) -> dict:
             "sep": False, "sep_trap": False, "sp404": False}
 
 
+def _extra_flags(gopts: dict) -> dict:
+    """Shared export tail flags in unified order (quick + dialog agree here).
+
+    `gopts` carries the motion/extra toggles; dpi/icc travel separately
+    (prefs on quick, dialog choice after Accept).
+    """
+    gopts = gopts if isinstance(gopts, dict) else {}
+    return {
+        "mp4": bool(gopts.get("mp4", False)),
+        "mp4_size": str(gopts.get("mp4_size", "1080p")),
+        "webp": bool(gopts.get("webp", False)),
+        "apng": bool(gopts.get("apng", False)),
+        "tiff": bool(gopts.get("tiff", False)),
+        "social": bool(gopts.get("social", False)),
+        "sep": bool(gopts.get("sep", False)),
+        "sep_trap": bool(gopts.get("sep_trap", False)),
+        "sp404": bool(gopts.get("sp404", False)),
+    }
+
+
+def _run_kwargs(*, base, out_dir, selection, gif_opts, overwrite, size,
+                format, quality, dpi, icc, clip=None) -> dict:
+    """Single assembly for `win._run_export`: quick + dialog share it.
+
+    Keys follow the unified order (base ... clip); `gif_opts` keeps the
+    full motion spec, the tail flags mirror it for the worker/service.
+    """
+    flags = _extra_flags(gif_opts)
+    go = dict(gif_opts) if isinstance(gif_opts, dict) else gif_opts
+    return {
+        "base": base, "out_dir": out_dir, "selection": selection,
+        "gif_opts": go, "overwrite": overwrite,
+        "size": int(size), "format": str(format), "quality": int(quality),
+        "mp4": flags["mp4"], "mp4_size": flags["mp4_size"],
+        "webp": flags["webp"], "apng": flags["apng"],
+        "tiff": flags["tiff"], "social": flags["social"],
+        "dpi": int(dpi or 300), "icc": bool(icc),
+        "sep": flags["sep"], "sep_trap": flags["sep_trap"],
+        "sp404": flags["sp404"], "clip": clip,
+    }
+
+
+def _dialog_kwargs(*, base, out_dir, selection, gopts, vector_cells,
+                   preset, size, format, quality, dpi, icc,
+                   clip_info=None, clip_fps=None, clip_track="",
+                   still_enabled=True, parent=None) -> dict:
+    """Single assembly for `ExportDialog`: one ordered dict, unified tail."""
+    flags = _extra_flags(gopts)
+    return {
+        "base": base, "out_dir": out_dir, "selection": selection,
+        "gif_frames": int(gopts["frames"]), "gif_mode": str(gopts["mode"]),
+        "gif_fps": int(gopts["fps"]),
+        "gif_pingpong": bool(gopts["pingpong"]),
+        "vector_cells": vector_cells, "preset": preset,
+        "size": int(size), "format": str(format), "quality": int(quality),
+        "mp4": flags["mp4"], "mp4_size": flags["mp4_size"],
+        "webp": flags["webp"], "apng": flags["apng"],
+        "tiff": flags["tiff"], "social": flags["social"],
+        "dpi": int(dpi or 300), "icc": bool(icc),
+        "sep": flags["sep"], "sep_trap": flags["sep_trap"],
+        "sp404": flags["sp404"],
+        "clip_info": clip_info, "clip_fps": clip_fps,
+        "clip_track": clip_track, "still_enabled": still_enabled,
+        "parent": parent,
+    }
+
+
 def _clip_info_for_dialog(win) -> dict | None:
     """Session-clip summary for the Export window (None when no clip)."""
     from app.clip import clip_duration
@@ -92,24 +159,15 @@ def export(win, quick: bool = False) -> None:
         if quick and prefs.out_dir and prefs_match:
             selection = prefs.to_selection()
             gopts_prefs = _gif_opts_from_prefs(prefs)
-            win._run_export(
+            win._run_export(**_run_kwargs(
                 base=prefs.base or win.src_name, out_dir=Path(prefs.out_dir),
-                selection=selection,
-                gif_opts=gopts_prefs,
+                selection=selection, gif_opts=gopts_prefs,
                 overwrite="rename",  # never lose a file (old prefs may say otherwise)
-                size=int(preset.export_size), format=prefs.format, quality=prefs.quality,
-                mp4=bool(gopts_prefs.get("mp4", False)),
-                mp4_size=str(gopts_prefs.get("mp4_size", "1080p")),
-                webp=bool(gopts_prefs.get("webp", False)),
-                apng=bool(gopts_prefs.get("apng", False)),
-                tiff=bool(gopts_prefs.get("tiff", False)),
-                social=bool(gopts_prefs.get("social", False)),
+                size=int(preset.export_size),
+                format=prefs.format, quality=prefs.quality,
                 dpi=int(getattr(prefs, "dpi", 300) or 300),
                 icc=bool(getattr(prefs, "icc", False)),
-                sep=bool(gopts_prefs.get("sep", False)),
-                sep_trap=bool(gopts_prefs.get("sep_trap", False)),
-                sp404=bool(gopts_prefs.get("sp404", False)),
-            )
+            ))
             return
         if prefs.out_dir and prefs_match:
             init_sel = prefs.to_selection()
@@ -149,29 +207,17 @@ def export(win, quick: bool = False) -> None:
             init_sel = replace(init_sel, anim=True)
         dlg = ExportDialog(
             win.src, preset.meta() if win.src is not None else {},
-            base=init_base, out_dir=init_out,
-            selection=init_sel,
-            gif_frames=int(init_gopts["frames"]), gif_mode=str(init_gopts["mode"]),
-            gif_fps=int(init_gopts["fps"]),
-            gif_pingpong=bool(init_gopts["pingpong"]),
-            vector_cells=win._estimate_vector_cells(preset),
-            preset=preset, size=init_size, format=init_fmt, quality=init_q,
-            mp4_size=str(init_gopts.get("mp4_size", "1080p")),
-            mp4=bool(init_gopts.get("mp4", False)),
-            webp=bool(init_gopts.get("webp", False)),
-            apng=bool(init_gopts.get("apng", False)),
-            tiff=bool(init_gopts.get("tiff", False)),
-            social=bool(init_gopts.get("social", False)),
-            dpi=int(init_dpi),
-            icc=bool(init_icc),
-            sep=bool(init_gopts.get("sep", False)),
-            sep_trap=bool(init_gopts.get("sep_trap", False)),
-            sp404=bool(init_gopts.get("sp404", False)),
-            clip_info=clip_info,
-            clip_fps=int(clip_info["fps"]) if clip_info else None,
-            clip_track=str(getattr(win, "_clip_audio", "") or ""),
-            still_enabled=win.src is not None,
-            parent=win,
+            **_dialog_kwargs(
+                base=init_base, out_dir=init_out, selection=init_sel,
+                gopts=init_gopts,
+                vector_cells=win._estimate_vector_cells(preset),
+                preset=preset, size=init_size, format=init_fmt,
+                quality=init_q, dpi=int(init_dpi), icc=bool(init_icc),
+                clip_info=clip_info,
+                clip_fps=int(clip_info["fps"]) if clip_info else None,
+                clip_track=str(getattr(win, "_clip_audio", "") or ""),
+                still_enabled=win.src is not None, parent=win,
+            ),
         )
         if dlg.exec() != dlg.DialogCode.Accepted:
             dlg.deleteLater()  # no hoard hidden dialogs (they linger in topLevelWidgets)
@@ -194,23 +240,12 @@ def export(win, quick: bool = False) -> None:
         if choice is None:
             win._status("Export cancelled")
             return
-        win._run_export(
+        win._run_export(**_run_kwargs(
             base=options.base, out_dir=out_dir, selection=options.selection,
             gif_opts=gopts, overwrite=choice,
             size=options.size, format=options.format, quality=options.quality,
-            mp4=bool(gopts.get("mp4", False)),
-            mp4_size=str(gopts.get("mp4_size", "1080p")),
-            webp=bool(gopts.get("webp", False)),
-            apng=bool(gopts.get("apng", False)),
-            tiff=bool(gopts.get("tiff", False)),
-            social=bool(gopts.get("social", False)),
-            dpi=int(options.dpi),
-            icc=bool(options.icc),
-            sep=bool(gopts.get("sep", False)),
-            sep_trap=bool(gopts.get("sep_trap", False)),
-            sp404=bool(gopts.get("sp404", False)),
-            clip=clip,
-        )
+            dpi=int(options.dpi), icc=bool(options.icc), clip=clip,
+        ))
         # Clip-only runs never touch still prefs (they belong to an image).
         if win.src is not None:
             save_prefs(ExportPrefs(
@@ -518,14 +553,14 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
     return names
 
 
-def _run_export_sync(win, base: str, out_dir, selection, gif_opts: dict,
+def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
                      overwrite: str, size: int, format: str,
                      quality: int, mp4: bool = False,
                      mp4_size: str = "1080p",
                      webp: bool = False,
                      apng: bool = False,
-                     tiff: bool = False, dpi: int = 300, icc: bool = False,
-                     social: bool = False,
+                     tiff: bool = False, social: bool = False,
+                     dpi: int = 300, icc: bool = False,
                      sep: bool = False, sep_trap: bool = False,
                      sp404: bool = False, clip: dict | None = None) -> None:
     """Blocking export (tests + fallback): the pre-worker behavior, intact."""
@@ -592,17 +627,17 @@ def _run_export_sync(win, base: str, out_dir, selection, gif_opts: dict,
     win._status(f"Exported to {Path(out_dir).resolve()}")
 
 
-def run_export(win, base: str, out_dir, selection, gif_opts: dict,
+def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                overwrite: str, size: int, format: str,
                quality: int, mp4: bool = False,
                mp4_size: str = "1080p",
                webp: bool = False,
                apng: bool = False,
-               tiff: bool = False, dpi: int = 300, icc: bool = False,
-               social: bool = False,
+               tiff: bool = False, social: bool = False,
+               dpi: int = 300, icc: bool = False,
                sep: bool = False, sep_trap: bool = False,
-               sp404: bool = False, _sync: bool = False,
-               clip: dict | None = None) -> None:
+               sp404: bool = False, clip: dict | None = None,
+               _sync: bool = False) -> None:
     """Render full-res + bundle (+MP4/WebP/seps) per options. Stills always full-res;
     MP4 uses its own size (Canvas/1080p/720p) so 3000px docs don't ship GBs;
     WebP reuses the GIF frames at ~1/3 the weight; seps write one PNG per ink.
@@ -619,10 +654,12 @@ def run_export(win, base: str, out_dir, selection, gif_opts: dict,
     from app.video_io import VideoBackendMissing
 
     if bool(_sync) or bool(getattr(win, "_export_sync", False)):
-        _run_export_sync(win, base, out_dir, selection, gif_opts,
-                         overwrite, size, format, quality, mp4,
-                         mp4_size, webp, apng, tiff, dpi, icc, social, sep, sep_trap, sp404,
-                         clip=clip)
+        _run_export_sync(win, base=base, out_dir=out_dir, selection=selection,
+                         gif_opts=gif_opts, overwrite=overwrite,
+                         size=size, format=format, quality=quality, mp4=mp4,
+                         mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
+                         social=social, dpi=dpi, icc=icc, sep=sep,
+                         sep_trap=sep_trap, sp404=sp404, clip=clip)
         return
     running = getattr(win, "_export_worker", None)
     try:

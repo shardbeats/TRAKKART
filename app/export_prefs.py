@@ -2,6 +2,11 @@
 
 JSON in the data dir (testable without Qt). MainWindow accepts an injected
 prefs_path for tests.
+
+R1: prefs keep destination/name/format/quality (+MP4 size) but NEVER the
+still size — the live canvas always wins (`preset.export_size`). `size`
+below is record-only (last exported canvas size, kept so old JSON still
+loads); nothing in the export path reads it to start an export.
 """
 
 from __future__ import annotations
@@ -40,7 +45,7 @@ class ExportPrefs:
     gif_pingpong: bool = False
     mp4_size: str = "1080p"  # Canvas | 1080p | 720p (main image stays canvas)
     overwrite: str = "rename"  # fixed: never lose a file (engine keeps all modes)
-    size: int = 3000
+    size: int = 3000  # RECORD-ONLY (R1): last exported canvas size, never drives init_size
     format: str = "png"
     quality: int = 90
     dpi: int = 300

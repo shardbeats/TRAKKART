@@ -80,21 +80,23 @@ class ExportWorker(WorkerBase):
     finished_ok = Signal(object, object)  # paths dict, skipped flag
     error = Signal(str)
 
-    def __init__(self, src, preset, out_dir, base: str = "trakkart",
+    def __init__(self, src, preset, out_dir, *,
+                 base: str = "trakkart",
                  store=None, preset_name: str = "", selection=None,
                  overwrite: str = "rename",
                  gif_frames: int = 6, gif_mode: str = "both",
                  gif_fps: int = 8, gif_size: int = 1200,
                  gif_pingpong: bool = False,
                  size: int = 3000, format: str = "png", quality: int = 90,
-                 mp4: bool = False, mp4_fps: int = 8,
-                 mp4_size: str = "1080p",
+                 mp4: bool = False, mp4_size: str = "1080p",
+                 mp4_fps: int = 8,
                  webp: bool = False,
                  apng: bool = False,
                  tiff: bool = False,
                  social: bool = False,
                  dpi: int = 300, icc: bool = False,
-                 sep: bool = False, sep_trap: bool = False, sp404: bool = False,
+                 sep: bool = False, sep_trap: bool = False,
+                 sp404: bool = False,
                  morph_src=None, envelopes=None, parent=None) -> None:
         super().__init__(parent)
         self.src = src
