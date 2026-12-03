@@ -148,7 +148,7 @@ class SettingsDialog(QDialog):
         bar.addWidget(self.btn_ok)
         return bar
 
-    # -- slots (owned by their section module) --
+    # -- slots (delegating to their section module) --
     def _browse(self) -> None:
         from app.ui.settings_sections_output import browse_output
 
