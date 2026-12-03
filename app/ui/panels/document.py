@@ -236,68 +236,33 @@ def _apply_sp404_canvas(win) -> None:
     A linked W×H would fight the pair (128 then 64), so SP-404 unlinks
     first — it is inherently non-square.
     """
+    from app.canvas import CUSTOM_LABEL
     from app.sp404 import SP_H, SP_W
 
-    for spn in (win.spn_canvas_w, win.spn_canvas_h):
-        with suppress(Exception):
-            spn.blockSignals(True)
-    with suppress(Exception):
-        win.spn_canvas_w.setValue(int(SP_W))
-    with suppress(Exception):
-        win.spn_canvas_h.setValue(int(SP_H))
-    for spn in (win.spn_canvas_w, win.spn_canvas_h):
-        with suppress(Exception):
-            spn.blockSignals(False)
-    with suppress(Exception):
-        win.btn_canvas_link.setChecked(False)
-    with suppress(Exception):
-        win._on_canvas_wh_changed()
+    _apply_canvas_preset(win, int(SP_W), int(SP_H), CUSTOM_LABEL)
 
 
 def _apply_spotify_canvas(win) -> None:
     """One click to the Spotify Canvas doc (9:16, 576x1024) + 5s loop.
 
     Document-only (like SP-404): ratio + W/H + sacred Length, recipe
-    untouched. Spins go through the normal W/H path (which flips Ratio
-    to Custom), then Ratio returns to 9:16 with blocked signals so the
-    ratio preset does NOT refill W/H (that would give 1688x3000).
-    Length 5s solves per mode (dissolve/morph: Hold; rest: n = L x FPS).
+    untouched. Length 5s solves per mode (dissolve/morph: Hold; rest:
+    n = L x FPS).
     """
-    for spn in (win.spn_canvas_w, win.spn_canvas_h):
-        with suppress(Exception):
-            spn.blockSignals(True)
-    with suppress(Exception):
-        win.spn_canvas_w.setValue(576)
-    with suppress(Exception):
-        win.spn_canvas_h.setValue(1024)
-    for spn in (win.spn_canvas_w, win.spn_canvas_h):
-        with suppress(Exception):
-            spn.blockSignals(False)
-    with suppress(Exception):
-        win.btn_canvas_link.setChecked(False)
-    with suppress(Exception):
-        win._on_canvas_wh_changed()
-    try:
-        win.cmb_ratio.blockSignals(True)
-        win.cmb_ratio.setCurrentText("9:16")
-    finally:
-        with suppress(Exception):
-            win.cmb_ratio.blockSignals(False)
-    with suppress(Exception):
-        win._sync_docdims()
-    with suppress(Exception):
-        win._schedule_refresh()
+    _apply_canvas_preset(win, 576, 1024, "9:16")
     with suppress(Exception):
         win.spn_duration.setValue(5.0)  # fires _on_duration_changed -> apply_length
 
 
 def _apply_canvas_preset(win, w: int, h: int, ratio: str) -> None:
-    """Generic one-click canvas doc (ratio + W/H), recipe and Length untouched.
+    """Single one-click canvas helper: W/H + ratio dance, recipe untouched.
 
-    Same W/H + ratio dance as _apply_spotify_canvas (spins with blocked
-    signals, normal W/H path, ratio restored with blocked signals so the
-    preset does NOT refill W/H, then docdims sync + refresh) — without the
-    Spotify Length step (stills: no Canvas loop to solve).
+    Spins are set with blocked signals (no per-spin flips), then the
+    normal W/H path runs once (flips Ratio to Custom + refresh), then
+    Ratio returns to `ratio` with blocked signals so the preset does NOT
+    refill W/H (that would give e.g. 1688x3000 for 9:16), then docdims
+    sync + refresh. All one-clicks (SP-404, Spotify, Social, Bandcamp)
+    go through here; only Spotify adds its sacred Length step on top.
     """
     for spn in (win.spn_canvas_w, win.spn_canvas_h):
         with suppress(Exception):

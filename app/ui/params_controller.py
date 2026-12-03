@@ -787,46 +787,88 @@ def _coerce_kind(kind: str, value):
     return value
 
 
-def build_params(win):
-    """Preset from widgets. Single source (the UI is the editor)."""
+def build_params_dict(win) -> dict:
+    """Raw widget values as plain data (Qt stays here, no norms applied)."""
     from app.palettes import palette_names
+
+    data: dict = {}
+    for field, get, _set in BINDINGS:
+        data[field] = get(win)
+    base = win._palette_base if win._palette_base in palette_names() else "SLIME"
+    data.update({
+        "name": win.cmb_preset.currentText(),
+        "palette": base,
+        "focus_x": float(win.crop_fx),
+        "focus_y": float(win.crop_fy),
+        "crop_zoom": float(win.crop_zoom),
+        "custom_palette": [list(c) for c in win.custom_colors] or None,
+        "vector_export": bool(win._vector_export),
+        "vector_cell": int(win._vector_cell),
+        "vector_black": bool(getattr(win, "_vector_black", False)),
+        "gif_export": bool(win._gif_export),
+        "gif_size": int(gif_anim_size(win)),
+        "export_size": int(doc_size(win)),
+        "export_format": str(win._export_format),
+        "export_quality": int(win._export_quality),
+        "duotone_dark": win.duotone_dark,
+        "duotone_light": win.duotone_light,
+        "gradient_stops": [list(s) for s in (getattr(win, "gradient_stops", None) or [])],
+        "glitch_slice_max": 24,
+        "fx_stack": getattr(win, "fx_stack_data", None),
+        "motif": read_motif(win),
+        "ascii": read_ascii(win),
+    })
+    return data
+
+
+def build_params_from_dict(data: dict):
+    """Preset from plain data. Pure (no Qt): norms + coercion + assembly.
+
+    `build_params` collects the widgets into a dict and delegates here,
+    so this is the single assembly tested without a window.
+    """
+    from app.fx_stack import normalize_stack
     from app.presets import Preset
 
     kinds = _kinds()
     norms = _norms()
     kwargs: dict = {}
-    for field, get, _set in BINDINGS:
-        v = get(win)
+    for field, _get, _set in BINDINGS:
+        if field not in data:
+            continue
+        v = data[field]
         if field in norms:
             v = norms[field](v)
         kwargs[field] = _coerce_kind(kinds[field], v)
-    base = win._palette_base if win._palette_base in palette_names() else "SLIME"
-    from app.fx_stack import normalize_stack
-
     return Preset(
-        name=win.cmb_preset.currentText(),
-        palette=base,
-        focus_x=float(win.crop_fx),
-        focus_y=float(win.crop_fy),
-        crop_zoom=float(win.crop_zoom),
-        custom_palette=[list(c) for c in win.custom_colors] or None,
-        vector_export=bool(win._vector_export),
-        vector_cell=int(win._vector_cell),
-        vector_black=bool(getattr(win, "_vector_black", False)),
-        gif_export=bool(win._gif_export),
-        gif_size=int(gif_anim_size(win)),
-        export_size=int(doc_size(win)),
-        export_format=str(win._export_format),
-        export_quality=int(win._export_quality),
-        duotone_dark=win.duotone_dark,
-        duotone_light=win.duotone_light,
-        gradient_stops=[list(s) for s in (getattr(win, "gradient_stops", None) or [])],
-        glitch_slice_max=24,
-        fx_stack=normalize_stack(getattr(win, "fx_stack_data", None)),
-        motif=read_motif(win),
-        ascii=read_ascii(win),
+        name=data.get("name", ""),
+        palette=data.get("palette", "SLIME"),
+        focus_x=float(data.get("focus_x", 50.0)),
+        focus_y=float(data.get("focus_y", 50.0)),
+        crop_zoom=float(data.get("crop_zoom", 1.0)),
+        custom_palette=data.get("custom_palette"),
+        vector_export=bool(data.get("vector_export", False)),
+        vector_cell=int(data.get("vector_cell", 8)),
+        vector_black=bool(data.get("vector_black", False)),
+        gif_export=bool(data.get("gif_export", False)),
+        gif_size=int(data.get("gif_size", 1200)),
+        export_size=data.get("export_size"),
+        export_format=str(data.get("export_format", "png")),
+        export_quality=int(data.get("export_quality", 90)),
+        duotone_dark=data.get("duotone_dark", ""),
+        duotone_light=data.get("duotone_light", ""),
+        gradient_stops=data.get("gradient_stops"),
+        glitch_slice_max=int(data.get("glitch_slice_max", 24)),
+        fx_stack=normalize_stack(data.get("fx_stack")),
+        motif=data.get("motif"),
+        ascii=data.get("ascii"),
         **kwargs,
     )
+
+
+def build_params(win):
+    """Preset from widgets. Single source (the UI is the editor)."""
+    return build_params_from_dict(build_params_dict(win))
 
 
 def apply_preset(win, name: str) -> None:
