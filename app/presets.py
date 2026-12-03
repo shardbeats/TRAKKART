@@ -475,7 +475,7 @@ class Preset:
     drift_speed: float = 1.0  # traversals per clip 0.25-4.0
     drift_position: float = 50.0  # still freeze 0-100 (50 = mid-traverse)
     drift_seed: int = 0xD81F  # drift mask pattern (re-rollable)
-    # -- v1.6 particle disperse (solo dispersion) --
+    # -- v1.6 particle disperse (dispersion only) --
     dissolve_amount: float = 1.0  # 0-2, 0 = off (identity)
     dissolve_seed: int = 53596  # deterministic pattern
     dissolve_wind_x: float = 120.0  # px at full disperse

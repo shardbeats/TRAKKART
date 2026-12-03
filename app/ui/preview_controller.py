@@ -27,10 +27,10 @@ def preview_max_side(win) -> int:
 
 
 def _full_dims(preset, src) -> tuple[int, int]:
-    """Dims del full sin renderizar: delega al pipeline (`full_render_dims`).
+    """Full dims without rendering: delegates to the pipeline (`full_render_dims`).
 
-    Misma cuenta y redondeos que `to_canvas`, incluido el tope de
-    documento en contain (antes sobreestimaba el canvas natural).
+    Same math and roundings as `to_canvas`, including the
+    document cap in contain (it used to overestimate the natural canvas).
     """
     from app.services.render_service import full_render_dims
 

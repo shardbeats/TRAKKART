@@ -255,7 +255,7 @@ class MainWindow(QMainWindow):
         self._maybe_first_run()
 
     def _autosave_tick(self) -> None:
-        """Autoguardado periódico a recovery.trakk (silencioso)."""
+        """Periodic autosave to recovery.trakk (silent)."""
         try:
             from app.ui import project_flow as _pf
 
@@ -975,14 +975,14 @@ class MainWindow(QMainWindow):
         _par.apply_preset(self, name)
 
     def _apply_preset_obj(self, preset, name: str | None = None) -> None:
-        """Aplica un Preset ya construido (undo de receta / .trakk)."""
+        """Apply an already built Preset (recipe undo / .trakk)."""
         from app.ui import params_controller as _par
 
         _par.apply_preset_obj(self, preset, name=name)
 
     # -- recipe undo (body in params_controller; light param stack, image undo lives in image_flow) --
     def _note_recipe(self) -> None:
-        """Snapshot la receta en el undo (body in params_controller)."""
+        """Snapshot the recipe into undo (body in params_controller)."""
         from app.ui import params_controller as _par
 
         _par.note_recipe(self)
@@ -993,25 +993,25 @@ class MainWindow(QMainWindow):
         _par.apply_recipe_state(self, state, name)
 
     def undo_recipe(self) -> None:
-        """Deshace el último cambio de receta (body in params_controller)."""
+        """Undo the last recipe change (body in params_controller)."""
         from app.ui import params_controller as _par
 
         _par.undo_recipe(self)
 
     def redo_recipe(self) -> None:
-        """Rehace el cambio de receta (body in params_controller)."""
+        """Redo the recipe change (body in params_controller)."""
         from app.ui import params_controller as _par
 
         _par.redo_recipe(self)
 
     def save_project_dialog(self) -> None:
-        """Guarda el proyecto (.trakk): imagen + receta + sesión."""
+        """Save the project (.trakk): image + recipe + session."""
         from app.ui import project_flow as _pf
 
         _pf.save_project_dialog(self)
 
     def open_project_dialog(self) -> None:
-        """Abre un proyecto (.trakk) guardado."""
+        """Open a saved project (.trakk)."""
         from app.ui import project_flow as _pf
 
         _pf.open_project_dialog(self)

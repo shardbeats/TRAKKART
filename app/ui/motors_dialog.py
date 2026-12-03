@@ -76,7 +76,7 @@ class MotorsDialog(QDialog):
         try:
             btn.setIcon(self._thumb(method))
         except Exception:  # noqa: BLE001
-            pass  # una celda rota no bloquea el resto de la rejilla
+            pass  # one broken cell does not block the rest of the grid
 
     def _fill_chunk(self, count: int = CHUNK) -> None:
         for _ in range(min(count, len(self._pending))):

@@ -395,10 +395,10 @@ class RenderSpec:
         }
 
 
-#: Campos de `RenderSpec` que lee `render_base` (todo lo previo al stack).
-#: La clave de la caché de etapas se construye con estos valores: si la
-#: base llega a leer un campo nuevo, hay que añadirlo aquí o la caché
-#: devolverá bases stale.
+#: `RenderSpec` fields read by `render_base` (everything pre-stack).
+#: The stage cache key is built from these values: if the
+#: base ever reads a new field, add it here or the cache
+#: will return stale bases.
 BASE_FIELDS: tuple[str, ...] = (
     "ratio", "crop_mode", "focus_x", "focus_y", "crop_zoom",
     "canvas_w", "canvas_h",

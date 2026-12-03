@@ -266,9 +266,9 @@ def apply_method(
     linear_light: bool = False,
 ) -> Image.Image:
     if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method == "hilbert"):
-        # Wrapper opt-in: lineariza imagen + paleta + threshold, motor
-        # existente con los mismos args, delineariza la salida.
-        # cmyk/ascii/edges excluidos (el flag se ignora en ellos).
+        # Opt-in wrapper: linearize image + palette + threshold, existing
+        # engine with the same args, de-linearize the output.
+        # cmyk/ascii/edges excluded (the flag is ignored in them).
         lin_img = _linearize_image(img)
         lin_pal = _linearize_palette(palette)
         thr = float(np.clip(float(threshold), 0.0, 255.0))

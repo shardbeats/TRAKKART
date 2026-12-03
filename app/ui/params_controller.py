@@ -882,11 +882,11 @@ def apply_preset(win, name: str) -> None:
 
 
 def apply_preset_obj(win, p, name: str | None = None) -> None:
-    """Aplica un objeto Preset a los widgets (undo de receta / .trakk).
+    """Apply a Preset object to the widgets (recipe undo / .trakk).
 
-    Igual que `apply_preset` pero sin cargar por nombre. El combo solo
-    cambia si el nombre existe en la lista (con señales bloqueadas:
-    no re-dispara la carga); si no, la receta se aplica igual.
+    Same as `apply_preset` but without loading by name. The combo only
+    changes if the name exists in the list (with blocked signals:
+    no reload retrigger); otherwise the recipe still applies.
     """
     from app.canvas import doc_dimensions
     from app.palette_library import palette_colors
@@ -1488,11 +1488,11 @@ def ensure_morph_budget(win) -> bool:
 # lives in the DITHER page this module already owns. Behavior unchanged.
 # ------------------------------------------------------------------
 def note_recipe(win) -> None:
-    """Snapshot la receta en el undo (coalescencia 2s: un drag = un paso)."""
+    """Snapshot the recipe into undo (2s coalescing: one drag = one step)."""
     import time
 
     if getattr(win, "_applying_recipe", False):
-        return  # el propio undo/redo/load aplica: no versionar eso
+        return  # undo/redo/load itself applies: do not version that
     if win.src is None:
         return
     cur = win.current_params().to_dict()
@@ -1504,7 +1504,7 @@ def note_recipe(win) -> None:
         return
     now = time.monotonic()
     if win._last_recipe is not None and now - win._last_recipe_t < 2.0:
-        return  # dentro del drag: se conserva el pre-drag en last
+        return  # inside the drag: pre-drag kept in last
     if win._last_recipe is not None:
         win._recipe_undo.push(win._last_recipe, getattr(win, "_last_recipe_name", ""))
     win._last_recipe = cur
@@ -1531,7 +1531,7 @@ def apply_recipe_state(win, state: dict, name: str) -> None:
 
 
 def undo_recipe(win) -> None:
-    """Deshace el último cambio de receta (Ctrl+Shift+Z)."""
+    """Undo the last recipe change (Ctrl+Shift+Z)."""
     try:
         cur = win.current_params().to_dict()
         name = str(win.cmb_preset.currentText())
@@ -1553,7 +1553,7 @@ def undo_recipe(win) -> None:
 
 
 def redo_recipe(win) -> None:
-    """Rehace el cambio de receta (Ctrl+Shift+Y)."""
+    """Redo the recipe change (Ctrl+Shift+Y)."""
     try:
         cur = win.current_params().to_dict()
         name = str(win.cmb_preset.currentText())

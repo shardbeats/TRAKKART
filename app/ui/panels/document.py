@@ -106,8 +106,8 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     win.btn_motors.clicked.connect(lambda: win.open_motors_grid())
     row.addWidget(win.btn_motors)
     g.addLayout(row)
-    # Tras instalar el layout (los 4 ya comparten toplevel; antes del
-    # reparent Qt descarta los enlaces): tab pineado prev->combo->next->motors.
+    # After installing the layout (all 4 already share toplevel; before
+    # reparent Qt drops the links): pinned tab prev->combo->next->motors.
     QWidget.setTabOrder(win.btn_method_prev, win.cmb_method)
     QWidget.setTabOrder(win.cmb_method, win.btn_method_next)
     QWidget.setTabOrder(win.btn_method_next, win.btn_motors)

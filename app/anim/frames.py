@@ -337,10 +337,10 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         _spd = 1
     _hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
 
-    # Prefijo invariante por llamada: todo lo que no depende de `i` se
-    # resuelve una vez aqui; `_one` solo aplica lo que varia por frame
-    # (drift/liquid/hue/phase/dither/sheen-lift). Byte-identical por
-    # construccion: mismo orden de ops, mismos valores.
+    # Call-invariant prefix: everything not depending on `i` is
+    # resolved once here; `_one` only applies what varies per frame
+    # (drift/liquid/hue/phase/dither/sheen-lift). Byte-identical by
+    # construction: same op order, same values.
     import numpy as _np
 
     from app.liquid_fields import LIQUID_RANDOM_SEEDS as _RAND_SEEDS

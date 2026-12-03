@@ -229,7 +229,7 @@ def _write_envelopes(win, env: dict) -> None:
 
 
 def save_project_dialog(win) -> None:
-    """Guarda imagen + receta + envelopes + chain + clip-ref (.trakk)."""
+    """Save image + recipe + envelopes + chain + clip-ref (.trakk)."""
     from PySide6.QtWidgets import QFileDialog, QMessageBox
 
     if getattr(win, "src", None) is None:
@@ -250,7 +250,7 @@ def save_project_dialog(win) -> None:
 
 
 def _project_snapshot(win) -> dict:
-    """Documento actual como kwargs de `trakk.save_project` (sin diálogo)."""
+    """Current document as `trakk.save_project` kwargs (no dialog)."""
     from app.ui import envelope_controller as _env
 
     try:
@@ -269,7 +269,7 @@ def _project_snapshot(win) -> dict:
 
 
 def apply_project_dict(win, back: dict) -> list[str]:
-    """Aplica un proyecto cargado (Open o Recover). Devuelve warnings."""
+    """Apply a loaded project (Open or Recover). Returns warnings."""
     from pathlib import Path
 
     from app.presets import Preset
@@ -327,7 +327,7 @@ def apply_project_dict(win, back: dict) -> list[str]:
 
 
 def open_project_dialog(win) -> None:
-    """Abre un .trakk: imagen + receta + sesión (lo faltante se avisa)."""
+    """Open a .trakk: image + recipe + session (missing bits are reported)."""
     from pathlib import Path
 
     from PySide6.QtWidgets import QFileDialog, QMessageBox
@@ -366,7 +366,7 @@ def open_project_dialog(win) -> None:
 
 
 def recovery_path(data_dir=None):
-    """Fichero del autoguardado (existe = el último cierre fue sucio)."""
+    """Autosave file (exists = last close was dirty)."""
     from pathlib import Path as _P
 
     from app.paths import get_data_dir
@@ -376,7 +376,7 @@ def recovery_path(data_dir=None):
 
 
 def clear_autosave(data_dir=None) -> None:
-    """Borra el autoguardado (cierre limpio / rechazo del recover)."""
+    """Delete the autosave (clean close / recover rejection)."""
     try:
         recovery_path(data_dir).unlink(missing_ok=True)
     except Exception:  # noqa: BLE001
@@ -384,7 +384,7 @@ def clear_autosave(data_dir=None) -> None:
 
 
 def autosave_now(win, data_dir=None) -> bool:
-    """Guarda el documento actual como recovery (atómico, silencioso)."""
+    """Save the current document as recovery (atomic, silent)."""
     if getattr(win, "src", None) is None:
         return False
     try:

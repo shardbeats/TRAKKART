@@ -293,7 +293,7 @@ def setup_previews(win, root) -> None:
     win._video_bar_widget.setVisible(False)
     res_col.addWidget(win._video_bar_widget)
     win.lbl_res = PreviewCanvas()
-    win.lbl_res.setAccessibleName("Vista previa del resultado")
+    win.lbl_res.setAccessibleName("Result preview")
     win.lbl_res.setAccessibleDescription("Render preview: drag to pan, wheel to zoom, double-click to fit")
     win.lbl_res.setTextFormat(Qt.PlainText)
     win.lbl_res.setText(

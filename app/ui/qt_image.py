@@ -54,13 +54,13 @@ def pil_to_qimage(img: Image.Image):
     return qimg.copy()
 
 
-# Entrada unica (clave, QImage): asignacion atomica bajo GIL + lock, sin interleaving.
+# Single entry (key, QImage): atomic assignment under GIL + lock, no interleaving.
 _QIMAGE_CACHE = None
 _QIMAGE_CACHE_LOCK = threading.Lock()
 
 
 def _qimage_cache():
-    """La entrada QImage tras la fachada coherente (1 entrada, por contenido)."""
+    """The QImage entry behind the coherent facade (1 entry, by content)."""
     global _QIMAGE_CACHE
     with _QIMAGE_CACHE_LOCK:
         if _QIMAGE_CACHE is None:
@@ -71,7 +71,7 @@ def _qimage_cache():
 
 
 def clear_qimage_cache() -> None:
-    """Vacía la caché QImage (la usa `clear_preview_caches`)."""
+    """Empty the QImage cache (used by `clear_preview_caches`)."""
     with _QIMAGE_CACHE_LOCK:
         cache = _QIMAGE_CACHE
     if cache is not None:

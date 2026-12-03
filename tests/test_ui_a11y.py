@@ -113,7 +113,7 @@ def test_transport_and_canvas_have_names(window):
     assert window.sld_video.accessibleName()
     assert window.btn_video_play_top.accessibleName()
     assert window.btn_video_play.accessibleName()
-    assert window.lbl_res.accessibleName() == "Vista previa del resultado"
+    assert window.lbl_res.accessibleName() == "Result preview"
 
 
 def test_canvas_keyboard_zoom_pan_fit(window):

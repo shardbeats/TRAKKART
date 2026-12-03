@@ -48,7 +48,7 @@ class PreviewCanvas(QLabel):
         self.setToolTip("Wheel: zoom · drag: pan · double-click: fit · keys: + - zoom, 0 fit, arrows pan")
         self.setCursor(Qt.OpenHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
-        self.setAccessibleName("Vista previa del resultado")
+        self.setAccessibleName("Result preview")
         self._mode = "fit"  # "fit" | "manual"
         self._manual = 1.0
         self._pan = QPointF(0.0, 0.0)

@@ -127,7 +127,7 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
         drift = 1.0 if math.isnan(_d) else max(0.0, min(1.0, _d))
         twist = 1.0 if math.isnan(_t) else max(0.0, min(1.0, _t))
         if drift == 0.0 and twist == 0.0:
-            return arr  # sin desplazamiento no hay remuestreo (identidad)
+            return arr  # no shift means no resampling (identity)
         cells = max(2, int(round(float(scale) * 4.0)))
         # Slow: low frequency masses that rise (tileable so the roll is seamless).
         sdx = _noise_smooth(h, w, max(2, cells // 2), int(seed), tileable_y=True)
@@ -153,8 +153,8 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
         tdy = tdya + (tdyb - tdya) * blend
         dx = sdx * (0.35 * drift) + tdx * (0.25 * twist)
         dy = sdy * (1.6 * drift) + tdy * (0.25 * twist)
-        # Fade de bordes 8%: atenua la magnitud cerca del marco para que
-        # el clamp no deje estrias. smoothstep t*t*(3-2t) por eje.
+        # 8% edge fade: attenuate magnitude near the frame so
+        # the clamp leaves no streaks. smoothstep t*t*(3-2t) per axis.
         yn = (np.arange(h, dtype=np.float32)[:, None]
               / max(h - 1, 1))
         xn = (np.arange(w, dtype=np.float32)[None, :]

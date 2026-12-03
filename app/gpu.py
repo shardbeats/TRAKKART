@@ -57,7 +57,7 @@ def _lut_cache():
 
 
 def clear_lut_cache() -> None:
-    """Vacía la caché LUT (la usa `clear_preview_caches`)."""
+    """Empty the LUT cache (used by `clear_preview_caches`)."""
     with _LUT_CACHE_LOCK:
         cache = _LUT_CACHE
     if cache is not None:

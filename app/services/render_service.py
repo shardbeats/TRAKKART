@@ -21,12 +21,12 @@ PREVIEW_LONG_SIDE = 640
 
 
 class PreviewCache:
-    """Fachada coherente para las cachés de preview.
+    """Coherent facade for the preview caches.
 
-    Downscale, etapas, QImage y LUT comparten la misma política (tope fijo
-    con evicta de la más antigua + lock) y claves del mismo material:
-    (tamaño, modo, receta, 256 px muestreados). Mismo comportamiento que
-    los dicts anteriores: sin cambios de redondeo ni de píxeles.
+    Downscale, stage, QImage and LUT share the same policy (fixed cap
+    with oldest-eviction + lock) and keys built from the same material:
+    (size, mode, recipe, 256 sampled px). Same behavior as the
+    previous dicts: no rounding or pixel changes.
     """
 
     def __init__(self, max_entries: int) -> None:
@@ -59,10 +59,10 @@ class PreviewCache:
 
 
 def content_key(img: Image.Image, *extra) -> tuple:
-    """Clave por contenido compartida por las 4 cachés.
+    """Content key shared by the 4 caches.
 
-    (size, mode, extra, 256 px muestreados): copias del mismo contenido dan
-    la misma clave; receta o dims distintas dan claves distintas.
+    (size, mode, extra, 256 sampled px): copies of the same content give
+    the same key; different recipe or dims give different keys.
     """
     w, h = img.size
     px = img.load()
@@ -80,16 +80,16 @@ _DOWNSCALE_CACHE_MAX = 4
 _DOWNSCALE_CACHE = PreviewCache(_DOWNSCALE_CACHE_MAX)
 _DOWNSCALE_CACHE_LOCK = threading.Lock()
 
-# Caché de etapas (solo preview): base pre-stack por contenido + params
-# base. La base es compartida y read-only: `apply_stack` devuelve
-# imágenes nuevas y nunca muta la base cacheada.
+# Stage cache (preview only): pre-stack base by content + base params.
+# The base is shared and read-only: `apply_stack` returns new
+# images and never mutates the cached base.
 _STAGE_CACHE_MAX = 2
 _STAGE_CACHE = PreviewCache(_STAGE_CACHE_MAX)
 _STAGE_CACHE_LOCK = threading.Lock()
 
 
 def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:
-    """Clave de la base: contenido de la imagen + campos base del spec."""
+    """Base key: image content + base fields of the spec."""
     content = _downscale_cache_key(img, max_side)
     vals = []
     for f in BASE_FIELDS:
@@ -105,15 +105,15 @@ def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:
 
 
 def clear_stage_cache() -> None:
-    """Vacía la caché de etapas (tests / cambios de documento)."""
+    """Empty the stage cache (tests / document changes)."""
     _STAGE_CACHE.clear()
 
 
 def clear_preview_caches() -> None:
-    """Invalidación coherente de las 4 cachés (receta/documento nuevo).
+    """Coherent invalidation of the 4 caches (new recipe/document).
 
-    Downscale + etapas viven aquí; QImage y LUT se vacían por su propio
-    `clear_*` (import perezoso: este módulo nunca importa Qt ni GL).
+    Downscale + stage live here; QImage and LUT are emptied via their own
+    `clear_*` (lazy import: this module never imports Qt nor GL).
     """
     _DOWNSCALE_CACHE.clear()
     _STAGE_CACHE.clear()
@@ -213,13 +213,13 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
                      focus_x: float = 50.0, focus_y: float = 50.0,
                      crop_zoom: float = 1.0,
                      canvas_w: int = 0, canvas_h: int = 0) -> tuple[int, int]:
-    """Dims del render full sin renderizar: la misma cuenta que `to_canvas`.
+    """Full render dims without rendering: same math as `to_canvas`.
 
-    Una sola verdad para preview (`document_target`) y anim: cover delega
-    a `crop_box_for`; contain/stretch/blur/mirror aplican las mismas
-    fórmulas y redondeos que `fit_contain`/`_scaled_frame`, incluido el
-    tope de documento. Sin cambiar ningún redondeo: el pin
-    `test_contain_matches_pipeline` lo clava contra `to_canvas`.
+    Single truth for preview (`document_target`) and anim: cover delegates
+    to `crop_box_for`; contain/stretch/blur/mirror apply the same
+    formulas and roundings as `fit_contain`/`_scaled_frame`, including the
+    document cap. No rounding changes: the
+    `test_contain_matches_pipeline` pin locks it against `to_canvas`.
     """
     from app.canvas import MIN_DIM, crop_box_for, resolve_frame
 
@@ -227,7 +227,7 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
     cw, ch = int(canvas_w or 0), int(canvas_h or 0)
     mode = str(crop_mode or "cover")
     if mode not in ("cover", "contain", "stretch", "blur", "mirror"):
-        mode = "cover"  # mismo fallback que `to_canvas`
+        mode = "cover"  # same fallback as `to_canvas`
     if mode == "cover":
         _x, _y, bw, bh = crop_box_for(w, h, ratio, float(focus_x),
                                       float(focus_y), float(crop_zoom),
@@ -237,9 +237,9 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
     if mode == "contain":
         if abs(w / h - want) < 1e-9:
             ccw, cch = w, h
-        elif w / h > want:  # barras arriba/abajo
+        elif w / h > want:  # bars top/bottom
             ccw, cch = w, max(1, round(w / want))
-        else:  # barras laterales
+        else:  # side bars
             ccw, cch = max(1, round(h * want)), h
         try:
             cap = max(int(cw or 0), int(ch or 0))
@@ -251,7 +251,7 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
             s = cap / float(max(ccw, cch))
             ccw, cch = max(1, round(ccw * s)), max(1, round(cch * s))
         return int(ccw), int(cch)
-    # stretch / blur / mirror: marco a magnitud de fuente (`_scaled_frame`).
+    # stretch / blur / mirror: frame at source magnitude (`_scaled_frame`).
     _want, fw, fh = resolve_frame(ratio, max(max(w, h), MIN_DIM), cw, ch)
     if max(fw, fh) == max(max(w, h), 1):
         return int(fw), int(fh)
@@ -261,11 +261,11 @@ def full_render_dims(src_w: int, src_h: int, *, ratio: str,
 
 def fit_preview_target(img: Image.Image,
                        target: tuple[int, int] | None) -> Image.Image:
-    """Ajuste display al tamaño doc: no-op si coincide, NEAREST si cambia.
+    """Display fit to doc size: no-op on match, NEAREST otherwise.
 
-    Un solo sitio para el resize que duplicaban preview_controller y
-    preview_worker (upscale display sigue NEAREST capped, sin cambios
-    visuales).
+    Single place for the resize preview_controller and
+    preview_worker duplicated (display upscale stays capped NEAREST, no
+    visual changes).
     """
     if target is None:
         return img
