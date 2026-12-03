@@ -94,23 +94,41 @@ def estimate_bytes(cols: int, rows: int) -> int:
     return int(cols) * int(rows) * 60
 
 
-def vector_bundle(img: Image.Image, preset) -> tuple[str, int, int]:
-    """Build the SVG from a Preset. Returns (svg, cols, rows)."""
-    from app.canvas import doc_dimensions, to_canvas
-    from app.safety import check_vector_cells
+def doc_vector_grid(img: Image.Image, preset, cell: int | None = None) -> tuple[int, int]:
+    """SVG grid (cols, rows) for a source image: the single truth behind the
+    triple clone (`vector_bundle`, `export_flow.estimate_vector_cells` and
+    `mcp._vector_cells` all delegate here, so the dialog plan, the MCP
+    estimate and the shipped SVG can never disagree).
 
-    cell = max(4, min(16, int(preset.vector_cell)))
-    cw, ch = int(getattr(preset, "canvas_w", 0) or 0), int(getattr(preset, "canvas_h", 0) or 0)
+    Rounding untouched: the doc comes from `doc_dimensions` (legacy 9:16
+    stays 1688x3000). `cell` defaults to the preset's vector_cell; pass a
+    clamped one when the renderer needs it.
+    """
+    from app.canvas import doc_dimensions, to_canvas
+
+    cw = int(getattr(preset, "canvas_w", 0) or 0)
+    ch = int(getattr(preset, "canvas_h", 0) or 0)
     canvas = to_canvas(img.convert("RGB"), ratio=preset.ratio, mode=preset.crop_mode,
                        fx=float(preset.focus_x), fy=float(preset.focus_y),
                        zoom=float(preset.crop_zoom), canvas_w=cw, canvas_h=ch)
     try:
         doc_w, doc_h = doc_dimensions(
-            preset.ratio, int(getattr(preset, "export_size", 3000) or 3000), cw, ch)
+            preset.ratio, int(preset.export_size or 3000), cw, ch)
     except (KeyError, ValueError):
         doc_w, doc_h = canvas.width, canvas.height
+    if cell is None:
+        cell = int(preset.vector_cell)
     gw, gh = capped_canvas_dims(canvas.width, canvas.height, doc_w, doc_h)
-    cols, rows = estimate_cells(gw, gh, cell)
+    return estimate_cells(gw, gh, cell)
+
+
+def vector_bundle(img: Image.Image, preset) -> tuple[str, int, int]:
+    """Build the SVG from a Preset. Returns (svg, cols, rows)."""
+    from app.safety import check_vector_cells
+
+    cell = max(4, min(16, int(preset.vector_cell)))
+    cw, ch = int(getattr(preset, "canvas_w", 0) or 0), int(getattr(preset, "canvas_h", 0) or 0)
+    cols, rows = doc_vector_grid(img, preset, cell=cell)
     check_vector_cells(cols, rows)  # block monstrous SVGs before rendering
     black = bool(getattr(preset, "vector_black", False))
     raster = render_cells(

@@ -129,22 +129,11 @@ def _vector_cells(preset, w: int, h: int) -> tuple[int, int]:
     """Same grid the dialog plan shows, from source dims (no dither)."""
     from PIL import Image
 
-    from app.canvas import doc_dimensions, to_canvas
-    from app.vector import capped_canvas_dims, estimate_cells
+    from app.vector import doc_vector_grid
 
-    cw = int(getattr(preset, "canvas_w", 0) or 0)
-    ch = int(getattr(preset, "canvas_h", 0) or 0)
     try:
-        canvas = to_canvas(
-            Image.new("RGB", (max(1, int(w)), max(1, int(h)))),
-            ratio=preset.ratio, mode=preset.crop_mode,
-            fx=float(preset.focus_x), fy=float(preset.focus_y),
-            zoom=float(preset.crop_zoom), canvas_w=cw, canvas_h=ch,
-        )
-        doc_w, doc_h = doc_dimensions(
-            preset.ratio, int(getattr(preset, "export_size", 3000) or 3000), cw, ch)
-        gw, gh = capped_canvas_dims(canvas.width, canvas.height, doc_w, doc_h)
-        return estimate_cells(gw, gh, int(preset.vector_cell))
+        return doc_vector_grid(
+            Image.new("RGB", (max(1, int(w)), max(1, int(h)))), preset)
     except (KeyError, ValueError):
         return (0, 0)
 

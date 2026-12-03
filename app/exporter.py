@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 from app import __version__
-from app.canvas import CUSTOM_RATIO, MIN_DIM, MAX_DIM, canvas_size_for
+from app.canvas import CUSTOM_RATIO, MAX_DIM, MIN_DIM, RATIOS, doc_dimensions
 
 OVERWRITE_MODES = ("overwrite", "skip", "rename")
 EXPORT_FORMATS = ("png", "jpg", "webp")
@@ -227,22 +227,27 @@ def _estimate_bytes(key: str, w: int, h: int, fmt: str, quality: int, extra: dic
 
 
 def _main_dims(meta: dict | None, size: int) -> tuple[int, int]:
+    """Document dims for a meta dict: thin wrapper over doc_dimensions.
+
+    Rounding untouched (doc_dimensions owns it; legacy 9:16 stays 1688x3000).
+    Unknown ratios keep the legacy (size, size) fallback unclamped; custom
+    with degenerate canvas keeps the legacy square-long-side fallback.
+    """
     meta = meta or {}
-    if meta.get("ratio") == CUSTOM_RATIO:
-        c = meta.get("canvas") or {}
-        try:
-            w, h = int(c.get("w", 0)), int(c.get("h", 0))
-        except (TypeError, ValueError):
-            w, h = 0, 0
-        if MIN_DIM <= w <= MAX_DIM and MIN_DIM <= h <= MAX_DIM:
-            return (w, h)
+    ratio = meta.get("ratio", "1:1")
+    c = meta.get("canvas") or {}
+    try:
+        cw, ch = int(c.get("w", 0) or 0), int(c.get("h", 0) or 0)
+    except (TypeError, ValueError):
+        cw, ch = 0, 0
+    if ratio == CUSTOM_RATIO:
+        if MIN_DIM <= cw <= MAX_DIM and MIN_DIM <= ch <= MAX_DIM:
+            return (cw, ch)
         s = max(MIN_DIM, min(MAX_DIM, int(size)))  # degenerate: square long side
         return (s, s)
-    ratio = meta.get("ratio", "1:1")
-    try:
-        return canvas_size_for(ratio, int(size))
-    except KeyError:
+    if ratio not in RATIOS:
         return (int(size), int(size))
+    return doc_dimensions(ratio, int(size), cw, ch)
 
 
 def plan_export(
@@ -541,20 +546,24 @@ def _write_legacy_bundle(
 ) -> dict[str, Path]:
     ratio = (meta or {}).get("ratio", "1:1")
     if ratio == CUSTOM_RATIO:
-        from app.canvas import doc_dimensions
-
         c = (meta or {}).get("canvas") or {}
         big_w, big_h = doc_dimensions(ratio, 3000, int(c.get("w", 0) or 0),
                                       int(c.get("h", 0) or 0))
         r = min(960 / big_w, 960 / big_h)
         small_w, small_h = max(1, round(big_w * r)), max(1, round(big_h * r))
-    else:
+    elif ratio in RATIOS:
+        # Same dims as before (doc_dimensions owns the rounding now), kept
+        # as two independent calls: small is NOT a rescale of big.
+        c = (meta or {}).get("canvas") or {}
         try:
-            big_w, big_h = canvas_size_for(ratio, 3000)
-            small_w, small_h = canvas_size_for(ratio, 960)
-        except KeyError:
-            big_w, big_h = (3000, 3000)
-            small_w, small_h = (960, 960)
+            cw, ch = int(c.get("w", 0) or 0), int(c.get("h", 0) or 0)
+        except (TypeError, ValueError):
+            cw, ch = 0, 0
+        big_w, big_h = doc_dimensions(ratio, 3000, cw, ch)
+        small_w, small_h = doc_dimensions(ratio, 960, cw, ch)
+    else:
+        big_w, big_h = (3000, 3000)
+        small_w, small_h = (960, 960)
 
     rgb = img.convert("RGB")
     result: dict[str, Path] = {}

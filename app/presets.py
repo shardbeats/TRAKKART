@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import InitVar, asdict, dataclass
 from pathlib import Path
 
 from app.adjust import Adjust
@@ -229,6 +229,9 @@ FIELDS: tuple[_Field, ...] = (
     _Field("gif_size", "int", ("range", 64, 8000)),
     _Field("gif_pingpong", "bool"),
     _Field("motion_amount", "float", ("range", 0.0, 3.0)),
+    # export_size is DERIVED (property = max(canvas_w, canvas_h)): the FIELDS
+    # entry keeps validate()/to_dict()/from_dict/fuzz walking it, but it is
+    # never stored — the constructor kwarg is migration input only.
     _Field("export_size", "int", ("range", 64, 8000)),
     _Field("export_format", "str", ("oneof", ("png", "jpg", "webp"))),
     _Field("export_quality", "int", ("range", 1, 100)),
@@ -336,6 +339,10 @@ def _coerce(kind: str, value):
 
 
 def _field_default(name: str):
+    if name == "export_size":
+        # Derived property: the dataclass default slot holds the property
+        # object (same-name InitVar), so missing keys migrate as 3000.
+        return 3000
     return Preset.__dataclass_fields__[name].default
 
 
@@ -370,8 +377,8 @@ class Preset:
     highlights: float = 0.0
     palette_depth: int = 0
     ratio: str = "1:1"
-    canvas_w: int = 0  # 0 = auto from ratio+export_size; UI and from_dict keep concrete values
-    canvas_h: int = 0
+    canvas_w: int = 0  # 0 = auto from ratio+export_size (constructor materializes concrete W/H)
+    canvas_h: int = 0  # custom keeps explicit W/H (constructor never touches it)
     crop_mode: str = "cover"
     focus_x: float = 50.0
     focus_y: float = 50.0
@@ -424,7 +431,7 @@ class Preset:
     gif_size: int = 1200  # single anim: used by the VIDEO preview and the exported GIF
     gif_pingpong: bool = False
     motion_amount: float = 1.0  # animation intensity: 0 = freeze, 1 = legacy, up to 3
-    export_size: int = 3000  # long side px of the main image
+    export_size: InitVar[int | None] = None  # migration input (property below); None = keep/3000
     export_format: str = "png"  # png | jpg | webp
     export_quality: int = 90  # jpg/webp only, 1-100
     # -- grade (pack A) --
@@ -496,6 +503,48 @@ class Preset:
     pal_seed: int = 0  # palette 🎲 seed (replayable generation)
     chaos_seed: int = 0  # Surprise me / Adjust 🎲 seed (replayable)
 
+    # R0: export_size is a DERIVED property (max(canvas_w, canvas_h)), not a
+    # stored field. The InitVar above keeps `Preset(..., export_size=X)`
+    # working as migration input (constructor, from_dict, replace).
+    @property
+    def export_size(self) -> int:  # noqa: F811 (same-name InitVar above is the migration input)
+        """Derived long side of the document (canvas wins)."""
+        try:
+            return max(int(self.canvas_w or 0), int(self.canvas_h or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def __post_init__(self, export_size) -> None:
+        """Migrate legacy `export_size` into concrete canvas W/H.
+
+        Only when the canvas is auto (0,0) and the ratio is a preset:
+        W/H = canvas_size_for(ratio, export_size) with the legacy rounding
+        (no clamping, so out-of-range sizes still fail validate()). Concrete
+        canvas wins (export_size ignored); custom never migrates.
+        """
+        if self.ratio == CUSTOM_RATIO:
+            return
+        try:
+            cw, ch = int(self.canvas_w or 0), int(self.canvas_h or 0)
+        except (TypeError, ValueError):
+            return
+        if cw != 0 or ch != 0:
+            return  # concrete (or partial) canvas wins; export_size is derived
+        try:
+            es = 3000 if export_size is None else int(export_size)
+        except (TypeError, ValueError):
+            es = 3000
+        from app.canvas import RATIOS, canvas_size_for, doc_dimensions
+
+        try:
+            if self.ratio in RATIOS:
+                w, h = canvas_size_for(self.ratio, es)
+            else:  # unknown ratio: same 1:1 fallback as doc_dimensions
+                w, h = doc_dimensions(self.ratio, es, 0, 0)
+        except (ValueError, KeyError):
+            w, h = (3000, 3000)
+        self.canvas_w, self.canvas_h = int(w), int(h)
+
     def validate(self) -> None:
         for spec in FIELDS:
             spec.check_value(getattr(self, spec.name))
@@ -512,7 +561,9 @@ class Preset:
             if spec.kind in ("colors", "stack"):
                 d[spec.name] = copy.deepcopy(d[spec.name])
             else:
-                d[spec.name] = _coerce(spec.kind, d[spec.name])
+                # getattr (not d[name]): asdict skips the export_size
+                # InitVar, but the derived property answers it.
+                d[spec.name] = _coerce(spec.kind, getattr(self, spec.name))
         d["schema"] = SCHEMA_VERSION
         return d
 
