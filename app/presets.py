@@ -24,7 +24,7 @@ from app.preset_store import PRESETS_DIR as PRESETS_DIR
 from app.preset_store import _BUNDLED_DIR as _BUNDLED_DIR
 from app.preset_store import _default_dir as _default_dir
 from app.preset_store import _safe_name as _safe_name
-from app.preset_store import _seam as _seam
+from app.preset_store import _seam as _seam  # noqa: F401 — canonical patch point: tests patch PRESETS_DIR here, never in preset_store
 from app.preset_store import _stems as _stems
 from app.preset_store import _user_dir as _user_dir
 from app.preset_store import delete_preset as delete_preset
@@ -48,7 +48,6 @@ __all__ = [
     "_default_dir",
     "_field_default",
     "_safe_name",
-    "_seam",
     "_stems",
     "_user_dir",
     "delete_preset",
