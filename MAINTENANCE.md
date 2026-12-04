@@ -111,9 +111,9 @@ app/palettes.py          :: original palettes
 app/palette_library.py   :: named palette JSONs (bundled + user) + BW equivalence
 app/palette_gen.py       :: random ramp/harmony palettes in Oklch (seedable)
 app/palette_extract.py   :: median-cut auto-extract (numpy only)
-app/presets.py           :: FIELDS schema + JSON presets (bundled + user, no title since v0.14)
+app/presets.py           :: facade (SPLIT F): schema in preset_schema.py, model in preset_model.py, store IO in preset_store.py
 app/batch.py             :: sequential/multiprocess batch (fallback + cancel) + history
-app/exporter.py          :: export canvas WxH + plan + _gif/_vid stems + sanitize_base
+app/exporter.py          :: facade (SPLIT K): names in export_names.py, plan+estimates in export_estimate.py, writers in export_writers.py
 app/export_prefs.py      :: last-config prefs (recent + src_name guard, always-rename)
 app/names.py             :: filename sanitizers (single home)
 app/recent.py            :: recent files (capped, prefs-backed)
@@ -125,6 +125,7 @@ app/particles/           :: modes + fields (stagger/ease/offset) + color (dots/i
                             + raster (sizes/trail/paint) + travel (match/pour/disperse) + engine (iterators)
 app/separations.py       :: RISO/screen spot plates (nearest-color + register marks + effective palette)
 app/video_io.py          :: MP4 backend (imageio-ffmpeg, ships in the bundle)
+app/clip.py              :: facade (SPLIT J): probe in clip_probe.py, read in clip_read.py, dither in clip_dither.py, mux in clip_mux.py
 app/viewport.py          :: Full/Live/Still modes + fast/slow debounce
 app/tutorial.py          :: tour steps + offline sample pack
 app/paths.py             :: portable data (env/frozen/APPDATA)
@@ -134,19 +135,20 @@ app/dnd.py               :: drop classification (http/data/blob/local/ignore)
 app/safety.py            :: size/vector guards (TooBigError)
 app/ops.py               :: rotate/flip/invert + undo cap 20
 app/services/            :: render / export / image_io services
-app/ui/main_window.py    :: thin orchestrator: setup + refresh router + delegation (~900 lines)
+app/ui/main_window.py    :: MainWindow facade (R2 + SPLIT G): setup + refresh router + delegation; view-logic groups in window_preview/video/keys/dialogs/clip.py
+app/ui/clip_controller.py :: facade (SPLIT E): state/strip/io/playback/recipe/export in clip_state/strip/io/playback/recipe/export.py
 app/ui/window_assembly.py:: frame + 6-page accordion + action bar + single-canvas preview
 app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
-app/ui/params_controller.py :: widgets<->Preset (BINDINGS table + doc/anim readers)
+app/ui/params_controller.py :: facade (SIM A): bindings+build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
 app/ui/params_binding.py :: widget get/set factories
 app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy + Length readout
 app/ui/preview_controller.py:: still preview (sync or background thread)
 app/ui/compare_controller.py:: hold-to-compare (Space/button) + wipe + safe toggle
 app/ui/safeareas.py          :: R12 chrome guides 9:16 (display-only paint)
-app/ui/export_flow.py    :: export dialog orchestration + collision alert + history
-app/ui/export_dialog.py  :: File name section + plan + policy note
-app/ui/settings_dialog.py :: Settings (default output, export defaults, jobs/drop/viewport)
+app/ui/export_flow.py    :: facade (SPLIT H): opts/dialog/stills/clip/done in export_flow_{opts,dialog,stills,clip,done}.py
+app/ui/export_dialog.py  :: assembly (SPLIT D): plan in export_plan.py, sections in export_sections_{stills,motion,clip,print}.py
+app/ui/settings_dialog.py :: assembly (SPLIT I): sections in settings_sections_{output,export,general,extras}.py
 app/ui/settings_flow.py   :: Settings orchestration (dialog + save + apply, win delegates)
 app/ui/session_flow.py    :: session restore (last image + preset, silent + opt-out)
 app/extras.py             :: accel/MP4 detection + pip install (dev; frozen → full build)

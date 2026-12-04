@@ -24,7 +24,7 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   con `-s`, se commitea a mano). Corre en la puerta (`not slow`); workflow
   en `DEVELOPMENT.md`, gate en `QA.md`. Duplicados entre motores
   equivalentes bajo la canónica (p. ej. `diag==pattern`) esperados.
-- Rejilla de motores (`Motors…` junto al ◀ ▶ + View → Motors grid…):
+- Rejilla de motores (View → Motors grid…; el botón `Motors…` junto al ◀ ▶ se retiró después, las flechas bastan):
   diálogo con la imagen actual en los 38 métodos (relleno progresivo
   por chunks, abre al instante; clic aplica sin cerrar y solo cambia
   `method`, undo de receta intacto; sin imagen avisa). Pines en
