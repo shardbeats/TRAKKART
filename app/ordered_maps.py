@@ -180,22 +180,38 @@ def _blocks(h: int, w: int) -> np.ndarray:
     return np.repeat(np.repeat(small, 4, axis=0), 4, axis=1)[:h, :w]
 
 
+def apply_warp(tile: np.ndarray, h: int, w: int, warp: str | None, phase: int = 0) -> np.ndarray:
+    """Warped 0-255 mask from a base tile matrix (e.g. BAYER_8X8), rolled by phase.
+
+    Bodies moved verbatim from `_scan_bayer`/`_wave_map` (equivalence by
+    construction): "scan" darkens every 3rd row (CRT look), "wave" samples
+    the tile through a sine displacement. Unknown warp raises ValueError.
+    """
+    if warp == "scan":
+        tiled = _tile_matrix(tile, h, w)
+        rows = (np.arange(h, dtype=np.float32)[:, None] % 3 == 2) * 48.0
+        mask = np.clip(tiled * 4.0 - rows, 0, 255)
+    elif warp == "wave":
+        ys = np.arange(h, dtype=np.float32)[:, None]
+        xs = np.arange(w, dtype=np.float32)[None, :]
+        wob = (np.sin(xs * 0.12) * 3.0 + np.sin(ys * 0.09) * 3.0)
+        tiled = _tile_matrix(tile, h + 8, w + 8)
+        yi = np.clip((ys + wob).astype(int) % (h + 8), 0, h + 7)
+        xi = np.clip((xs - wob).astype(int) % (w + 8), 0, w + 7)
+        mask = tiled[yi, xi] * 4.0
+    else:
+        raise ValueError(f"unknown warp {warp!r}")
+    return np.roll(mask, int(phase), axis=(0, 1))
+
+
 def _scan_bayer(h: int, w: int) -> np.ndarray:
     """Bayer8 modulated by scanlines (every 3rd row darkens): CRT look."""
-    tiled = _tile_matrix(BAYER_8X8, h, w)
-    rows = (np.arange(h, dtype=np.float32)[:, None] % 3 == 2) * 48.0
-    return np.clip(tiled * 4.0 - rows, 0, 255)
+    return apply_warp(BAYER_8X8, h, w, "scan")
 
 
 def _wave_map(h: int, w: int) -> np.ndarray:
     """Sine-warped Bayer8 (marching waves with phase)."""
-    ys = np.arange(h, dtype=np.float32)[:, None]
-    xs = np.arange(w, dtype=np.float32)[None, :]
-    warp = (np.sin(xs * 0.12) * 3.0 + np.sin(ys * 0.09) * 3.0)
-    tiled = _tile_matrix(BAYER_8X8, h + 8, w + 8)
-    yi = np.clip((ys + warp).astype(int) % (h + 8), 0, h + 7)
-    xi = np.clip((xs - warp).astype(int) % (w + 8), 0, w + 7)
-    return tiled[yi, xi] * 4.0
+    return apply_warp(BAYER_8X8, h, w, "wave")
 
 
 _MOTIF_CACHE: dict[str, np.ndarray] = {}
@@ -218,17 +234,28 @@ def _motif_map(h: int, w: int, config: dict | None = None) -> np.ndarray:
 
 
 def threshold_bias(map_name: str, h: int, w: int, threshold: float, phase: int = 0,
-                   motif: dict | None = None, screen_angle: float | None = None) -> np.ndarray:
+                   motif: dict | None = None, screen_angle: float | None = None,
+                   warp: str | None = None) -> np.ndarray:
     """Additive bias on a 0-255 scale per map and threshold. phase rotates the matrix.
 
     screen_angle rotates the sampling grid (degrees, None = native) for
     analytic screens only (ANALYTIC_SCREENS); every other map ignores it.
     0 behaves exactly like None (legacy nearest path, no float drift).
     NEVER rotate Bayer matrices: they keep the nearest path always.
+    `warp` ("scan"/"wave") warps the bayer8 tile via `apply_warp`; the
+    `scan_bayer`/`wave_map` ids dispatch here to bayer8 + warp internally,
+    so both spellings render identical bytes. warp on any other map is
+    ignored (legacy bytes).
     """
+    if map_name == "scan_bayer":
+        map_name, warp = "bayer8", "scan"
+    elif map_name == "wave_map":
+        map_name, warp = "bayer8", "wave"
     spread = 255.0 - abs(float(threshold) - 127.5) * 2.0
     spread = float(np.clip(spread, 32.0, 255.0))
     theta = _screen_theta(screen_angle)
+    if warp is not None and map_name == "bayer8":
+        return (apply_warp(BAYER_8X8, h, w, warp, int(phase)) / 255.0 - 0.5) * spread
     if map_name == "cross":
         base = _crosshatch(h, w) if theta is None else _crosshatch_rotated(h, w, theta)
         return (np.roll(base, int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
@@ -240,10 +267,6 @@ def threshold_bias(map_name: str, h: int, w: int, threshold: float, phase: int =
         return (np.roll(_white_noise(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     if map_name == "blocks":
         return (np.roll(_blocks(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
-    if map_name == "scan_bayer":
-        return (np.roll(_scan_bayer(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
-    if map_name == "wave_map":
-        return (np.roll(_wave_map(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     if map_name == "motif":
         return (np.roll(_motif_map(h, w, motif), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     mat, div = _ORDERED_DEFS.get(map_name, _ORDERED_DEFS["bayer4"])

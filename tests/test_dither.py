@@ -506,6 +506,13 @@ def test_warp_lines_box_only_visible_for_warp_lines(window):
     assert window._warp_lines_box.isHidden()
 
 
+def test_warp_modifier_matches_legacy_path():
+    img = _img()
+    for phase in (0, 1, 2, 3):
+        assert apply_method(img, method="scan_bayer", phase=phase).tobytes() == apply_method(img, method="bayer8", warp="scan", phase=phase).tobytes()
+        assert apply_method(img, method="wave_map", phase=phase).tobytes() == apply_method(img, method="bayer8", warp="wave", phase=phase).tobytes()
+
+
 def test_detail_zero_is_legacy():
     assert apply_method(_img(), method="stucki", detail=0.0).tobytes() == apply_method(_img(), method="stucki").tobytes()
 

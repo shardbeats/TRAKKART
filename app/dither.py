@@ -97,6 +97,7 @@ def ordered(
     phase: int = 0,
     motif: dict | None = None,
     screen_angle: float | None = None,
+    warp: str | None = None,
 ) -> Image.Image:
     """Generic ordered dither. phase rotates the matrix (for animation)."""
     base = apply_adjust(img.convert("RGB"), adjust)
@@ -110,6 +111,7 @@ def ordered(
     bias = threshold_bias(
         map_name if map_name in ORDERED_MAPS else "bayer4",
         h, w, threshold, phase, motif=motif, screen_angle=screen_angle,
+        warp=warp,
     )
 
     if palette is None:
@@ -345,7 +347,7 @@ def apply_method(
     ascii: dict | None = None,
     stencil: dict | None = None,
     riso: dict | None = None,
-    warp: dict | None = None,
+    warp: dict | str | None = None,
     serpentine: bool = False,
     rosette: str = "standard",
     lpi: int = 0,
@@ -426,7 +428,7 @@ def apply_method(
         base = apply_adjust(img.convert("RGB"), adjust)
         return warp_lines_render(base, palette=palette, threshold=float(threshold),
                                  pixel_size=int(pixel_size), phase=int(phase),
-                                 config=warp)
+                                 config=warp if isinstance(warp, dict) else None)
     if method == "edges":
         return edges_dither(img, palette=palette, threshold=threshold,
                             pixel_size=pixel_size, adjust=adjust, phase=phase)
@@ -434,7 +436,15 @@ def apply_method(
         # Analytic screens rotate their sampling grid; every other map
         # (Bayer/ED-compat ordered, function masks) silently ignores it.
         angled = screen_angle if method in ANALYTIC_SCREENS else None
-        return ordered(img, palette=palette, map_name=method, threshold=threshold, pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif, screen_angle=angled)
+        # scan_bayer/wave_map are bayer8 + warp preset internally (same bytes);
+        # a str warp on bayer8 selects the same modifier directly. A dict warp
+        # is warp_lines config and never reaches the ordered engine.
+        warp_mod = warp if isinstance(warp, str) else None
+        if method == "scan_bayer":
+            method, warp_mod = "bayer8", "scan"
+        elif method == "wave_map":
+            method, warp_mod = "bayer8", "wave"
+        return ordered(img, palette=palette, map_name=method, threshold=threshold, pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif, screen_angle=angled, warp=warp_mod)
     if method == "hilbert":
         return hilbert_diffusion(img, palette=palette, threshold=threshold, pixel_size=pixel_size, adjust=adjust)
     return ordered_bayer(img, palette=palette, matrix="4x4", threshold=threshold, pixel_size=pixel_size, adjust=adjust)
