@@ -315,7 +315,7 @@ def test_windows_reserved_names_get_suffix():
 def test_preset_schema_roundtrip():
     from app.presets import Preset, SCHEMA_VERSION
     d = Preset().to_dict()
-    assert d["schema"] == SCHEMA_VERSION == 2
+    assert d["schema"] == SCHEMA_VERSION == 3
     assert Preset.from_dict(d).to_dict() == d  # idempotente
 
 
@@ -342,16 +342,32 @@ def test_linear_schema_v2_roundtrip():
     # P10: schema 2 lleva linear_light; legacy (v1, sin clave) -> False.
     from app.presets import SCHEMA_VERSION, Preset
 
-    assert SCHEMA_VERSION == 2
+    assert SCHEMA_VERSION == 3
     p = Preset(name="t", method="floyd", linear_light=True)
     p.validate()
     d = p.to_dict()
-    assert d["schema"] == 2 and d["linear_light"] is True
+    assert d["schema"] == 3 and d["linear_light"] is True
     assert Preset.from_dict(d).linear_light is True
     legacy = dict(d)
     legacy["schema"] = 1
     del legacy["linear_light"]  # preset v1 sin la clave
     assert Preset.from_dict(legacy).linear_light is False
+
+
+def test_grain_shadows_schema_v3_roundtrip():
+    # Task 4: schema 3 lleva grain_shadows; legacy (v2, sin clave) -> 0.0.
+    from app.presets import SCHEMA_VERSION, Preset
+
+    assert SCHEMA_VERSION == 3
+    p = Preset(name="t", method="bayer4", grain_shadows=-0.5)
+    p.validate()
+    d = p.to_dict()
+    assert d["schema"] == 3 and d["grain_shadows"] == -0.5
+    assert Preset.from_dict(d).grain_shadows == -0.5
+    legacy = dict(d)
+    legacy["schema"] = 2
+    del legacy["grain_shadows"]  # preset v2 sin la clave
+    assert Preset.from_dict(legacy).grain_shadows == 0.0
 
 
 def _linear_gradient(size=64):

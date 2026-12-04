@@ -119,6 +119,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("glow_intensity", "float", ("range", 0.0, 100.0)),
     _Field("grain", "float", ("range", 0.0, 100.0)),
     _Field("grain_seed", "int", ("range", 0, 999999)),
+    _Field("grain_shadows", "float", ("range", -1.0, 1.0)),
     _Field("vignette", "float", ("range", 0.0, 100.0)),
     _Field("scanlines", "int", ("oneof", (0, 2, 3, 4, 6, 8))),
     _Field("replace_color", "str", ("hex",)),
@@ -268,7 +269,7 @@ def _field_default(name: str):
 
 
 # ---------------------------------------------------------------------------
-# Preset schema chain: 0 -> 1 -> 2.
+# Preset schema chain: 0 -> 1 -> 2 -> 3.
 # 0: legacy dicts without "schema" (canvas W/H derived ad hoc via doc_dimensions).
 # 1: to_dict stamps {"schema": 1}; from_dict reads d.get("schema", 0):
 #    0 runs the legacy canvas migration below; >1 (unknown future) loads
@@ -276,5 +277,8 @@ def _field_default(name: str):
 #    (validate() rules the known fields).
 # 2: adds linear_light (P10, default False = current look): to_dict stamps
 #    {"schema": 2}; v0/v1 dicts without the key load False via FIELDS default.
+# 3: adds grain_shadows (tone-weighted pre-dither grain, default 0.0 =
+#    uniform/legacy): same missing-key migration as v2. Still unreleased:
+#    later tasks extend 3 with one migration line each (never touch 0->1->2).
 # ---------------------------------------------------------------------------
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3

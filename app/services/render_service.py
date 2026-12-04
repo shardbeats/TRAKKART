@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image
 
-from app.pipeline import BASE_FIELDS, RenderSpec, apply_stack, render, render_base
+from app.pipeline import RenderSpec, apply_stack, base_key_fields, render, render_base
 from app.render_params import preset_to_render_kwargs
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:
     """Base key: image content + base fields of the spec."""
     content = _downscale_cache_key(img, max_side)
     vals = []
-    for f in BASE_FIELDS:
+    for f in base_key_fields(spec):
         try:
             v = getattr(spec, f, None)
         except Exception:  # noqa: BLE001

@@ -52,6 +52,11 @@ def _glow(s: "RenderSpec", img: Image.Image) -> Image.Image:
 
 
 def _grain(s: "RenderSpec", img: Image.Image) -> Image.Image:
+    from app.dither import predither_grain_active
+
+    if predither_grain_active(getattr(s, "grain", 0.0),
+                              getattr(s, "grain_shadows", 0.0)):
+        return img  # tone-weighted pre-dither grain is THE grain (single stage)
     if not s.grain:
         return img
     return apply_grain(img, amount=s.grain,

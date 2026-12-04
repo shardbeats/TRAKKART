@@ -10,7 +10,7 @@ from PIL import Image
 
 from app.adjust import Adjust
 from app.canvas import to_canvas
-from app.dither import apply_method
+from app.dither import apply_method, predither_grain_active
 from app.fx import (
     apply_pre,
     normalize_custom_palette,
@@ -94,6 +94,7 @@ class RenderSpec:
     glow_intensity: float = 0.0
     grain: float = 0.0
     grain_seed: int = 0x7A4B
+    grain_shadows: float = 0.0
     vignette: float = 0.0
     scanlines: int = 0
     replace_color: str = ""
@@ -220,6 +221,7 @@ class RenderSpec:
             glow_intensity=float(preset.glow_intensity),
             grain=float(preset.grain),
             grain_seed=int(getattr(preset, "grain_seed", 0x7A4B) or 0),
+            grain_shadows=float(getattr(preset, "grain_shadows", 0.0) or 0.0),
             vignette=float(preset.vignette),
             scanlines=normalize_scanlines(int(preset.scanlines)),
             replace_color=preset.replace_color,
@@ -307,6 +309,7 @@ class RenderSpec:
                 "glow_intensity": float(self.glow_intensity),
                 "grain": float(self.grain),
                 "grain_seed": int(getattr(self, "grain_seed", 0x7A4B) or 0),
+                "grain_shadows": float(getattr(self, "grain_shadows", 0.0) or 0.0),
                 "vignette": float(self.vignette),
                 "scanlines": int(self.scanlines),
             },
@@ -414,7 +417,22 @@ BASE_FIELDS: tuple[str, ...] = (
     "palette_name", "custom_palette", "palette_depth",
     "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
     "pixel_size", "adjust", "phase", "motif", "ascii", "replace_color",
+    "grain", "grain_seed", "grain_shadows",
 )
+
+
+def base_key_fields(spec: "RenderSpec") -> tuple[str, ...]:
+    """Stage-cache key fields (subset of BASE_FIELDS).
+
+    With `grain_shadows == 0` the pre-dither grain block is skipped, so the
+    base never reads `grain`/`grain_seed`: stack-only grain drags keep
+    reusing the cached base (pinned by test_preview_*). With tone active
+    the base does read them, so they join the key (no stale previews).
+    """
+    if not predither_grain_active(getattr(spec, "grain", 0.0),
+                                  getattr(spec, "grain_shadows", 0.0)):
+        return tuple(f for f in BASE_FIELDS if f not in ("grain", "grain_seed"))
+    return BASE_FIELDS
 
 
 def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
@@ -549,6 +567,9 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
         phase=int(s.phase),
         motif=getattr(s, "motif", None),
         ascii=getattr(s, "ascii", None),
+        grain=float(getattr(s, "grain", 0.0) or 0.0),
+        grain_seed=int(getattr(s, "grain_seed", 0x7A4B) or 0),
+        grain_shadows=float(getattr(s, "grain_shadows", 0.0) or 0.0),
     )
     if s.replace_color:
         dithered = replace_white(dithered, color=s.replace_color)

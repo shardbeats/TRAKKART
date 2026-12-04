@@ -180,6 +180,31 @@ def _lpi_set(win, v):
         w.blockSignals(False)
 
 
+def _grain_shadows_get(win):
+    try:
+        return win.sld_grain_shadows.value() / 100.0
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _grain_shadows_set(win, v):
+    try:
+        w = win.sld_grain_shadows
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        w.blockSignals(True)
+        w.setValue(max(-100, min(100, int(round(float(v) * 100.0)))))
+    finally:
+        w.blockSignals(False)
+    # The tone slider only acts on a nonzero grain base (preset apply
+    # blocks signals, so sync here instead of relying on valueChanged).
+    try:
+        w.setEnabled(win.sld_grain.value() > 0)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def doc_dims(win) -> tuple[int, int]:
     """Document W/H (editor-style: spins rule)."""
     from app.canvas import MAX_DIM, MIN_DIM
@@ -506,6 +531,7 @@ BINDINGS: tuple = (
     ("glow_threshold",) + _spin("spn_glowthr"),
     ("grain",) + _slider("sld_grain"),
     ("grain_seed",) + _spin("spn_grain_seed"),
+    ("grain_shadows", _grain_shadows_get, _grain_shadows_set),
     ("vignette",) + _slider("sld_vig"),
     ("scanlines", _scan_get, _scan_set),
     ("replace_color", _brand_get, _brand_set),

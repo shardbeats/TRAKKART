@@ -60,6 +60,33 @@ def test_stage_cache_busts_on_method_change(monkeypatch):
     assert len(_rs._STAGE_CACHE) <= 2
 
 
+def test_stage_cache_busts_on_grain_shadows_change(monkeypatch):
+    # Tone off: grain is stack-only, base reused. Tone on: grain feeds the
+    # pre-dither block, so grain/grain_shadows join the key (no stale base).
+    from PIL import Image
+    from app import pipeline as _pl
+    from app.presets import Preset
+    from app.services import render_service as _rs
+    calls = {"n": 0}
+    orig = _pl.apply_method
+
+    def counting(*a, **k):
+        calls["n"] += 1
+        return orig(*a, **k)
+
+    monkeypatch.setattr(_pl, "apply_method", counting)
+    _rs.clear_stage_cache()
+    _rs._DOWNSCALE_CACHE.clear()
+    img = Image.new("RGB", (96, 64), (120, 40, 200))
+    _rs.render_preview_small(img, Preset(name="t", method="floyd", grain=30.0))
+    _rs.render_preview_small(img, Preset(name="t", method="floyd",
+                                         grain=30.0, grain_shadows=1.0))
+    assert calls["n"] == 2  # tone change busts
+    _rs.render_preview_small(img, Preset(name="t", method="floyd",
+                                         grain=40.0, grain_shadows=1.0))
+    assert calls["n"] == 3  # grain feeds the toned base: busts too
+
+
 def test_downscale_cache_hits_and_matches():
     from PIL import Image
     from app.services import render_service as _rs

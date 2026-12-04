@@ -126,6 +126,14 @@ def build_texture_section(win, g: QVBoxLayout) -> None:
              "Grain pattern 0-999999 (same seed = same grain)",
              "Re-roll the grain pattern",
              lambda: roll_seed(win, "spn_grain_seed", "Grain"))
+    # Grain tone (DITHER page) only acts on a nonzero grain base.
+    try:
+        _tone = getattr(win, "sld_grain_shadows", None)
+        if _tone is not None:
+            _tone.setEnabled(win.sld_grain.value() > 0)
+            win.sld_grain.valueChanged.connect(lambda v: _tone.setEnabled(v > 0))
+    except Exception:  # noqa: BLE001
+        pass
     seed_row(g, win, "spn_dust_seed", "btn_dust_dice", "Dust seed:", 0xD57,
              "Dust pattern 0-999999 (same seed = same scratches)",
              "Re-roll the dust pattern",

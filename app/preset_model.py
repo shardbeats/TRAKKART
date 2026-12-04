@@ -69,6 +69,7 @@ class Preset:
     glow_intensity: float = 0.0
     grain: float = 0.0
     grain_seed: int = 0x7A4B  # texture grain pattern (re-rollable)
+    grain_shadows: float = 0.0  # tone-weighted grain -1..1, 0 = uniform (legacy)
     vignette: float = 0.0
     scanlines: int = 0
     replace_color: str = ""

@@ -220,6 +220,11 @@ def build_pixel_section(win, g: QVBoxLayout) -> None:
     row.addStretch()
     g.addLayout(row)
     win.sld_thr, _ = labeled_slider(win, g, "Threshold:", 1, 254, 128)
+    win.sld_grain_shadows, _ = labeled_slider(
+        win, g, "Grain tone:", -100, 100, 0,
+        "Tone-weighted grain -100..100% (shadows <-> lights); needs Grain > 0",
+        unit="%")
+    win.sld_grain_shadows.setEnabled(False)
 
 
 def build_color_section(win, g: QVBoxLayout) -> None:

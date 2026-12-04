@@ -268,6 +268,38 @@ def alias_note(raw: str | object, canon: str | object) -> str | None:
 VISIBLE_METHODS = tuple(m for m in METHODS if m not in METHOD_ALIASES)
 
 
+def predither_grain_active(grain: float, grain_shadows: float) -> bool:
+    """Pre-dither grain runs iff amount > 0 and tone != 0 (single stage).
+
+    Shared guard: `apply_method`'s weighted block, the post-stack grain
+    skip and the stage-cache key all read this (never duplicate it).
+    """
+    try:
+        return float(grain) > 0 and float(grain_shadows) != 0.0
+    except (TypeError, ValueError):
+        return False
+
+
+def _tone_weighted_grain(base: Image.Image, amount: float, seed: int,
+                         shadows: float) -> Image.Image:
+    """Pre-dither grain with tone weighting (`grain_shadows`).
+
+    `shadows` in [-1, 1] (clipped): per-pixel amplitude scale
+    `w(L) = max(0, 1 + g * (1 - 2 * L))` with L = luma 0..1 of `base`
+    (the adjusted canvas). `shadows == 0` never reaches here: the caller
+    skips the block entirely so legacy bytes are untouched.
+    """
+    g = max(-1.0, min(1.0, float(shadows)))
+    if g == 0.0 or float(amount) <= 0:
+        return base
+    arr = np.asarray(base.convert("RGB"), dtype=np.float32)
+    lum = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+    w = np.maximum(0.0, 1.0 + g * (1.0 - 2.0 * lum)).astype(np.float32)
+    rng = np.random.default_rng(int(seed))
+    noise = rng.uniform(-float(amount), float(amount), arr.shape).astype(np.float32)
+    return Image.fromarray(np.clip(arr + noise * w[..., None], 0, 255).astype(np.uint8))
+
+
 def apply_method(
     img: Image.Image,
     method: str = "bayer4",
@@ -283,6 +315,9 @@ def apply_method(
     lpi: int = 0,
     dpi: int = 300,
     linear_light: bool = False,
+    grain: float = 0.0,
+    grain_seed: int = 0x7A4B,
+    grain_shadows: float = 0.0,
 ) -> Image.Image:
     if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method == "hilbert"):
         # Opt-in wrapper: linearize image + palette + threshold, existing
@@ -297,8 +332,17 @@ def apply_method(
             pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif,
             ascii=ascii, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
+            grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
         )
         return _delinearize_image(res)
+    if predither_grain_active(grain, grain_shadows):
+        # Pre-dither tone-weighted grain on the adjusted canvas (single
+        # application point for every engine: adjust runs once here, the
+        # dispatch below receives adjust=None). g == 0 skips the block
+        # entirely (legacy bytes, no RNG draw).
+        img = _tone_weighted_grain(apply_adjust(img.convert("RGB"), adjust),
+                                   grain, grain_seed, grain_shadows)
+        adjust = None
     if method in ED_METHODS:
         return error_diffusion(img, kernel=method, palette=palette, threshold=threshold, pixel_size=pixel_size, adjust=adjust, serpentine=serpentine)
     if method == "cmyk":

@@ -223,3 +223,111 @@ def test_visible_methods_hides_aliases():
     assert len(VISIBLE_METHODS) == 36
     assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
     assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
+
+
+def _grain_img() -> Image.Image:
+    # Gray gradient: luma spans 0..1 so shadow/light bands are both populated.
+    im = Image.new("RGB", (64, 64))
+    px = im.load()
+    for y in range(64):
+        for x in range(64):
+            v = int(x / 63 * 255)
+            px[x, y] = (v, v, v)
+    return im
+
+
+def _render_grain(g: float) -> Image.Image:
+    from app.dither import apply_method
+
+    return apply_method(_grain_img(), method="bayer4", palette=None,
+                        grain=30.0, grain_seed=7, grain_shadows=g)
+
+
+def _band_energy(out: Image.Image) -> tuple:
+    import numpy as np
+
+    base = _render_grain(0.0)
+    d = (np.asarray(out.convert("L"), dtype=np.float32)
+         - np.asarray(base.convert("L"), dtype=np.float32))
+    lum = np.asarray(_grain_img().convert("L"), dtype=np.float32) / 255.0
+    shadow = d[lum < 0.25]
+    light = d[lum > 0.75]
+    return float((shadow ** 2).mean()), float((light ** 2).mean())
+
+
+def test_grain_shadows_zero_is_legacy():
+    from app.dither import apply_method
+
+    assert (_render_grain(0.0).tobytes()
+            == apply_method(_grain_img(), method="bayer4", palette=None).tobytes())
+
+
+def test_grain_shadows_moves_energy():
+    e_shadow_pos, e_light_pos = _band_energy(_render_grain(1.0))
+    e_shadow_neg, e_light_neg = _band_energy(_render_grain(-1.0))
+    assert e_shadow_pos > e_light_pos and e_light_neg > e_light_pos
+
+
+def _render_pipe(g: float, img: Image.Image, grain: float = 30.0) -> Image.Image:
+    from app.pipeline import RenderSpec, render_spec
+
+    return render_spec(img, RenderSpec(method="bayer4", grain_seed=7,
+                                       grain=grain, grain_shadows=g))
+
+
+def _pipe_bands(out: Image.Image, img: Image.Image,
+                ref: Image.Image) -> tuple:
+    import numpy as np
+
+    d = (np.asarray(out.convert("L"), dtype=np.float32)
+         - np.asarray(ref.convert("L"), dtype=np.float32))
+    lum = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
+    return (float((d[lum < 0.25] ** 2).mean()),
+            float((d[lum > 0.75] ** 2).mean()))
+
+
+def test_grain_shadows_flat_tone_mutes_at_extreme():
+    # w = max(0, 1+g(1-2L)) floors at 0: white with g=+1 (L=1 -> w=0) and
+    # black with g=-1 (L=0 -> w=0) add no pre noise; post grain is skipped
+    # while tone is active. So the toned render == the clean render.
+    # NOTE: the brief's literal g=1-vs-g=0 flat-mid-gray identity is
+    # unsatisfiable (no uint8 gray has L exactly 0.5, and g=0 adds no pre
+    # noise by the legacy-bytes rule while g=1 must). This is the exact,
+    # satisfiable form of "w=1 at L=0.5" thinking: full mute at the
+    # extremes. Fails under double-grain (post noise would remain).
+    white = Image.new("RGB", (64, 64), (255, 255, 255))
+    black = Image.new("RGB", (64, 64), (0, 0, 0))
+    assert (_render_pipe(1.0, white).tobytes()
+            == _render_pipe(0.0, white, grain=0.0).tobytes())
+    assert (_render_pipe(-1.0, black).tobytes()
+            == _render_pipe(0.0, black, grain=0.0).tobytes())
+
+
+def test_grain_shadows_post_skipped_when_tone_active():
+    from app.fx_dispatch import apply_fx
+    from app.pipeline import RenderSpec
+
+    img = Image.new("RGB", (64, 64), (128, 128, 128))
+    spec = RenderSpec(method="bayer4", grain=30.0, grain_shadows=1.0)
+    assert apply_fx(spec, img, "grain").tobytes() == img.tobytes()
+    legacy = RenderSpec(method="bayer4", grain=30.0, grain_shadows=0.0)
+    assert apply_fx(legacy, img, "grain").tobytes() != img.tobytes()
+
+
+def test_grain_shadows_redistributes_not_adds():
+    img = _grain_img()
+    clean = _render_pipe(0.0, img, grain=0.0)
+    r0 = _render_pipe(0.0, img)  # legacy: post grain only
+    r1 = _render_pipe(1.0, img)  # single toned stage: pre grain only
+    e_sh_1, e_li_1 = _pipe_bands(r1, img, clean)
+    e_sh_0, e_li_0 = _pipe_bands(r0, img, clean)
+    assert e_sh_1 > e_li_1  # energy moves to the shadows
+    # The toned stage REPLACES post grain (it does not stack on top):
+    # where the weight mutes (lights for g=1) the render is quieter than
+    # legacy. Fails under double-grain (the light band keeps full post noise).
+    assert e_li_1 < e_li_0
+    import numpy as np
+
+    v0 = float(np.asarray(r0.convert("L"), dtype=np.float32).var())
+    v1 = float(np.asarray(r1.convert("L"), dtype=np.float32).var())
+    assert abs(v1 - v0) / v0 <= 0.25  # redistribution, not addition
