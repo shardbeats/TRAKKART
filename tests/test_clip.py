@@ -1,7 +1,16 @@
-"""v2.0 Fase A: clip import (session-only, cap 120f, 720p proxy) + trim."""
+from __future__ import annotations
+
 
 import pytest
+
+
 from PIL import Image
+
+
+"""Clip/video ingest pins (import, async worker, ingress, long streaming, resquality, strip). (merged dic-2026, 0 tests removed)."""
+
+
+# ---- from tests/test_clip.py: v2.0 Fase A: clip import (session-only, cap 120f, 720p proxy) + trim. ----
 
 
 def _anim(path, n=6, size=(64, 48)):
@@ -130,7 +139,7 @@ def test_frame_zip_sequence(tmp_path):
         save_clip_zip([], tmp_path / "empty.zip")
 
 
-def _wav(path, secs=1.0, rate=8000):
+def _wav_clip(path, secs=1.0, rate=8000):
     import math
     import struct
     import wave
@@ -156,7 +165,7 @@ def test_mp4_silent_and_mux(tmp_path):
     frames = [Image.new("RGB", (64, 48), (i * 60, 20, 20)) for i in range(4)]
     silent = write_clip_mp4(frames, tmp_path / "clip.mp4", fps=10)
     assert silent.is_file() and silent.stat().st_size > 500
-    track = _wav(tmp_path / "track.wav")
+    track = _wav_clip(tmp_path / "track.wav")
     final = mux_soundtrack(silent, track, tmp_path / "clip_music.mp4")
     assert final.is_file() and final.stat().st_size > 500
     with pytest.raises(FileNotFoundError):
@@ -291,3 +300,581 @@ def test_inpoint_seek_mp4_uses_input_ss_and_clamps(tmp_path, monkeypatch):
     assert len(frames) == 10 and fps == 10
     with pytest.raises(ValueError):
         _clip._read_mp4("x.mp4", 10, 64, 99.0)
+
+
+# ---- from tests/test_clip_async.py: Pins for async clip preview (P0): worker pixels, tokens, coalescing. ----
+
+
+class _Sig:
+    def __init__(self):
+        self.cbs = []
+
+    def connect(self, fn):
+        self.cbs.append(fn)
+
+    def fire(self, *a):
+        for fn in list(self.cbs):
+            fn(*a)
+
+
+class _FakeWorker:
+    launched = []
+
+    def __init__(self, frame, preset, index, n, key, token,
+                 envelopes=None, dpi=300, parent=None):
+        self.captured = {"index": int(index), "n": int(n), "key": key,
+                         "token": int(token), "envelopes": dict(envelopes or {})}
+        self.finished_ok = _Sig()
+        self.finished_err = _Sig()
+        self._running = True
+        _FakeWorker.launched.append(self)
+
+    def isRunning(self):
+        return self._running
+
+    def start(self):
+        pass
+
+    def finish(self, image):
+        self._running = False
+        self.finished_ok.fire(image, self.captured["index"],
+                              self.captured["key"], self.captured["token"])
+
+
+def _fake_env(monkeypatch):
+    from app.ui import clip_controller as cc
+
+    _FakeWorker.launched.clear()
+    retired = []
+    monkeypatch.setattr("app.ui.preview_worker.ClipFrameWorker", _FakeWorker)
+    import app.ui.thread_safe as _ts
+
+    monkeypatch.setattr(_ts, "retire", lambda w: retired.append(w))
+    return cc, retired
+
+
+def _open_clip_async(window):
+    from PIL import Image as Img
+
+    from app.ui import clip_controller as cc
+
+    gif = window.out_dir.parent / "async.gif"
+    frames = [Img.new("RGB", (48, 48), (i * 40 % 256, 30, 90)) for i in range(6)]
+    frames[0].save(str(gif), save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    assert cc.open_path(window, gif) is True
+    return gif
+
+
+def test_worker_pixels_match_sync(window, monkeypatch):
+    from app.ui.preview_worker import render_clip_frame
+
+    _open_clip_async(window)
+    preset = window.current_params()
+    frame = window._clip_frames[2]
+    assert (render_clip_frame(frame, preset, 2, 6).tobytes()
+            == render_clip_frame(frame, preset, 2, 6).tobytes())
+    env = {"grain": {"kind": "ramp", "v0": 0, "v1": 100.0}}
+    a = render_clip_frame(frame, preset, 0, 6, env)
+    b = render_clip_frame(frame, preset, 5, 6, env)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_recipe_key_includes_envelopes(window):
+    from app.ui import clip_controller as cc
+
+    _open_clip_async(window)
+    flat = cc._recipe_key(window)
+    window._envelopes = {"grain": {"kind": "ramp", "v0": 0, "v1": 100.0}}
+    assert cc._recipe_key(window) != flat
+
+
+def test_preview_applies_envelopes(window):
+    from app.ui import clip_controller as cc
+
+    _open_clip_async(window)
+    flat = cc.dithered_frame(window, 5)
+    window._clip_dither_cache.clear()
+    window._envelopes = {"grain": {"kind": "ramp", "v0": 0, "v1": 100.0}}
+    curved = cc.dithered_frame(window, 5)
+    assert curved.tobytes() != flat.tobytes()
+
+
+def test_request_coalesces_and_drains(window, monkeypatch):
+    from app.ui.preview_worker import render_clip_frame
+
+    cc, _retired = _fake_env(monkeypatch)
+    _open_clip_async(window)
+    # open_path stops (token bump) then scrubs 0 -> fake#1 in flight.
+    t0 = int(window._clip_token)
+    assert len(_FakeWorker.launched) == 1
+    assert _FakeWorker.launched[0].captured["token"] == t0
+    # Rapid scrub: no new thread, pending just moves.
+    assert cc.scrub(window, 2) is None
+    assert window._clip_pending == 2
+    assert cc.scrub(window, 5) is None
+    assert len(_FakeWorker.launched) == 1
+    assert window._clip_pending == 5
+    # Slider follows now (async contract), canvas waits for pixels.
+    assert int(window.sld_clip.value()) == 5
+    # fake#1 lands: stale index -> cached, not painted; pending drains.
+    img0 = render_clip_frame(window._clip_frames[0], window.current_params(),
+                             0, 6, window._envelopes)
+    _FakeWorker.launched[0].finish(img0)
+    assert len(_FakeWorker.launched) == 2  # pending 5 launched (token t0+1)
+    assert _FakeWorker.launched[1].captured["token"] == t0 + 1
+    assert window.sld_clip.value() == 5
+    # fake#2 lands on the wanted index -> painted.
+    img5 = render_clip_frame(window._clip_frames[5], window.current_params(),
+                             5, 6, window._envelopes)
+    _FakeWorker.launched[1].finish(img5)
+    assert window.lbl_res.pixmap() is not None
+    assert window._clip_pending is None
+
+
+def test_stale_token_never_paints(window, monkeypatch):
+    from PIL import Image as Img
+
+    from app.ui import clip_controller as cc
+
+    painted = []
+    monkeypatch.setattr(cc, "_paint_clip_frame",
+                        lambda w, image, idx: painted.append(int(idx)))
+    _fake_env(monkeypatch)
+    _open_clip_async(window)
+    w0 = _FakeWorker.launched[0]
+    cc.request_clip_frame(window, 4)  # coalesced behind fake#0
+    cc.stop(window)  # pause/close bumps the token
+    w0.finish(Img.new("RGB", (48, 48), (9, 9, 9)))
+    assert painted == []
+    assert 4 not in (window._clip_dither_cache or {})
+
+
+# ---- from tests/test_clip_ingress.py: Pins for video ingress (P1): container whitelist + track probe. ----
+
+
+def _mov_ingress(path, n=8, size=(160, 90), fps=24):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    import numpy as np
+    from PIL import Image as Img
+    import imageio.v2 as iio2
+
+    wr = iio2.get_writer(str(path), fps=fps, codec="libx264", quality=8,
+                         macro_block_size=2)
+    for i in range(n):
+        wr.append_data(np.asarray(Img.new("RGB", size, (i * 30 % 256, 40, 90))))
+    wr.close()
+
+
+def _wav_ingress(path, seconds=2.0, rate=8000):
+    import math
+    import wave
+
+    frames = int(seconds * rate)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(
+            int(10000 * math.sin(2 * math.pi * 440 * i / rate))
+            .to_bytes(2, "little", signed=True)
+            for i in range(frames)))
+
+
+def test_mov_imports_like_mp4(tmp_path):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.clip import import_clip
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    p = tmp_path / "c.mov"
+    _mov_ingress(p)
+    frames, info = import_clip(p)
+    assert len(frames) == 8
+    assert info["fps"] == 24
+    assert frames[0].size[0] <= 720
+
+
+def test_bad_container_still_rejected(tmp_path):
+    from app.clip import import_clip
+
+    p = tmp_path / "c.txt"
+    p.write_text("nope")
+    try:
+        import_clip(p)
+    except ValueError as e:
+        assert "clip must be" in str(e)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_audio_duration_wav(tmp_path):
+    from app.clip import audio_duration
+
+    p = tmp_path / "t.wav"
+    _wav_ingress(p, seconds=2.0)
+    dur = audio_duration(p)
+    assert dur is not None and abs(dur - 2.0) < 0.1
+    assert audio_duration(tmp_path / "missing.wav") is None
+
+
+def test_track_fit_note_cases():
+    from app.clip import track_fit_note
+
+    assert track_fit_note(None, 10.0) == ""
+    assert track_fit_note(3.0, None) == ""
+    assert track_fit_note(10.0, 10.2) == ""
+    short = track_fit_note(3.0, 10.0)
+    assert "silence" in short and "3.0s" in short and "10.0s" in short
+    long = track_fit_note(12.0, 10.0)
+    assert "cut at the clip end" in long
+
+
+# ---- from tests/test_clip_long.py: Pins for long-clip streaming (Fase A): windowed source reads + plan. ----
+
+
+def _gif(path, n=10, size=48):
+    from PIL import Image as Img
+
+    frames = [Img.new("RGB", (size, size), (i * 25 % 256, 40, 90)) for i in range(n)]
+    frames[0].save(str(path), save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    return frames
+
+
+def test_anim_window_matches_single_read(tmp_path):
+    from app.clip import _read_anim_frames, import_clip
+
+    p = tmp_path / "w.gif"
+    src = _gif(p, n=10)
+    frames, _info = import_clip(p)
+    assert len(frames) == 10
+    part, fps, total = _read_anim_frames(p, 3, 4, 720)
+    assert total == 10
+    assert [f.tobytes() for f in part] == [f.tobytes() for f in src[3:7]]
+    assert fps == 10
+
+
+def test_iter_source_frames_streams_gif(tmp_path):
+    from app.clip import import_clip, iter_source_frames
+
+    p = tmp_path / "s.gif"
+    _gif(p, n=10)
+    full, _ = import_clip(p)
+    assert [f.tobytes() for f in iter_source_frames(p)] == [f.tobytes() for f in full]
+    # Windowed: max_total=4 yields the 4-frame prefix, same bytes.
+    assert [f.tobytes() for f in iter_source_frames(p, max_total=4)] == \
+        [f.tobytes() for f in full[:4]]
+    # In-point: start_s=0.3 skips 3 frames at 10fps.
+    assert [f.tobytes() for f in iter_source_frames(p, start_s=0.3)] == \
+        [f.tobytes() for f in full[3:]]
+
+
+def test_clip_full_length_plan_gif(tmp_path):
+    from app.clip import clip_full_length
+
+    p = tmp_path / "plan.gif"
+    _gif(p, n=10)
+    plan = clip_full_length(p)
+    assert plan["fps"] == 10
+    assert plan["total_frames"] == 10
+    assert plan["capped"] is False
+    capped = clip_full_length(p, max_total=4)
+    assert capped["total_frames"] == 4
+    assert capped["capped"] is True
+
+
+def test_iter_dither_source_matches_ram_render(tmp_path):
+    from app.clip import dither_clip, import_clip, iter_dither_source
+    from app.presets import Preset
+
+    p = tmp_path / "d.gif"
+    _gif(p, n=6)
+    preset = Preset(name="l", method="bayer4", palette="BW", grain=30.0)
+    frames, _ = import_clip(p)
+    ram = dither_clip(list(frames), preset)
+    streamed = list(iter_dither_source(p, preset))
+    assert [f.tobytes() for f in streamed] == [f.tobytes() for f in ram]
+    # Same with a grain ramp: identical to the RAM path over the range.
+    env = {"grain": {"kind": "ramp", "v0": 0, "v1": 100.0}}
+    ram_e = dither_clip(list(frames), preset, envelopes=env)
+    streamed_e = list(iter_dither_source(p, preset, envelopes=env))
+    assert [f.tobytes() for f in streamed_e] == [f.tobytes() for f in ram_e]
+
+
+def test_write_clip_mp4_long_gif(tmp_path):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.clip import write_clip_mp4_long
+    from app.presets import Preset
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    p = tmp_path / "m.gif"
+    _gif(p, n=6)
+    preset = Preset(name="l", method="bayer4", palette="BW")
+    out, n = write_clip_mp4_long(p, tmp_path / "long.mp4", preset, fps=10)
+    assert n == 6
+    assert out.stat().st_size > 500
+
+
+def test_mp4_windows_are_contiguous(tmp_path):
+    """Adjacent 120f `-ss` windows concatenate byte-identical to one read."""
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.clip import _read_mp4, iter_source_frames
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    import numpy as np
+    from PIL import Image as Img
+
+    p = tmp_path / "contig.mp4"
+    import imageio.v2 as iio2
+
+    wr = iio2.get_writer(str(p), fps=24, codec="libx264", quality=8,
+                         macro_block_size=2)
+    for i in range(200):
+        wr.append_data(np.asarray(
+            Img.new("RGB", (160, 90), (i * 7 % 256, 100, 30))))
+    wr.close()
+    gt, fps, *_ = _read_mp4(p, 200, 720, 0.0)
+    assert fps == 24
+    win = list(iter_source_frames(p, 0.0, 200, 720))
+    assert len(win) == len(gt) == 200
+    assert [f.tobytes() for f in win] == [f.tobytes() for f in gt]
+
+
+def test_estimate_clip_mp4_brackets_measured():
+    """Estimator brackets the bench points (720x405 bayer4 BW q8).
+
+    Measured: 0.87MB @grain 0, 7.6MB @grain 30 over 120f. The estimate
+    is rough (±2x), used for warnings only — pin the bracket, not bytes.
+    """
+    from app.gif import estimate_clip_mp4
+
+    quiet = estimate_clip_mp4(720, 405, 120, 0.0)
+    noisy = estimate_clip_mp4(720, 405, 120, 30.0)
+    assert 400_000 < quiet < 1_800_000
+    assert 3_800_000 < noisy < 15_200_000
+    assert noisy > 5 * quiet
+    assert estimate_clip_mp4(720, 405, 0, 30.0) == 0
+    assert estimate_clip_mp4(720, 405, 120, "junk") == quiet
+
+
+# ---- from tests/test_clip_resquality.py: Pins for the clip MP4 resolution/quality selector. ----
+
+
+def _mov_resquality(path, n=6, size=(320, 240), fps=10):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    import numpy as np
+    from PIL import Image as Img
+    import imageio.v2 as iio2
+
+    wr = iio2.get_writer(str(path), fps=fps, codec="libx264", quality=8,
+                         macro_block_size=2)
+    for i in range(n):
+        wr.append_data(np.asarray(Img.new("RGB", size, (i * 40 % 256, 30, 90))))
+    wr.close()
+
+
+def test_estimate_scales_with_quality():
+    from app.gif import estimate_clip_mp4
+
+    compact = estimate_clip_mp4(720, 405, 10, 30, 5)
+    balanced = estimate_clip_mp4(720, 405, 10, 30, 8)
+    high = estimate_clip_mp4(720, 405, 10, 30, 10)
+    assert 0 < compact < balanced < high
+    assert abs(compact / balanced - 0.5) < 0.05
+    assert abs(high / balanced - 1.5) < 0.05
+
+
+def test_source_dims_probe(tmp_path):
+    from PIL import Image as Img
+
+    from app.clip import source_dims
+
+    g = tmp_path / "a.gif"
+    frames = [Img.new("RGB", (160, 90), (i * 20, 10, 10)) for i in range(3)]
+    frames[0].save(str(g), save_all=True, append_images=frames[1:])
+    assert source_dims(g) == (160, 90)
+    assert source_dims(tmp_path / "missing.mp4") is None
+
+
+def test_source_dims_mp4(tmp_path):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    from app.clip import source_dims
+
+    p = tmp_path / "s.mp4"
+    _mov_resquality(p)
+    assert source_dims(p) == (320, 240)
+
+
+def test_trim_source_renders_native(tmp_path):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    from app.clip import (CLIP_PROXY_SIDE, CLIP_SOURCE_SIDE,
+                          import_clip, iter_dither_trim_source, iter_source_frames)
+    from app.presets import Preset
+
+    p = tmp_path / "s.mp4"
+    _mov_resquality(p, n=8, size=(1280, 720))
+    frames, info = import_clip(p)
+    assert frames[0].width <= CLIP_PROXY_SIDE
+    native = list(iter_source_frames(p, 0.0, 2, CLIP_SOURCE_SIDE))
+    assert native and native[0].width > frames[0].width
+    preset = Preset()
+    got = list(iter_dither_trim_source(p, preset, float(info["start_s"] or 0.0),
+                                       0, 3, CLIP_SOURCE_SIDE, 300, None))
+    from app.clip import iter_dither_clip
+
+    proxy = list(iter_dither_clip(frames[:3], preset))
+    assert len(got) == 3
+    assert got[0].size == (720, 720)  # canvas 1:1 crop of the 1280x720 native
+    assert proxy[0].size == (404, 404)  # same crop of the 720p session proxy
+    assert got[0].size[0] > proxy[0].size[0]
+
+
+def test_video_quality_orders_bytes(tmp_path):
+    pytest_mod = __import__("pytest")
+    pytest_mod.importorskip("imageio_ffmpeg")
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest_mod.skip("no video backend")
+    import numpy as np
+    from PIL import Image as Img
+
+    from app.video_io import write_mp4_iter
+
+    rng = np.random.default_rng(7)
+    frames = [Img.fromarray((rng.random((64, 64, 3)) * 255).astype("uint8"))
+              for _ in range(3)]
+    sizes = {}
+    for q in (5, 8, 10):
+        out = tmp_path / f"q{q}.mp4"
+        write_mp4_iter(iter(frames), out, fps=10, quality=q)
+        sizes[q] = out.stat().st_size
+    assert sizes[5] < sizes[8] < sizes[10]
+
+
+def test_dialog_defaults_proxy_balanced(qt_app, tmp_path):
+    from app.ui.export_dialog import ExportDialog
+    from PIL import Image as Img
+
+    img = Img.new("RGB", (64, 64), (10, 20, 30))
+    ci = {"name": "v", "frames": 10, "fps": 10, "start": 0, "end": 9,
+          "span": 10, "duration": 1.0, "start_s": 0.0, "truncated": False,
+          "path": "", "size": [320, 240]}
+    dlg = ExportDialog(img, {"ratio": "1:1"}, base="d", out_dir=str(tmp_path),
+                       clip_info=ci, clip_fps=10)
+    assert dlg._clip_res() == "proxy"
+    assert dlg._clip_q() == 8
+    opts = dlg.clip_options()
+    assert opts is None  # nothing checked -> no clip export
+    dlg.chk_clip_mp4.setChecked(True)
+    opts = dlg.clip_options()
+    assert opts["res"] == "proxy" and opts["quality"] == 8
+    dlg.cmb_clip_q.setCurrentIndex(2)
+    assert dlg._clip_q() == 10
+    rows = [dlg.list_files.item(i).text() for i in range(dlg.list_files.count())]
+    mp4_rows = [r for r in rows if r.startswith("d_clip.mp4")]
+    assert len(mp4_rows) == 1
+    assert "720p" in mp4_rows[0] and "q10" in mp4_rows[0]
+
+
+# ---- from tests/test_clip_strip.py: Pins for the clip filmstrip (P2): pure layout + UI wiring. ----
+
+
+def test_strip_indices_layout():
+    from app.ui.clip_controller import STRIP_MAX_THUMBS, strip_indices
+
+    assert strip_indices(0) == []
+    assert strip_indices(-4) == []
+    assert strip_indices(5) == [0, 1, 2, 3, 4]
+    assert strip_indices(10) == list(range(10))
+    idx = strip_indices(120)
+    assert len(idx) == STRIP_MAX_THUMBS
+    assert idx[0] == 0 and idx[-1] == 119
+    assert idx == sorted(set(idx))
+    # Degenerate cap used to divide by zero (cap - 1).
+    assert strip_indices(5, 1) == [0]
+    assert strip_indices(5, 0) == [0]
+
+
+def _open_clip_strip(window, n=6):
+    from PIL import Image as Img
+
+    from app.ui import clip_controller as cc
+
+    gif = window.out_dir.parent / "strip.gif"
+    frames = [Img.new("RGB", (48, 48), (i * 40 % 256, 30, 90)) for i in range(n)]
+    frames[0].save(str(gif), save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    assert cc.open_path(window, gif) is True
+
+
+def test_strip_builds_and_click_scrubs(window):
+    from app.ui import clip_controller as cc
+
+    _open_clip_strip(window, n=6)
+    btns = list(getattr(window, "_clip_thumb_btns", []) or [])
+    assert [j for _, j in btns] == [0, 1, 2, 3, 4, 5]
+    btns[4][0].click()
+    assert int(window.sld_clip.value()) == 4
+    assert window.lbl_clip_pos.text() == "5/6"
+    cc.close_clip(window)
+    assert list(getattr(window, "_clip_thumb_btns", []) or []) == []
+
+
+def test_motion_envelope_rests_on_clip(window):
+    from app.ui import clip_controller as cc
+
+    assert window.cmb_env_motion_amount.isEnabled() is True
+    _open_clip_strip(window)
+    assert cc.motion_source(window) == "clip"
+    assert window.cmb_env_motion_amount.isEnabled() is False
+    assert "still-motion only" in window.cmb_env_motion_amount.toolTip()
+    cc.close_clip(window)
+    assert cc.motion_source(window) == "still"
+    assert window.cmb_env_motion_amount.isEnabled() is True
+
+
+def test_open_path_resets_stale_start_instead_of_warning(window, monkeypatch):
+    # Stale "start at" from a longer clip: load from 0 + reset spinner,
+    # no modal (owner nov-2026).
+    from PIL import Image as Img
+    from PySide6.QtWidgets import QMessageBox
+
+    from app.ui import clip_controller as cc
+
+    gif = window.out_dir.parent / "short.gif"
+    frames = [Img.new("RGB", (48, 48), (i * 40 % 256, 30, 90)) for i in range(4)]
+    frames[0].save(str(gif), save_all=True, append_images=frames[1:],
+                   duration=250, loop=0)  # 4f @4fps = 1.0s of footage
+    window.spn_clip_start_s.setValue(220.0)
+
+    def _no_warning(*a, **k):
+        raise AssertionError("no warning dialog expected")
+
+    monkeypatch.setattr(QMessageBox, "warning", _no_warning)
+    assert cc.open_path(window, gif) is True
+    assert float(window.spn_clip_start_s.value()) == 0.0
+    assert len(window._clip_frames) == 4
+    assert "reset to 0" in window.lbl_status.text()
+    cc.close_clip(window)
