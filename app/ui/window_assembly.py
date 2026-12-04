@@ -361,6 +361,9 @@ def set_status(win, msg: str) -> None:
 def report_error(win, prefix: str, msg: str) -> None:
     """Show a worker error with its report id + plain-language hint.
 
+    Double-channel format (words + glyph, no new color): the status
+    line always carries the word ERROR plus a ✖ glyph so the error
+    state never depends on color alone.
     Workers log the full report in-thread and tag the message as
     "[E0007] ..."; here we split the tag and translate the rest.
     """
@@ -370,14 +373,14 @@ def report_error(win, prefix: str, msg: str) -> None:
         rid, clean = split_report_tag(msg)
         hint = friendly_message(clean or msg)
         if rid:
-            set_status(win, f"{prefix} [{rid}]: {hint}")
+            set_status(win, f"\u2716 ERROR \u2014 {prefix} [{rid}]: {hint}")
         else:
-            set_status(win, f"{prefix}: {hint}")
+            set_status(win, f"\u2716 ERROR \u2014 {prefix}: {hint}")
     except Exception:  # noqa: BLE001
-        set_status(win, f"{prefix}: {msg}")
+        set_status(win, f"\u2716 ERROR \u2014 {prefix}: {msg}")
     try:
         win.lbl_res.setAccessibleDescription(
-            f"{prefix}: {win.lbl_status.text()}. Retry with F5.")
+            f"{win.lbl_status.text()}. Retry with F5.")
     except Exception:  # noqa: BLE001
         pass
 

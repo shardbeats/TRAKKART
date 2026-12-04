@@ -392,6 +392,14 @@ def test_report_error_display_format(window):
     assert "plain boom" in window.lbl_status.text()
 
 
+def test_report_error_double_channel(window):
+    window._report_error("Video error", "[E0042] The truth value of an array is ambiguous")
+    text = window.lbl_status.text()
+    assert "ERROR" in text and "✖" in text and "E0042" in text
+    window._report_error("Video error", "plain boom")
+    assert "ERROR" in window.lbl_status.text() and "plain boom" in window.lbl_status.text()
+
+
 def test_copy_last_error_report(window, monkeypatch):
     from PySide6.QtWidgets import QApplication
 
