@@ -42,7 +42,7 @@ def redo_image(win) -> None:
 def randomize(win) -> None:
     import random
 
-    from app.dither import METHODS
+    from app.dither import VISIBLE_METHODS
     from app.palette_library import list_palettes
     from app.palettes import palette_names
 
@@ -51,7 +51,7 @@ def randomize(win) -> None:
     except Exception:  # noqa: BLE001
         seed = 0
     rng = random.Random(seed)
-    win.cmb_method.setCurrentText(rng.choice(list(METHODS)))
+    win.cmb_method.setCurrentText(rng.choice(list(VISIBLE_METHODS)))
     names = list_palettes() or palette_names()
     win._on_palette_preset_changed(rng.choice(names))
     win.sld_thr.setValue(rng.randint(80, 180))

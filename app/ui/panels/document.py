@@ -75,7 +75,39 @@ def build_preset_section(win, g: QVBoxLayout) -> None:
     g.addLayout(row)
 
 
+def set_method_combo(win, method: str) -> str:
+    """Set the method combo, mapping alias ids to canonical + status note.
+
+    Old recipes may name the literal-duplicate aliases (shiaufan/sierra);
+    the combo only lists VISIBLE_METHODS, so resolve first and report the
+    rename ("shiaufan is now stucki"). Returns the canonical id.
+    """
+    from app.dither import alias_note, canonical
+
+    raw = str(method)
+    canon = canonical(raw)
+    try:
+        if win.cmb_method.findText(canon) >= 0:
+            win.cmb_method.blockSignals(True)
+            try:
+                win.cmb_method.setCurrentText(canon)
+            finally:
+                win.cmb_method.blockSignals(False)
+    except Exception:  # noqa: BLE001
+        pass
+    note = alias_note(raw, canon)
+    if note is not None:
+        try:
+            win._status(note)
+        except Exception:  # noqa: BLE001
+            pass
+    return canon
+
+
 def build_method_section(win, g: QVBoxLayout, methods) -> None:
+    from app.dither import VISIBLE_METHODS
+
+    visible = list(VISIBLE_METHODS)
     hlab(g, "Method:")
     row = QHBoxLayout()
     win.btn_method_prev = QPushButton("◀")
@@ -88,10 +120,10 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     win.cmb_method = QComboBox()
     win.cmb_method.setAccessibleName("Dither method")
     win.cmb_method.setAccessibleDescription(
-        "38 dithering engines — press M for the grid, Alt+Left/Right to step")
+        f"{len(visible)} dithering engines — press M for the grid, Alt+Left/Right to step")
     win.cmb_method.setToolTip(
-        "38 dithering engines — press M for the grid (Alt+Left/Right to step)")
-    win.cmb_method.addItems(list(methods))
+        f"{len(visible)} dithering engines — press M for the grid (Alt+Left/Right to step)")
+    win.cmb_method.addItems(list(visible))
     tight(win.cmb_method)
     win.cmb_method.currentTextChanged.connect(lambda _: win._schedule_refresh())
     win.cmb_method.currentTextChanged.connect(lambda _: win._sync_anim_ui())

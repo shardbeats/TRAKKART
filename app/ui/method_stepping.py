@@ -37,9 +37,9 @@ def use_ordered_method(win) -> None:
 
 def step_method(win, delta: int) -> str:
     """Arrow-stepping through algorithms (without touching the combo by hand)."""
-    from app.dither import METHODS
+    from app.dither import VISIBLE_METHODS
 
-    methods = list(METHODS)
+    methods = list(VISIBLE_METHODS)
     try:
         cur = win.cmb_method.currentText()
         idx = methods.index(cur) if cur in methods else 0

@@ -246,6 +246,17 @@ def _coerce(kind: str, value):
     return value  # colors/stack: passthrough (validates, no transform)
 
 
+def normalize_method(value) -> str:
+    """Load-boundary alias resolution: shiaufan->stucki, sierra->sierralite.
+
+    Unknown ids pass through (check_value rejects them later); the schema
+    still accepts the full METHODS roster so old dicts validate.
+    """
+    from app.dither import canonical
+
+    return canonical(str(value))
+
+
 def _field_default(name: str):
     # Lazy: Preset lives in app.preset_model since SPLIT F (was a module global).
     from app.preset_model import Preset

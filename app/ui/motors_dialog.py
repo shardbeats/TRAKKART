@@ -1,9 +1,10 @@
-"""Motors grid: current image rendered with the 38 methods; click applies one.
+"""Motors grid: current image rendered with the 36 visible methods; click applies one.
 
 Modal dialog (CropEditorDialog pattern): a single QScrollArea with a grid
-of QPushButton cells, one per method in app.dither.METHODS. Thumbnails fill
-in progressively (QTimer chunks, ~6 per tick) so the dialog opens instantly;
-fill_all() renders everything synchronously for tests.
+of QPushButton cells, one per method in app.dither.VISIBLE_METHODS (the
+full METHODS roster minus the shiaufan/sierra literal-duplicate aliases).
+Thumbnails fill in progressively (QTimer chunks, ~6 per tick) so the dialog
+opens instantly; fill_all() renders everything synchronously for tests.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import QDialog, QGridLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from app.dither import METHODS
+from app.dither import VISIBLE_METHODS
 
 COLUMNS = 5
 CHUNK = 6
@@ -37,7 +38,7 @@ class MotorsDialog(QDialog):
         self.setMinimumSize(560, 480)
 
         self._cells: dict[str, QPushButton] = {}
-        self._pending: list[str] = list(METHODS)
+        self._pending: list[str] = list(VISIBLE_METHODS)
 
         col = QVBoxLayout(self)
         scroll = QScrollArea(self)
@@ -47,7 +48,7 @@ class MotorsDialog(QDialog):
         body = QWidget(scroll)
         scroll.setWidget(body)
         grid = QGridLayout(body)
-        for i, method in enumerate(METHODS):
+        for i, method in enumerate(VISIBLE_METHODS):
             btn = QPushButton(method, body)
             btn.setAccessibleName(method)
             btn.setIconSize(QSize(120, 120))

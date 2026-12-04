@@ -11,7 +11,8 @@ from dataclasses import InitVar, asdict, dataclass
 
 from app.adjust import Adjust
 from app.canvas import CUSTOM_RATIO
-from app.preset_schema import FIELDS, SCHEMA_VERSION, _coerce, _field_default
+from app.preset_schema import FIELDS, SCHEMA_VERSION, _coerce, _field_default, normalize_method
+from app.dither import alias_note
 
 
 @dataclass
@@ -245,7 +246,14 @@ class Preset:
             else copy.deepcopy(data.get(spec.name, _field_default(spec.name)))
             for spec in FIELDS
         }
+        raw_method = data.get("method", _field_default("method"))
+        kwargs["method"] = normalize_method(kwargs["method"])
         p = Preset(**kwargs)
+        # Transient (not a field): the UI apply path shows it once so an
+        # old recipe naming an alias reports "shiaufan is now stucki".
+        note = alias_note(raw_method, p.method)
+        if note is not None:
+            p._alias_note = note
         p.validate()
         return p
 

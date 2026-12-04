@@ -739,7 +739,12 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
                             int(getattr(p, "canvas_h", 0) or 0))
     p.canvas_w, p.canvas_h = int(cw), int(ch)
     for field, _get, set in BINDINGS:
+        if field == "method":
+            continue  # alias-aware loader below maps + notes renames
         set(win, getattr(p, field))
+    from app.ui.panels.document import set_method_combo
+
+    set_method_combo(win, getattr(p, "method", "bayer4"))
     # Crop vars (no direct widget).
     win.crop_fx = float(p.focus_x)
     win.crop_fy = float(p.focus_y)
@@ -802,6 +807,18 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
             win.cmb_preset.setCurrentText(name)
             win.cmb_preset.blockSignals(False)
     win.refresh()
+    # Alias rename note last: refresh() rewrites the status line, so an old
+    # recipe naming shiaufan/sierra reports e.g. "sierra is now sierralite".
+    from app.dither import alias_note, canonical
+
+    raw_method = str(getattr(p, "method", ""))
+    note = (getattr(p, "_alias_note", "")
+            or alias_note(raw_method, canonical(raw_method)) or "")
+    if note:
+        try:
+            win._status(str(note))
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def refresh_presets(win) -> None:

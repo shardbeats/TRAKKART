@@ -248,6 +248,25 @@ METHODS = (
     "cmyk", "ascii", "edges",
 )
 
+# Literal-duplicate engines: identical COEFFS tables render byte-identical
+# pixels, so the aliases resolve at the load boundary (Preset.from_dict)
+# and never appear in the UI. Render code keeps accepting them.
+METHOD_ALIASES = {"shiaufan": "stucki", "sierra": "sierralite"}
+
+
+def canonical(method: str) -> str:
+    """Map an aliased engine id to its canonical engine (passthrough else)."""
+    return METHOD_ALIASES.get(str(method), str(method))
+
+
+def alias_note(raw: str | object, canon: str | object) -> str | None:
+    """Rename note for an aliased engine id (None when nothing renamed)."""
+    r, c = str(raw), str(canon)
+    return f"{r} is now {c}" if r != c else None
+
+
+VISIBLE_METHODS = tuple(m for m in METHODS if m not in METHOD_ALIASES)
+
 
 def apply_method(
     img: Image.Image,

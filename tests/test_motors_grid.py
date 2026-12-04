@@ -1,19 +1,19 @@
-"""Motors grid: 38 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
+"""Motors grid: 36 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
 
 import pytest
 
-from app.dither import METHODS
+from app.dither import VISIBLE_METHODS
 
 
-def test_motors_grid_builds_38_cells(window):
+def test_motors_grid_builds_36_cells(window):
     from app.ui.motors_dialog import MotorsDialog
     from tests.conftest import close_dialog
 
     dlg = MotorsDialog(window)
     try:
-        assert len(dlg._cells) == 38
-        assert set(dlg._cells.keys()) == set(METHODS)
-        assert list(dlg._pending) == list(METHODS)
+        assert len(dlg._cells) == 36
+        assert set(dlg._cells.keys()) == set(VISIBLE_METHODS)
+        assert list(dlg._pending) == list(VISIBLE_METHODS)
     finally:
         close_dialog(dlg)
 
@@ -61,11 +61,11 @@ def test_motors_grid_no_image_no_open(window):
 
 
 def test_motors_grid_chunk_fills_progressively(window):
-    from app.dither import METHODS
+    from app.dither import VISIBLE_METHODS
     from app.ui.motors_dialog import CHUNK, MotorsDialog
     from tests.conftest import close_dialog
 
-    methods = list(METHODS)
+    methods = list(VISIBLE_METHODS)
     dlg = MotorsDialog(window)
     try:
         dlg._timer.stop()  # sin qtbot en el repo: se avanza manualmente
@@ -156,3 +156,44 @@ def test_motors_key_ignored_when_modal(window, monkeypatch, qt_app):
     finally:
         dlg.close()
         dlg.deleteLater()
+
+
+def test_alias_loader_maps_to_canonical(window):
+    from app.ui.panels.document import set_method_combo
+
+    window.cmb_method.setCurrentText("bayer4")
+    assert set_method_combo(window, "shiaufan") == "stucki"
+    assert window.cmb_method.currentText() == "stucki"
+    assert "shiaufan is now stucki" in window.lbl_status.text()
+    assert set_method_combo(window, "sierra") == "sierralite"
+    assert window.cmb_method.currentText() == "sierralite"
+    assert "sierra is now sierralite" in window.lbl_status.text()
+    assert set_method_combo(window, "floyd") == "floyd"
+    assert window.cmb_method.currentText() == "floyd"
+
+
+def test_alias_recipe_applies_canonical_with_note(window):
+    from app.presets import Preset
+
+    p = Preset.from_dict({"method": "sierra"})
+    assert p.method == "sierralite"
+    window._apply_preset_obj(p)
+    assert window.cmb_method.currentText() == "sierralite"
+    assert "sierra is now sierralite" in window.lbl_status.text()
+
+
+def test_step_method_skips_hidden_aliases(window):
+    window.cmb_method.setCurrentText("stevenson")
+    nxt = window.step_method(1)
+    assert nxt not in ("shiaufan", "sierra")
+    assert window.cmb_method.currentText() == nxt
+    seen = {window.step_method(1) for _ in range(40)}
+    assert "shiaufan" not in seen and "sierra" not in seen
+    assert window.cmb_method.currentText() not in ("shiaufan", "sierra")
+
+
+def test_surprise_never_picks_hidden_aliases(window):
+    for seed in range(25):
+        window.spn_chaos_seed.setValue(seed)
+        window.randomize()
+        assert window.cmb_method.currentText() not in ("shiaufan", "sierra")

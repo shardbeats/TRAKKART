@@ -183,3 +183,43 @@ def test_hilbert_dispatch_and_deterministic():
     assert pal is not None
     c = apply_method(_img(), method="hilbert", palette=pal)
     assert set(c.get_flattened_data()) <= set(pal)
+
+
+def test_aliases_resolve_to_canonical():
+    from app.dither import canonical
+    assert canonical("shiaufan") == "stucki"
+    assert canonical("sierra") == "sierralite"
+    assert canonical("floyd") == "floyd"
+
+
+def test_alias_recipe_renders_canonical_bytes():
+    from app.dither import apply_method
+
+    pal = get_palette("SLIME")
+    assert pal is not None
+    for alias, canon in (("shiaufan", "stucki"), ("sierra", "sierralite")):
+        for palette in (None, pal):
+            render_alias = apply_method(_img(), method=alias, palette=palette)
+            render_canon = apply_method(_img(), method=canon, palette=palette)
+            assert list(render_alias.tobytes()) == list(render_canon.tobytes())
+
+
+def test_alias_preset_loads_canonical():
+    from app.presets import Preset
+
+    p = Preset.from_dict({"method": "shiaufan"})
+    assert p.method == "stucki"
+    p.validate()
+    q = Preset.from_dict({"method": "sierra"})
+    assert q.method == "sierralite"
+    q.validate()
+
+
+def test_visible_methods_hides_aliases():
+    from app.dither import METHOD_ALIASES, METHODS, VISIBLE_METHODS
+
+    assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite"}
+    assert len(METHODS) == 38
+    assert len(VISIBLE_METHODS) == 36
+    assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
+    assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
