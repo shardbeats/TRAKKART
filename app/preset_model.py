@@ -303,6 +303,19 @@ class Preset:
             gif_fps=int(getattr(self, "gif_fps", 8)),
             gif_size=int(getattr(self, "gif_size", 1200)),
             gif_pingpong=bool(getattr(self, "gif_pingpong", False)),
+            serpentine=bool(self.serpentine),
+            linear_light=bool(self.linear_light),
+            rosette=str(getattr(self, "rosette", "standard") or "standard"),
+            cmyk_lpi=int(getattr(self, "cmyk_lpi", 0) or 0),
+            grain_seed=int(getattr(self, "grain_seed", 0x7A4B) or 0),
+            grain_shadows=float(getattr(self, "grain_shadows", 0.0) or 0.0),
+            detail=float(getattr(self, "detail", 0.0) or 0.0),
+            screen_angle=(None if getattr(self, "screen_angle", None) is None
+                          else float(getattr(self, "screen_angle", None))),
+            motif=getattr(self, "motif", None),
+            stencil=getattr(self, "stencil", None),
+            riso=getattr(self, "riso", None),
+            warp=getattr(self, "warp", None),
         )
         from app.ascii import normalize_config as _ascii_norm
         try:
@@ -348,6 +361,7 @@ class Preset:
         m["glitch"]["grille"] = int(self.grille)
         m["glitch"]["jpeg"] = float(getattr(self, "jpeg", 0.0) or 0.0)
         m["post"] = {
+            **(m.get("post", {}) or {}),
             "blur": float(getattr(self, "post_blur", 0.0) or 0.0),
             "sharpen": int(getattr(self, "post_sharpen", 0) or 0),
         }

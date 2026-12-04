@@ -286,6 +286,26 @@ def test_preset_from_metadata_maps_nested_params():
         preset_from_metadata({"no": "params"})
 
 
+def test_metadata_roundtrip_keeps_pixel_recipe_fields():
+    # Revision final: preset con no-defaults en cada campo pixel-afectante
+    # -> meta -> preset_from_metadata -> campos iguales (sin caidas).
+    from app.ascii import normalize_config
+    from app.presets import Preset, preset_from_metadata
+
+    p = Preset(name="recipe", method="stencil", serpentine=True, linear_light=True,
+               grain=5.0, grain_shadows=0.5, detail=1.0, screen_angle=33.0,
+               stencil={"k": 100, "grain": 2.0}, riso={"period": 6, "shift": 2},
+               warp={"mode": "x"}, motif={"cells": 4},
+               ascii=normalize_config({"columns": 80}),
+               rosette="alt", cmyk_lpi=85, replace_color="#ff0000")
+    p.validate()
+    q = preset_from_metadata({"params": p.meta()})
+    for f in ("serpentine", "linear_light", "grain", "grain_shadows", "detail",
+              "screen_angle", "stencil", "riso", "warp", "motif", "ascii",
+              "rosette", "cmyk_lpi", "replace_color"):
+        assert getattr(q, f, None) == getattr(p, f, None), f
+
+
 def test_safe_stem_single_home():
     from app.exporter import sanitize_base
     from app.names import safe_stem

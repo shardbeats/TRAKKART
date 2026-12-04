@@ -134,16 +134,16 @@ def test_rosette_lpi_ui_roundtrip(window, isolated_presets, monkeypatch):
 
 
 def test_linear_checkbox_gated(window, isolated_presets, monkeypatch):
-    # P10: chk_linear gateado como serpentine (ED+ordered+hilbert); toggle
+    # P10: chk_linear gateado como serpentine (ED+ordered+hilbert/stencil/warp_lines); toggle
     # cambia el preset y refresca.
     from PySide6.QtWidgets import QInputDialog
 
     from app.presets import load_preset
 
-    for method in ("floyd", "bayer8", "hilbert"):
+    for method in ("floyd", "bayer8", "hilbert", "stencil", "warp_lines"):
         window.cmb_method.setCurrentText(method)
         assert window.chk_linear.isEnabled()
-    for method in ("cmyk", "ascii", "edges"):
+    for method in ("cmyk", "ascii", "edges", "riso"):
         window.cmb_method.setCurrentText(method)
         assert not window.chk_linear.isEnabled()
     window.cmb_method.setCurrentText("floyd")

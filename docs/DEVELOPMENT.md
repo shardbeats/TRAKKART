@@ -23,7 +23,7 @@ py -m pytest tests -q -n auto -m "not slow"   :: fast loop (~35 s with xdist)
 ```
 main.py                  :: entry point
 app/__init__.py          :: single-source version
-app/dither.py            :: 22 ordered + 13 ED + hilbert + cmyk/ascii/edges/riso/warp_lines (41 total, 39 visible: shiaufan/sierra are aliases)
+app/dither.py            :: 21 ordered + 13 ED + hilbert + stencil/riso/warp_lines + cmyk/ascii/edges (41 total, 38 visible: shiaufan/sierra/diag are aliases)
 app/kernels.py           :: error-diffusion kernels + Hilbert order/diffusion
 app/ordered_maps.py      :: ordered threshold maps (bayer/cross/bluenoise/halftone/...)
 app/accelerate.py        :: optional numba backend (bit-identical output, falls back to numpy)

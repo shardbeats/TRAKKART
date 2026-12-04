@@ -1,8 +1,8 @@
-"""Motors grid: current image rendered with the 36 visible methods; click applies one.
+"""Motors grid: current image rendered with the 38 visible methods; click applies one.
 
 Modal dialog (CropEditorDialog pattern): a single QScrollArea with a grid
 of QPushButton cells, one per method in app.dither.VISIBLE_METHODS (the
-full METHODS roster minus the shiaufan/sierra literal-duplicate aliases).
+full METHODS roster minus the shiaufan/sierra/diag literal-duplicate aliases).
 Thumbnails fill in progressively (QTimer chunks, ~6 per tick) so the dialog
 opens instantly; fill_all() renders everything synchronously for tests.
 """
