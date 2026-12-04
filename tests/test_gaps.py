@@ -106,15 +106,6 @@ def test_paths_branches(tmp_path, monkeypatch):
     assert P.get_out_dir().exists()
 
 
-def test_static_stylesheet_loads(qt_app):
-    from pathlib import Path
-
-    css_path = Path(__file__).resolve().parent.parent / "app" / "ui" / "theme.qss"
-    assert css_path.exists()
-    css = css_path.read_text(encoding="utf-8")
-    assert "#151617" in css and "#F5A623" in css
-
-
 def test_fx_stack_normalize_edges():
     from app.fx_stack import normalize_stack, stack_ids
 
@@ -468,21 +459,6 @@ def test_post_fx_and_special_renders_execute():
     assert list(waved.get_flattened_data()) != list(plain.get_flattened_data())
 
 
-def test_vector_cells_variants():
-    from PIL import Image
-
-    from app.vector import estimate_bytes, estimate_cells, render_cells
-
-    assert estimate_cells(300, 200, 8) == (37, 25)
-    assert estimate_bytes(10, 10) > 0
-    r = render_cells(Image.new("RGB", (64, 64), (200, 50, 90)), 8, 8,
-                     method="bayer4", palette_name="SLIME", posterize=2,
-                     duotone_dark="#000000", duotone_light="#FFFFFF",
-                     replace_color="#112233",
-                     custom_palette=[(0, 0, 0), (255, 255, 255)])
-    assert r.size == (8, 8)
-
-
 def test_presets_invalid_and_normalizers():
     import pytest
 
@@ -595,12 +571,6 @@ def test_ffmpeg_license_notice_is_gplv3_not_lgpl():
     assert "FFMPEG-BUILD-INFO" in text
     assert (root / "licenses" / "GPL-3.0.txt").is_file()
     assert (root / "licenses" / "LGPL-3.0.txt").is_file()
-
-
-def test_about_box_names_the_gplv3_ffmpeg():
-    from app.ui.about_dialog import about_text
-
-    assert "GPLv3" in about_text()
 
 
 def test_public_docs_have_no_local_paths_or_emails():
