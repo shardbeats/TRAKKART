@@ -1,17 +1,17 @@
-"""Motors grid: 36 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
+"""Motors grid: 37 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
 
 import pytest
 
 from app.dither import VISIBLE_METHODS
 
 
-def test_motors_grid_builds_36_cells(window):
+def test_motors_grid_builds_37_cells(window):
     from app.ui.motors_dialog import MotorsDialog
     from tests.conftest import close_dialog
 
     dlg = MotorsDialog(window)
     try:
-        assert len(dlg._cells) == 36
+        assert len(dlg._cells) == 37
         assert set(dlg._cells.keys()) == set(VISIBLE_METHODS)
         assert list(dlg._pending) == list(VISIBLE_METHODS)
     finally:

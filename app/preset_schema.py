@@ -176,6 +176,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("fx_stack", "stack"),
     _Field("motif", "stack"),
     _Field("ascii", "stack"),
+    _Field("stencil", "stack"),
     _Field("drift_pattern", "str", ("oneof", (
         "off", "hum_bar", "roll", "crawl", "snow",
         "weave", "flicker", "moire", "sweep", "jitter"))),
@@ -280,5 +281,7 @@ def _field_default(name: str):
 # 3: adds grain_shadows (tone-weighted pre-dither grain, default 0.0 =
 #    uniform/legacy): same missing-key migration as v2. Still unreleased:
 #    later tasks extend 3 with one migration line each (never touch 0->1->2).
+#    stencil (Task 9): Preset.stencil dict | None, missing key -> None
+#    (stack-kind passthrough, no coercion).
 # ---------------------------------------------------------------------------
 SCHEMA_VERSION = 3

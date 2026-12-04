@@ -38,7 +38,7 @@ def test_floyd_bw_only_two_colors():
 def test_apply_method_dispatch():
     from app.dither import METHODS
 
-    assert len(METHODS) == 38  # 21 ordered/motif + 13 ED + hilbert + 3 special
+    assert len(METHODS) == 39  # 21 ordered/motif + 13 ED + hilbert + stencil + 3 special
     for m in METHODS:
         out = apply_method(_img(), method=m, palette=None)
         assert out.size == (64, 64)
@@ -49,7 +49,7 @@ def test_engine_roster_frozen_r14():
     # visible for covers, each engine is eternal test/preset surface).
     # Reopened narrowly in v1.9 (owner nov-2026, research-backed):
     # +ostromoukhov (variable-coefficient ED) +dizzy (blue-noise-like ED)
-    # + serpentine scan toggle. Roster now at 38 (pin above).
+    # + serpentine scan toggle. Roster now at 39 (pin above).
     from app.dither import METHODS
 
     assert sorted(METHODS) == [
@@ -58,7 +58,7 @@ def test_engine_roster_frozen_r14():
         "cmyk", "columns", "cross", "diag", "dizzy", "edges", "filterlite",
         "floyd", "grid", "halftone", "hilbert", "ign", "jjn", "lines",
         "motif", "ostromoukhov", "pattern", "scan_bayer", "shiaufan", "sierra", "sierra3",
-        "sierralite", "stevenson", "stucki", "wave_map", "white_noise",
+        "sierralite", "stencil", "stevenson", "stucki", "wave_map", "white_noise",
     ]
 
 
@@ -219,8 +219,8 @@ def test_visible_methods_hides_aliases():
     from app.dither import METHOD_ALIASES, METHODS, VISIBLE_METHODS
 
     assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite"}
-    assert len(METHODS) == 38
-    assert len(VISIBLE_METHODS) == 36
+    assert len(METHODS) == 39
+    assert len(VISIBLE_METHODS) == 37
     assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
     assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
 
@@ -331,3 +331,57 @@ def test_grain_shadows_redistributes_not_adds():
     v0 = float(np.asarray(r0.convert("L"), dtype=np.float32).var())
     v1 = float(np.asarray(r1.convert("L"), dtype=np.float32).var())
     assert abs(v1 - v0) / v0 <= 0.25  # redistribution, not addition
+
+
+def _stencil_img(size=64):
+    import numpy as np
+
+    x = np.linspace(0, 255, size, dtype=np.float32)
+    lum = np.tile(x, (size, 1))
+    arr = np.stack([lum, lum / 2.0, 255.0 - lum], axis=-1)
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def _stencil_pal4():
+    from app.palettes import get_palette
+
+    return list(get_palette("SLIME"))  # 4 inks
+
+
+def test_stencil_deterministic():
+    from app.stencil import stencil_render
+
+    img, pal4 = _stencil_img(), _stencil_pal4()
+    assert stencil_render(img, pal4).tobytes() == stencil_render(img, pal4).tobytes()
+
+
+def test_stencil_phase_moves():
+    from app.stencil import stencil_render
+
+    img, pal4 = _stencil_img(), _stencil_pal4()
+    assert (stencil_render(img, pal4, phase=0).tobytes()
+            != stencil_render(img, pal4, phase=3).tobytes())
+
+
+def test_stencil_two_inks():
+    from app.stencil import stencil_render
+
+    out = stencil_render(_stencil_img(), [(0, 0, 0), (255, 255, 255)])
+    assert out.size == (64, 64)
+    assert set(out.convert("L").get_flattened_data()) <= {0, 255}
+
+
+def test_stencil_large_canvas_runs():
+    from app.stencil import stencil_render
+
+    out = stencil_render(_stencil_img(1500), _stencil_pal4())
+    assert out.size == (1500, 1500)
+
+
+def test_stencil_box_only_visible_for_stencil(window):
+    window.cmb_method.setCurrentText("bayer8")
+    assert window._stencil_box.isHidden()
+    window.cmb_method.setCurrentText("stencil")
+    assert not window._stencil_box.isHidden()
+    assert window.step_method(1) != "stencil"  # stepping away hides it again
+    assert window._stencil_box.isHidden()

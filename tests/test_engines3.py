@@ -13,13 +13,13 @@ def _img(size=64):
     return im
 
 
-def test_method_count_36():
+def test_method_count_39():
     from app.dither import METHODS
 
-    assert len(METHODS) == 38
+    assert len(METHODS) == 39
     for m in ("bayer32", "lines", "columns", "diag", "grid",
               "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
-              "cmyk", "ascii", "edges", "ostromoukhov", "dizzy"):
+              "cmyk", "ascii", "edges", "stencil", "ostromoukhov", "dizzy"):
         assert m in METHODS
 
 

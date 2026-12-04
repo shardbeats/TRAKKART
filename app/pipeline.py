@@ -135,6 +135,7 @@ class RenderSpec:
     fx_stack: list | None = None
     motif: dict | None = None
     ascii: dict | None = None
+    stencil: dict | None = None
     drift_pattern: str = "off"
     drift_amount: float = 0.0
     drift_progress: float | None = None
@@ -266,6 +267,8 @@ class RenderSpec:
                    if getattr(preset, "motif", None) is not None else None),
             ascii=(__import__("copy").deepcopy(getattr(preset, "ascii", None))
                    if getattr(preset, "ascii", None) is not None else None),
+            stencil=(__import__("copy").deepcopy(getattr(preset, "stencil", None))
+                     if getattr(preset, "stencil", None) is not None else None),
             drift_pattern=str(getattr(preset, "drift_pattern", "off") or "off"),
             drift_amount=float(getattr(preset, "drift_amount", 0.0) or 0.0),
             drift_progress=(None if drift_progress is None else float(drift_progress)),
@@ -395,6 +398,8 @@ class RenderSpec:
                       if self.motif is not None else None),
             "ascii": (__import__("copy").deepcopy(self.ascii)
                       if getattr(self, "ascii", None) is not None else None),
+            "stencil": (__import__("copy").deepcopy(self.stencil)
+                        if getattr(self, "stencil", None) is not None else None),
         }
 
 
@@ -416,7 +421,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "duotone_dark", "duotone_light", "duotone_mid", "posterize",
     "palette_name", "custom_palette", "palette_depth",
     "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
-    "pixel_size", "adjust", "phase", "motif", "ascii", "replace_color",
+    "pixel_size", "adjust", "phase", "motif", "ascii", "stencil", "replace_color",
     "grain", "grain_seed", "grain_shadows",
 )
 
@@ -567,6 +572,7 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
         phase=int(s.phase),
         motif=getattr(s, "motif", None),
         ascii=getattr(s, "ascii", None),
+        stencil=getattr(s, "stencil", None),
         grain=float(getattr(s, "grain", 0.0) or 0.0),
         grain_seed=int(getattr(s, "grain_seed", 0x7A4B) or 0),
         grain_shadows=float(getattr(s, "grain_shadows", 0.0) or 0.0),

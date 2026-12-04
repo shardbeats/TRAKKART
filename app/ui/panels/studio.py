@@ -266,6 +266,30 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     g.addWidget(win.lbl_palette_hint)
 
 
+def build_stencil_section(win, g) -> None:
+    """Stencil config box: visible only for method `stencil` (like motif).
+
+    k (Sauvola sensitivity, x100: 20-35, 0 = from the threshold slider)
+    + grain (print noise 0-30, 0 = clean local threshold).
+    """
+    from app.stencil import STENCIL_DEFAULTS
+    from app.ui.panels.widgets import labeled_slider
+
+    box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
+    lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
+    lay.setSpacing(4)
+    lay.setContentsMargins(0, 0, 0, 0)
+    hlab(lay, "Stencil (Sauvola local threshold):")
+    win.sld_stencil_k, _ = labeled_slider(win, lay, "k:", 0, 35, 0,
+                                          "Sauvola k x100 (0 = from threshold, else 20-35)",
+                                          div=100.0)
+    win.sld_stencil_grain, _ = labeled_slider(win, lay, "Grain:", 0, 30,
+                                              int(float(STENCIL_DEFAULTS["grain"])),
+                                              "Print grain 0-30 (0 = clean)")
+    g.addWidget(box)
+    win._stencil_box = box
+
+
 def build_ascii_section(win, g) -> None:
     """ASCII config box: visible only for method `ascii` (like motif)."""
     from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit

@@ -147,6 +147,7 @@ def setup_control_panel(win, panel) -> None:
     P.build_pixel_section(win, dither)
     P.build_motif_section(win, dither)
     P.build_ascii_section(win, dither)
+    P.build_stencil_section(win, dither)
 
     color = add_page("COLOR")
     P.build_color_section(win, color)
@@ -409,7 +410,9 @@ def sync_motif_visibility(win) -> None:
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
         return
-    for attr, want in (("_motif_box", "motif"), ("_ascii_box", "ascii")):
+    boxes = (("_motif_box", "motif"), ("_ascii_box", "ascii"),
+             ("_stencil_box", "stencil"))
+    for attr, want in boxes:
         try:
             getattr(win, attr).setVisible(method == want)
         except Exception:  # noqa: BLE001

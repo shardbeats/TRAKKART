@@ -243,7 +243,7 @@ METHODS = (
     "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
     "floyd", "atkinson", "burkes", "sierra", "jjn", "stucki", "stevenson",
     "shiaufan", "filterlite", "sierralite", "sierra3",
-    "ostromoukhov", "dizzy",
+    "ostromoukhov", "dizzy", "stencil",
     "hilbert",
     "cmyk", "ascii", "edges",
 )
@@ -318,6 +318,7 @@ def apply_method(
     phase: int = 0,
     motif: dict | None = None,
     ascii: dict | None = None,
+    stencil: dict | None = None,
     serpentine: bool = False,
     rosette: str = "standard",
     lpi: int = 0,
@@ -327,7 +328,7 @@ def apply_method(
     grain_seed: int = 0x7A4B,
     grain_shadows: float = 0.0,
 ) -> Image.Image:
-    if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method == "hilbert"):
+    if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil")):
         # Opt-in wrapper: linearize image + palette + threshold, existing
         # engine with the same args, de-linearize the output.
         # cmyk/ascii/edges excluded (the flag is ignored in them).
@@ -338,7 +339,7 @@ def apply_method(
         res = apply_method(
             lin_img, method=method, palette=lin_pal, threshold=thr_lin,
             pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif,
-            ascii=ascii, serpentine=serpentine, rosette=rosette, lpi=lpi,
+            ascii=ascii, stencil=stencil, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
             grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
         )
@@ -368,6 +369,13 @@ def apply_method(
         return ascii_render(base, palette=palette, threshold=float(threshold),
                             pixel_size=int(pixel_size), phase=int(phase),
                             config=ascii)
+    if method == "stencil":
+        from app.stencil import stencil_render
+
+        base = apply_adjust(img.convert("RGB"), adjust)
+        return stencil_render(base, palette=palette, threshold=float(threshold),
+                              pixel_size=int(pixel_size), phase=int(phase),
+                              config=stencil)
     if method == "edges":
         return edges_dither(img, palette=palette, threshold=threshold,
                             pixel_size=pixel_size, adjust=adjust, phase=phase)

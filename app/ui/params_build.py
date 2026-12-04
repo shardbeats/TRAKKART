@@ -330,6 +330,41 @@ def write_ascii(win, cfg: dict | None) -> None:
         pass
 
 
+def read_stencil(win) -> dict | None:
+    """Reads the STENCIL panel config. None if widgets are missing (tests)."""
+    try:
+        from app.stencil import normalize_config
+
+        return normalize_config({
+            "k": (None if int(win.sld_stencil_k.value()) <= 0
+                  else float(win.sld_stencil_k.value()) / 100.0),
+            "grain": float(win.sld_stencil_grain.value()),
+        })
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def write_stencil(win, cfg: dict | None) -> None:
+    """Applies config to the STENCIL panel (None = defaults). No signal loops."""
+    try:
+        from app.stencil import STENCIL_DEFAULTS, normalize_config
+
+        norm = normalize_config(cfg) if cfg else dict(STENCIL_DEFAULTS)
+        k = norm.get("k")
+        try:
+            win.sld_stencil_k.blockSignals(True)
+            win.sld_stencil_k.setValue(0 if k is None else int(round(float(k) * 100)))
+        finally:
+            win.sld_stencil_k.blockSignals(False)
+        try:
+            win.sld_stencil_grain.blockSignals(True)
+            win.sld_stencil_grain.setValue(int(float(norm.get("grain", 0.0))))
+        finally:
+            win.sld_stencil_grain.blockSignals(False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def doc_size(win) -> int:
     """Long side (compat: prefs, batch legacy, GIF)."""
     w, h = doc_dims(win)
@@ -686,6 +721,7 @@ def build_params_dict(win) -> dict:
         "fx_stack": getattr(win, "fx_stack_data", None),
         "motif": read_motif(win),
         "ascii": read_ascii(win),
+        "stencil": read_stencil(win),
     })
     return data
 
@@ -731,6 +767,7 @@ def build_params_from_dict(data: dict):
         fx_stack=normalize_stack(data.get("fx_stack")),
         motif=data.get("motif"),
         ascii=data.get("ascii"),
+        stencil=data.get("stencil"),
         **kwargs,
     )
 
@@ -801,6 +838,7 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
     # Motif (v1.3): panel config; None = default.
     write_motif(win, getattr(p, "motif", None))
     write_ascii(win, getattr(p, "ascii", None))
+    write_stencil(win, getattr(p, "stencil", None))
     # Outputs: the preset is the recipe; dialogs apply it per operation.
     win._vector_export = bool(p.vector_export)
     win._vector_cell = int(p.vector_cell)
