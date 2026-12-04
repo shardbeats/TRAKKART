@@ -654,7 +654,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 
 ## Manual GUI checklist (before each release)
 
-1. `run.bat` opens without traceback (offscreen in CI: `QT_QPA_PLATFORM=offscreen`).
+1. `run.bat` opens without traceback and leaves no console window behind (windowless pythonw launch; logs still go to data/trakkart.log; offscreen in CI: `QT_QPA_PLATFORM=offscreen`).
 2. Open PNG/JPG → single-canvas preview updates when moving threshold/pixel/method/palette/brightness/ratio. Hold "Hold to compare" (or Space) shows ORIGINAL; release returns to result. CUSTOM PALETTE loads named palettes as editable swatches (dirty shows "(Custom)"); 🎲 generates harmonious ramps.
 2b. VIDEO mode: animated preview plays (Draft 360p default: pinta el draft primero con badge honesto, refina detrás); switching to Full (doc) re-renders bigger; FPS change does NOT re-render (only retimes). `P` toggles play/pause (editable); typing `P` in a text field does NOT toggle. Canvas keys: `+`/`-` zoom, `0` fit, arrows pan. Risky combo (phase/hue/both/mix ≥30fps) shows the photosensitivity line in MOTION.
 3. Preset saves, reloads and applies sliders (incl. grade/texture/glitch + canvas W/H + anim).

@@ -11,7 +11,7 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 
 - **Installer:** run `TRAKKART-Setup-<version>.exe` (Start menu shortcut +
   bundled manual).
-- **Portable:** copy `TRAKKART.exe` anywhere and run it.
+- **Portable:** copy `TRAKKART.exe` anywhere and run it (no console window stays open).
 - **First launch:** Windows SmartScreen may warn if the build is unsigned:
   *More info → Run anyway*.
 - **Requirements:** 64-bit Windows 10/11. No internet, no Python install.

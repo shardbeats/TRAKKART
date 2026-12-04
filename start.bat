@@ -24,5 +24,10 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [TRAKKART] Starting...
-"%PY%" main.py
+echo [TRAKKART] Starting (windowless, no console stays open)...
+set "PYW=.venv\Scripts\pythonw.exe"
+if exist "%PYW%" (
+    start "" "%PYW%" main.py
+) else (
+    "%PY%" main.py
+)

@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Lanzamiento local sin consola (`run.bat`/`start.bat` vía `pythonw` + `start`, sin ventana a la vista; los logs siguen en `data/trakkart.log`). El `.exe` distribuido ya salía `--windowed`.
 - Botón `Motors…` retirado del panel DITHER (las flechas ◀ ▶ bastan; la rejilla sigue en View → Motors grid…).
 - Tamaño de export siempre del canvas vivo (fix dic-2026): el diálogo y el
   quick export usaban el `size` guardado en prefs, así que tras un export

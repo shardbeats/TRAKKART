@@ -13,8 +13,8 @@ Image → canvas (ratio preset or free Custom W×H + cover/contain/stretch/blur)
 ## Quick start
 
 ```
-start.bat      :: setup (local .venv) + launch
-run.bat        :: launches with the local .venv
+start.bat      :: setup (local .venv) + launch (windowless via pythonw)
+run.bat        :: launches with the local .venv (windowless via pythonw)
 py -m pytest tests -q -n auto -m "not slow"   :: fast loop (~35 s with xdist)
 ```
 
