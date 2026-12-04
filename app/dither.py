@@ -17,7 +17,7 @@ from PIL import Image
 from app.adjust import Adjust, apply_adjust
 from app.kernels import COEFFS, ED_METHODS, run_kernel
 
-from app.ordered_maps import threshold_bias
+from app.ordered_maps import ANALYTIC_SCREENS, threshold_bias
 
 
 ORDERED_MAPS = ("bayer4", "bayer8", "bayer16", "bayer32", "bayer2", "halftone", "cluster",
@@ -96,6 +96,7 @@ def ordered(
     adjust: Adjust | dict | None = None,
     phase: int = 0,
     motif: dict | None = None,
+    screen_angle: float | None = None,
 ) -> Image.Image:
     """Generic ordered dither. phase rotates the matrix (for animation)."""
     base = apply_adjust(img.convert("RGB"), adjust)
@@ -108,7 +109,7 @@ def ordered(
     h, w = arr.shape[:2]
     bias = threshold_bias(
         map_name if map_name in ORDERED_MAPS else "bayer4",
-        h, w, threshold, phase, motif=motif,
+        h, w, threshold, phase, motif=motif, screen_angle=screen_angle,
     )
 
     if palette is None:
@@ -251,7 +252,10 @@ METHODS = (
 # Literal-duplicate engines: identical COEFFS tables render byte-identical
 # pixels, so the aliases resolve at the load boundary (Preset.from_dict)
 # and never appear in the UI. Render code keeps accepting them.
-METHOD_ALIASES = {"shiaufan": "stucki", "sierra": "sierralite"}
+# (redundancy matrix: docs/research/dither-redundancy.md — diag == pattern
+# at d = 0.0000 with pattern canonical; lines/columns stayed singleton
+# groups, so no lines-merge, only this plain alias.)
+METHOD_ALIASES = {"shiaufan": "stucki", "sierra": "sierralite", "diag": "pattern"}
 
 
 def canonical(method: str) -> str:
@@ -351,6 +355,7 @@ def apply_method(
     grain_seed: int = 0x7A4B,
     grain_shadows: float = 0.0,
     detail: float = 0.0,
+    screen_angle: float | None = None,
 ) -> Image.Image:
     if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil", "warp_lines")):
         # Opt-in wrapper: linearize image + palette + threshold, existing
@@ -366,7 +371,7 @@ def apply_method(
             ascii=ascii, stencil=stencil, riso=riso, warp=warp, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
             grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
-            detail=detail,
+            detail=detail, screen_angle=screen_angle,
         )
         return _delinearize_image(res)
     if float(detail or 0.0) > 0:
@@ -426,7 +431,10 @@ def apply_method(
         return edges_dither(img, palette=palette, threshold=threshold,
                             pixel_size=pixel_size, adjust=adjust, phase=phase)
     if method in ORDERED_MAPS:
-        return ordered(img, palette=palette, map_name=method, threshold=threshold, pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif)
+        # Analytic screens rotate their sampling grid; every other map
+        # (Bayer/ED-compat ordered, function masks) silently ignores it.
+        angled = screen_angle if method in ANALYTIC_SCREENS else None
+        return ordered(img, palette=palette, map_name=method, threshold=threshold, pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif, screen_angle=angled)
     if method == "hilbert":
         return hilbert_diffusion(img, palette=palette, threshold=threshold, pixel_size=pixel_size, adjust=adjust)
     return ordered_bayer(img, palette=palette, matrix="4x4", threshold=threshold, pixel_size=pixel_size, adjust=adjust)

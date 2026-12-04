@@ -64,6 +64,14 @@ class _Field:
             v = float(value)
             if v != 0 and not lo <= v <= hi:
                 raise ValueError(f"{self.name} out of range 0 or {lo:g}-{hi:g}: {value}")
+        elif kind == "range_none":
+            # None = native/off (missing-key migration); else, normal range.
+            if value is None:
+                return
+            _, lo, hi = self.rule
+            v = float(value)
+            if not lo <= v <= hi:
+                raise ValueError(f"{self.name} out of range {lo:g}-{hi:g}: {value}")
         elif kind == "oneof":
             vals = self._oneof_values()
             ok = str(value) in [str(x) for x in vals] if self.kind == "str" else value in vals
@@ -121,6 +129,9 @@ FIELDS: tuple[_Field, ...] = (
     _Field("grain_seed", "int", ("range", 0, 999999)),
     _Field("grain_shadows", "float", ("range", -1.0, 1.0)),
     _Field("detail", "float", ("range", 0.0, 2.0)),
+    # screen_angle uses range_none (None-able range): None = native screen
+    # (missing-key migration for old dicts), else degrees 0-179.
+    _Field("screen_angle", "float", ("range_none", 0.0, 179.0)),
     _Field("vignette", "float", ("range", 0.0, 100.0)),
     _Field("scanlines", "int", ("oneof", (0, 2, 3, 4, 6, 8))),
     _Field("replace_color", "str", ("hex",)),
@@ -240,6 +251,8 @@ FIELDS: tuple[_Field, ...] = (
 
 
 def _coerce(kind: str, value):
+    if kind == "float" and value is None:
+        return None  # None-able float (screen_angle None = native screen)
     if kind == "int":
         return int(value)
     if kind == "float":
@@ -252,7 +265,8 @@ def _coerce(kind: str, value):
 
 
 def normalize_method(value) -> str:
-    """Load-boundary alias resolution: shiaufan->stucki, sierra->sierralite.
+    """Load-boundary alias resolution: shiaufan->stucki, sierra->sierralite,
+    diag->pattern (redundancy matrix d = 0.0000, pattern canonical).
 
     Unknown ids pass through (check_value rejects them later); the schema
     still accepts the full METHODS roster so old dicts validate.
@@ -288,6 +302,8 @@ def _field_default(name: str):
 #    (stack-kind passthrough, no coercion).
 #    detail (Task 12): Preset.detail float 0-2, missing key -> 0.0
 #    (luma-unsharp pre-dither, 0 = off = legacy bytes).
+#    screen_angle (Task 13): Preset.screen_angle float | None, missing
+#    key -> None (analytic screen rotation 0-179 deg, None = native).
 #    riso (Task 10): Preset.riso dict | None, missing key -> None
 #    (stack-kind passthrough, no coercion).
 #    warp (Task 11): Preset.warp dict | None, missing key -> None

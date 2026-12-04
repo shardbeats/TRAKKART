@@ -205,6 +205,27 @@ def _grain_shadows_set(win, v):
         pass
 
 
+def _angle_get(win):
+    """Screen angle: None = native (spin at 0), else degrees 0-179."""
+    try:
+        v = int(win.spn_angle.value())
+    except Exception:  # noqa: BLE001
+        return None
+    return None if v <= 0 else float(v)
+
+
+def _angle_set(win, v):
+    try:
+        w = win.spn_angle
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        w.blockSignals(True)
+        w.setValue(0 if v is None else max(0, min(179, int(round(float(v))))))
+    finally:
+        w.blockSignals(False)
+
+
 def doc_dims(win) -> tuple[int, int]:
     """Document W/H (editor-style: spins rule)."""
     from app.canvas import MAX_DIM, MIN_DIM
@@ -610,6 +631,7 @@ BINDINGS: tuple = (
     ("grain_seed",) + _spin("spn_grain_seed"),
     ("grain_shadows", _grain_shadows_get, _grain_shadows_set),
     ("detail",) + _slider("sld_detail", 100.0),
+    ("screen_angle", _angle_get, _angle_set),
     ("vignette",) + _slider("sld_vig"),
     ("scanlines", _scan_get, _scan_set),
     ("replace_color", _brand_get, _brand_set),
@@ -722,7 +744,9 @@ def _kinds() -> dict:
     return {f.name: f.kind for f in FIELDS}
 
 
-def _coerce_kind(kind: str, value):
+def _coerce_kind(kind: str, value, field: str = ""):
+    if value is None and field == "screen_angle":
+        return None  # screen_angle None = native (only None-able field)
     if kind == "int":
         return int(value)
     if kind == "float":
@@ -789,7 +813,7 @@ def build_params_from_dict(data: dict):
         v = data[field]
         if field in norms:
             v = norms[field](v)
-        kwargs[field] = _coerce_kind(kinds[field], v)
+        kwargs[field] = _coerce_kind(kinds[field], v, field)
     return Preset(
         name=data.get("name", ""),
         palette=data.get("palette", "SLIME"),

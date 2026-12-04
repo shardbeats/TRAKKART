@@ -1,17 +1,17 @@
-"""Motors grid: 39 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
+"""Motors grid: 38 thumbnails dialog, chunk fill, fill_all, click-applies, opener (offscreen)."""
 
 import pytest
 
 from app.dither import VISIBLE_METHODS
 
 
-def test_motors_grid_builds_39_cells(window):
+def test_motors_grid_builds_38_cells(window):
     from app.ui.motors_dialog import MotorsDialog
     from tests.conftest import close_dialog
 
     dlg = MotorsDialog(window)
     try:
-        assert len(dlg._cells) == 39
+        assert len(dlg._cells) == 38
         assert set(dlg._cells.keys()) == set(VISIBLE_METHODS)
         assert list(dlg._pending) == list(VISIBLE_METHODS)
     finally:
@@ -168,6 +168,9 @@ def test_alias_loader_maps_to_canonical(window):
     assert set_method_combo(window, "sierra") == "sierralite"
     assert window.cmb_method.currentText() == "sierralite"
     assert "sierra is now sierralite" in window.lbl_status.text()
+    assert set_method_combo(window, "diag") == "pattern"
+    assert window.cmb_method.currentText() == "pattern"
+    assert "diag is now pattern" in window.lbl_status.text()
     assert set_method_combo(window, "floyd") == "floyd"
     assert window.cmb_method.currentText() == "floyd"
 
@@ -185,15 +188,15 @@ def test_alias_recipe_applies_canonical_with_note(window):
 def test_step_method_skips_hidden_aliases(window):
     window.cmb_method.setCurrentText("stevenson")
     nxt = window.step_method(1)
-    assert nxt not in ("shiaufan", "sierra")
+    assert nxt not in ("shiaufan", "sierra", "diag")
     assert window.cmb_method.currentText() == nxt
     seen = {window.step_method(1) for _ in range(40)}
-    assert "shiaufan" not in seen and "sierra" not in seen
-    assert window.cmb_method.currentText() not in ("shiaufan", "sierra")
+    assert "shiaufan" not in seen and "sierra" not in seen and "diag" not in seen
+    assert window.cmb_method.currentText() not in ("shiaufan", "sierra", "diag")
 
 
 def test_surprise_never_picks_hidden_aliases(window):
     for seed in range(25):
         window.spn_chaos_seed.setValue(seed)
         window.randomize()
-        assert window.cmb_method.currentText() not in ("shiaufan", "sierra")
+        assert window.cmb_method.currentText() not in ("shiaufan", "sierra", "diag")

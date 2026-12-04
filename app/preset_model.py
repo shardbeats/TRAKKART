@@ -71,6 +71,7 @@ class Preset:
     grain_seed: int = 0x7A4B  # texture grain pattern (re-rollable)
     grain_shadows: float = 0.0  # tone-weighted grain -1..1, 0 = uniform (legacy)
     detail: float = 0.0  # luma-unsharp pre-dither 0-2, 0 = off (legacy)
+    screen_angle: float | None = None  # analytic screen rotation 0-179 deg, None = native (legacy)
     vignette: float = 0.0
     scanlines: int = 0
     replace_color: str = ""

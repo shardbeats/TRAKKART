@@ -79,6 +79,16 @@ CLUSTER_4X4 = np.array(
 
 _PATTERN_8X8 = np.fromfunction(lambda i, j: ((i + j) % 8) * 32.0, (8, 8)).astype(np.float32)
 
+# Analytic screens: smooth periodic masks whose sampling grid may rotate.
+# Bayer/ED/specials are excluded on purpose (rotation would alias there).
+# "pattern" rides along although the brief lists 7: diag is byte-identical
+# to pattern, and the unconditional diag->pattern alias would otherwise
+# silently drop the angle on load (a diag recipe becomes pattern).
+ANALYTIC_SCREENS = frozenset({
+    "halftone", "cluster", "lines", "columns", "diag", "pattern",
+    "grid", "cross",
+})
+
 # name -> (matrix, normalization divisor)
 _ORDERED_DEFS: dict[str, tuple[np.ndarray, float]] = {
     "bayer4": (BAYER_4X4, 16.0),
@@ -208,12 +218,20 @@ def _motif_map(h: int, w: int, config: dict | None = None) -> np.ndarray:
 
 
 def threshold_bias(map_name: str, h: int, w: int, threshold: float, phase: int = 0,
-                   motif: dict | None = None) -> np.ndarray:
-    """Additive bias on a 0-255 scale per map and threshold. phase rotates the matrix."""
+                   motif: dict | None = None, screen_angle: float | None = None) -> np.ndarray:
+    """Additive bias on a 0-255 scale per map and threshold. phase rotates the matrix.
+
+    screen_angle rotates the sampling grid (degrees, None = native) for
+    analytic screens only (ANALYTIC_SCREENS); every other map ignores it.
+    0 behaves exactly like None (legacy nearest path, no float drift).
+    NEVER rotate Bayer matrices: they keep the nearest path always.
+    """
     spread = 255.0 - abs(float(threshold) - 127.5) * 2.0
     spread = float(np.clip(spread, 32.0, 255.0))
+    theta = _screen_theta(screen_angle)
     if map_name == "cross":
-        return (np.roll(_crosshatch(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
+        base = _crosshatch(h, w) if theta is None else _crosshatch_rotated(h, w, theta)
+        return (np.roll(base, int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     if map_name == "bluenoise":
         return (np.roll(_blue_noise(h, w), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     if map_name == "ign":
@@ -229,7 +247,11 @@ def threshold_bias(map_name: str, h: int, w: int, threshold: float, phase: int =
     if map_name == "motif":
         return (np.roll(_motif_map(h, w, motif), int(phase), axis=(0, 1)) / 255.0 - 0.5) * spread
     mat, div = _ORDERED_DEFS.get(map_name, _ORDERED_DEFS["bayer4"])
-    tiled = _tile_matrix(mat, h, w)
+    if theta is None or map_name not in ANALYTIC_SCREENS:
+        tiled = _tile_matrix(mat, h, w)
+    else:
+        xr, yr = _rotated_coords(h, w, theta)
+        tiled = sample_tile_bilinear(mat, xr, yr)
     if phase:
         tiled = np.roll(tiled, int(phase), axis=(0, 1))
     return (tiled / div - 0.5) * spread
@@ -241,6 +263,61 @@ def _tile_matrix(mat: np.ndarray, h: int, w: int) -> np.ndarray:
     reps_y = (h + mh - 1) // mh
     reps_x = (w + mw - 1) // mw
     return np.tile(mat, (reps_y, reps_x))[:h, :w]
+
+
+def _screen_theta(screen_angle: float | None) -> float | None:
+    """Normalized angle for the rotated path, None for the legacy path.
+
+    None and 0 both mean native (the 0 case skips rotation entirely so no
+    float drift can separate it from legacy bytes). Out-of-range direct-API
+    values wrap mod 180 (180-degree screen period); the preset schema
+    instead rejects anything outside 0-179.
+    """
+    if screen_angle is None:
+        return None
+    theta = float(screen_angle) % 180.0
+    return None if theta == 0.0 else theta
+
+
+def _rotated_coords(h: int, w: int, theta_deg: float) -> tuple[np.ndarray, np.ndarray]:
+    """Pixel coords rotated by -theta about the image center (float32)."""
+    a = float(np.deg2rad(float(theta_deg)))
+    c, s = float(np.cos(a)), float(np.sin(a))
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    cx, cy = float(w - 1) / 2.0, float(h - 1) / 2.0
+    dx, dy = xs - cx, ys - cy
+    return dx * c + dy * s + cx, -dx * s + dy * c + cy
+
+
+def sample_tile_bilinear(mat: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Bilinear sample of a tile matrix at fractional coords (wrap-around).
+
+    The rotated screen_angle path samples here so non-multiple angles do
+    not snap to the grid; the legacy path keeps nearest (byte-identical).
+    """
+    m = np.asarray(mat, dtype=np.float32)
+    mh, mw = int(m.shape[0]), int(m.shape[1])
+    xw = np.mod(np.asarray(xs, dtype=np.float32), float(mw))
+    yw = np.mod(np.asarray(ys, dtype=np.float32), float(mh))
+    x0 = np.floor(xw).astype(np.int64)
+    y0 = np.floor(yw).astype(np.int64)
+    fx = (xw - x0).astype(np.float32)
+    fy = (yw - y0).astype(np.float32)
+    x1 = (x0 + 1) % mw
+    y1 = (y0 + 1) % mh
+    v00 = m[y0, x0]
+    v10 = m[y0, x1]
+    v01 = m[y1, x0]
+    v11 = m[y1, x1]
+    return ((1.0 - fx) * (1.0 - fy) * v00 + fx * (1.0 - fy) * v10
+            + (1.0 - fx) * fy * v01 + fx * fy * v11).astype(np.float32)
+
+
+def _crosshatch_rotated(h: int, w: int, theta_deg: float) -> np.ndarray:
+    """Cross screen sampled on coords rotated by -theta (0 uses _crosshatch)."""
+    xr, yr = _rotated_coords(h, w, theta_deg)
+    wave = np.sin(xr * 0.35) + np.sin(yr * 0.35) + np.sin((xr + yr) * 0.18)
+    return (wave - wave.min()) / max(wave.max() - wave.min(), 1e-6) * 255.0
 
 
 def march_offset(method: str, frame: int, n_frames: int, amt: float = 1.0) -> int:

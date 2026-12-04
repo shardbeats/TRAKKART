@@ -5,7 +5,7 @@ from __future__ import annotations
 
 def sync_method_widgets(win) -> None:
     """Enable method-gated controls (serpentine ED-only, linear ED/ordered/
-    hilbert, rosette/LPI CMYK-only).
+    hilbert, angle analytic-screens-only, rosette/LPI CMYK-only).
 
     Called after apply_preset (setters block signals, so the combo signal
     never fires) and on method change. Missing widgets = no-op.
@@ -13,6 +13,7 @@ def sync_method_widgets(win) -> None:
     try:
         from app.dither import ORDERED_MAPS as _OM
         from app.kernels import ED_METHODS as _ED
+        from app.ordered_maps import ANALYTIC_SCREENS as _AN
 
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
@@ -20,6 +21,7 @@ def sync_method_widgets(win) -> None:
     linear_on = method in _ED or method in _OM or method == "hilbert"
     for attr, on in (("chk_serpentine", method in _ED),
                      ("chk_linear", linear_on),
+                     ("spn_angle", method in _AN),
                      ("cmb_rosette", method == "cmyk"),
                      ("spn_lpi", method == "cmyk")):
         try:

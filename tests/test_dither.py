@@ -197,7 +197,7 @@ def test_alias_recipe_renders_canonical_bytes():
 
     pal = get_palette("SLIME")
     assert pal is not None
-    for alias, canon in (("shiaufan", "stucki"), ("sierra", "sierralite")):
+    for alias, canon in (("shiaufan", "stucki"), ("sierra", "sierralite"), ("diag", "pattern")):
         for palette in (None, pal):
             render_alias = apply_method(_img(), method=alias, palette=palette)
             render_canon = apply_method(_img(), method=canon, palette=palette)
@@ -213,14 +213,32 @@ def test_alias_preset_loads_canonical():
     q = Preset.from_dict({"method": "sierra"})
     assert q.method == "sierralite"
     q.validate()
+    r = Preset.from_dict({"method": "diag"})
+    assert r.method == "pattern"
+    r.validate()
+
+
+def test_screen_angle_none_is_legacy():
+    img = _img()
+    assert apply_method(img, method="halftone", screen_angle=None).tobytes() == apply_method(img, method="halftone").tobytes()
+
+
+def test_screen_angle_zero_is_native():
+    img = _img()
+    assert apply_method(img, method="halftone", screen_angle=0.0).tobytes() == apply_method(img, method="halftone").tobytes()
+
+
+def test_diag_alias_is_pattern():
+    img = _img()
+    assert apply_method(img, method="diag").tobytes() == apply_method(img, method="pattern").tobytes()
 
 
 def test_visible_methods_hides_aliases():
     from app.dither import METHOD_ALIASES, METHODS, VISIBLE_METHODS
 
-    assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite"}
+    assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite", "diag": "pattern"}
     assert len(METHODS) == 41
-    assert len(VISIBLE_METHODS) == 39
+    assert len(VISIBLE_METHODS) == 38
     assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
     assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
 
