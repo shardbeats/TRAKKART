@@ -3,7 +3,7 @@ def test_split_is_byte_identical():
     from app.pipeline import RenderSpec, apply_stack, render_base, render_spec
     spec = RenderSpec(method="floyd", palette_name="SLIME")
     img = Image.new("RGB", (64, 48), (120, 40, 200))
-    assert list(render_spec(img, spec).getdata()) == list(apply_stack(render_base(img, spec), spec).getdata())
+    assert list(render_spec(img, spec).get_flattened_data()) == list(apply_stack(render_base(img, spec), spec).get_flattened_data())
 
 
 def test_stage_cache_reuses_base_on_stack_only_change(monkeypatch):
@@ -29,13 +29,13 @@ def test_stage_cache_reuses_base_on_stack_only_change(monkeypatch):
     a = _rs.render_preview_small(img, p1)
     b = _rs.render_preview_small(img, p2)
     assert calls["n"] == 1  # la base se calculó una vez
-    assert list(a.getdata()) != list(b.getdata())  # el stack sí se aplicó
+    assert list(a.get_flattened_data()) != list(b.get_flattened_data())  # el stack sí se aplicó
     # byte-identical con el render directo (sin caché)
     small, f = _rs.downscale_for_preview(img)
     from app.render_params import preset_to_render_kwargs
     kw = preset_to_render_kwargs(p2)
     _rs.compensate_preview_params(kw, f)
-    assert list(b.getdata()) == list(_pl.render(small, **kw).getdata())
+    assert list(b.get_flattened_data()) == list(_pl.render(small, **kw).get_flattened_data())
 
 
 def test_stage_cache_busts_on_method_change(monkeypatch):
@@ -96,7 +96,7 @@ def test_downscale_cache_hits_and_matches():
     b, fb = _rs.downscale_for_preview(src.copy(), 640)  # copia: otro objeto, mismo contenido
     assert a is b and fa == fb  # hit por contenido, no por identidad
     ref = src.resize((640, 360), Image.BICUBIC)
-    assert list(a.getdata()) == list(ref.getdata())
+    assert list(a.get_flattened_data()) == list(ref.get_flattened_data())
 
 
 def test_downscale_cache_key_distinguishes_recolor():

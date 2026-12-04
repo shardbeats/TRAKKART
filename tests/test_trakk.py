@@ -55,12 +55,12 @@ def test_trakk_roundtrip(tmp_path):
                 "zoom": 1.0, "repeat": 2}],
         clip_ref={"path": "C:/nope/clip.mp4", "start": 0, "end": -1})
     back = trakk.load_project(p)
-    assert list(back["src"].getdata()) == list(src.getdata())
+    assert list(back["src"].get_flattened_data()) == list(src.get_flattened_data())
     assert Preset.from_dict(back["preset_dict"]).grain == 30.0
     assert back["preset_name"] == "t" and back["src_name"] == "job"
     assert back["envelopes"] == {"grain": [[0.0, 1.0], [1.0, 0.5]]}
     assert len(back["morph"]) == 1 and back["morph"][0]["repeat"] == 2
-    assert list(back["morph"][0]["img"].getdata()) == list(morph_img.getdata())
+    assert list(back["morph"][0]["img"].get_flattened_data()) == list(morph_img.get_flattened_data())
     assert back["clip_ref"]["path"] == "C:/nope/clip.mp4"
     assert back["warnings"] == []
 
@@ -120,7 +120,7 @@ def test_autosave_roundtrip(window, tmp_path):
     from app.ui import project_flow as _pf
     assert _pf.autosave_now(window, data_dir=tmp_path) is True
     back = trakk.load_project(tmp_path / "recovery.trakk")
-    assert list(back["src"].getdata()) == list(window.src.getdata())
+    assert list(back["src"].get_flattened_data()) == list(window.src.get_flattened_data())
     assert back["preset_dict"]["method"] == window.current_params().to_dict()["method"]
 
 
