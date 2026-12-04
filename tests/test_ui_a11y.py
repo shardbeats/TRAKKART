@@ -268,3 +268,17 @@ def test_method_row_tab_order(window):
     assert QApplication.focusWidget() is window.btn_method_next
     QTest.keyClick(window.btn_method_next, Qt.Key_Tab)
     assert QApplication.focusWidget() is window.chk_serpentine
+
+
+def test_serpentine_defaults_to_ed(window):
+    # Startup preset (SLIME_FS) is already floyd: step away first so the
+    # first floyd set below actually fires currentTextChanged.
+    window.cmb_method.setCurrentText("bayer8")
+    window.cmb_method.setCurrentText("floyd")
+    assert window.chk_serpentine.isChecked() is True
+    window.cmb_method.setCurrentText("bayer8")
+    assert window.chk_serpentine.isChecked() is False
+    window.cmb_method.setCurrentText("floyd")
+    window.chk_serpentine.setChecked(False)  # user touches
+    window.cmb_method.setCurrentText("jjn")
+    assert window.chk_serpentine.isChecked() is False  # not fought

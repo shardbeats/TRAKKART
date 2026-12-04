@@ -144,6 +144,8 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     win.chk_serpentine = QCheckBox("Serpentine")
     win.chk_serpentine.setToolTip("Error-diffusion only: alternate scan direction per row (less directional streaks)")
     win.chk_serpentine.toggled.connect(lambda _: win._schedule_refresh())
+    win._serp_touched = False
+    win.chk_serpentine.toggled.connect(lambda _: setattr(win, "_serp_touched", True))
     g.addWidget(win.chk_serpentine)
     win.chk_linear = QCheckBox("Linear light")
     win.chk_linear.setToolTip("ED/ordered/hilbert only: dither in linear light (exact sRGB EOTF, truer midtones; off = classic look)")
@@ -169,9 +171,21 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     g.addLayout(prow)
 
     def _sync_serp(_=None):
+        from app.kernels import ED_METHODS
         from app.ui import params_controller as _par
 
         _par.sync_method_widgets(win)
+        if bool(getattr(win, "_serp_touched", False)):
+            return
+        try:
+            method = win.cmb_method.currentText()
+        except Exception:  # noqa: BLE001
+            return
+        win.chk_serpentine.blockSignals(True)
+        try:
+            win.chk_serpentine.setChecked(method in ED_METHODS)
+        finally:
+            win.chk_serpentine.blockSignals(False)
     win.cmb_method.currentTextChanged.connect(_sync_serp)
     _sync_serp()
     try:
