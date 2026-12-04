@@ -151,3 +151,10 @@ def test_compare_key_follows_registry(window):
     assert window._comparing is False
     window._shortcuts_custom = {}
     S.apply_shortcuts(window)
+
+
+def test_motors_grid_shortcut_default(window):
+    from app import shortcuts as S
+
+    assert S.effective_for(window, "view_motors_grid") == "M"
+    assert "view_motors_grid" not in S.find_conflicts()

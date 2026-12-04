@@ -87,7 +87,10 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     row.addWidget(win.btn_method_prev)
     win.cmb_method = QComboBox()
     win.cmb_method.setAccessibleName("Dither method")
-    win.cmb_method.setAccessibleDescription("38 dithering engines (Alt+Left/Right to step)")
+    win.cmb_method.setAccessibleDescription(
+        "38 dithering engines — press M for the grid, Alt+Left/Right to step")
+    win.cmb_method.setToolTip(
+        "38 dithering engines — press M for the grid (Alt+Left/Right to step)")
     win.cmb_method.addItems(list(methods))
     tight(win.cmb_method)
     win.cmb_method.currentTextChanged.connect(lambda _: win._schedule_refresh())

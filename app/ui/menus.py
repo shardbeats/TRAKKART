@@ -131,8 +131,19 @@ def build_menus(win) -> None:
     _act(win, m_view, "Refresh preview", win.refresh,
          "", "Re-render the preview now", action_id="view_refresh")
     _act_compare(win, m_view)
+    # Single-key owner is window_keys.key_press (same as Space/P): no
+    # action_id here on purpose, so no QAction shortcut double-fires
+    # with the guarded keyPress dispatch. The key is still listed (and
+    # remappable) in Help > Keyboard shortcuts via the registry.
+    _motors_tip = "Compare all 38 dither engines on this image (grid)"
+    try:
+        from app import shortcuts as _keys_grid
+
+        _motors_seq = _keys_grid.effective_for(win, "view_motors_grid")
+    except Exception:  # noqa: BLE001
+        _motors_seq = ""
     _act(win, m_view, "Motors grid…", win.open_motors_grid,
-         "", "Compare all 38 dither engines on this image (grid)")
+         "", _motors_tip + (f" — {_motors_seq}" if _motors_seq else ""))
     m_view.addSeparator()
     _act(win, m_view, "Zoom +", lambda: win._zoom_step(1.25),
          "", "Zoom the preview in", action_id="view_zoom_in")

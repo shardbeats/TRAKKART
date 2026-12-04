@@ -102,3 +102,57 @@ def test_open_motors_grid_from_window(window, monkeypatch):
     window.open_motors_grid()
     assert "Open an image first" in window.lbl_status.text()
     assert len(exec_calls) == 1
+
+
+def _press_m():
+    from PySide6.QtCore import QEvent
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    return QKeyEvent(QEvent.Type.KeyPress, Qt.Key_M,
+                     Qt.KeyboardModifier.NoModifier)
+
+
+def test_motors_grid_key_opens_grid(window, monkeypatch):
+    opened = []
+    monkeypatch.setattr(window, "open_motors_grid",
+                        lambda: opened.append(True))
+    window.keyPressEvent(_press_m())
+    assert opened == [True]
+
+
+def test_motors_key_ignored_while_typing(window, monkeypatch):
+    from PySide6.QtWidgets import QApplication, QLineEdit
+
+    opened = []
+    monkeypatch.setattr(window, "open_motors_grid",
+                        lambda: opened.append(True))
+    window.show()
+    edit = QLineEdit(window)
+    edit.show()
+    edit.setFocus()
+    QApplication.processEvents()
+    try:
+        assert QApplication.focusWidget() is edit
+        window.keyPressEvent(_press_m())
+        assert opened == []
+    finally:
+        edit.deleteLater()
+
+
+def test_motors_key_ignored_when_modal(window, monkeypatch, qt_app):
+    from PySide6.QtWidgets import QDialog
+
+    opened = []
+    monkeypatch.setattr(window, "open_motors_grid",
+                        lambda: opened.append(True))
+    dlg = QDialog(window)
+    dlg.setModal(True)
+    dlg.show()
+    qt_app.processEvents()
+    try:
+        window.keyPressEvent(_press_m())
+        assert opened == []
+    finally:
+        dlg.close()
+        dlg.deleteLater()

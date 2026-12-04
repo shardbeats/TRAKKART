@@ -44,6 +44,30 @@ def key_press(win, event) -> bool:
                 return True
     except Exception:  # noqa: BLE001
         pass
+    try:
+        from PySide6.QtWidgets import QApplication as _QApp2
+        from PySide6.QtWidgets import QAbstractSpinBox as _QAbs2
+        from PySide6.QtWidgets import QComboBox as _QCmb2
+        from PySide6.QtWidgets import QLineEdit as _QLE2
+        from PySide6.QtWidgets import QPlainTextEdit as _QPTE2
+        from PySide6.QtWidgets import QTextEdit as _QTE2
+
+        from app import shortcuts as _keys3
+
+        seq = _keys3.effective_for(win, "view_motors_grid")
+        if seq and _keys3.event_matches(event, seq) and not event.isAutoRepeat():
+            if _QApp2.activeModalWidget() is not None:
+                return False
+            fw = _QApp2.focusWidget()
+            editable = isinstance(fw, (_QLE2, _QAbs2, _QTE2, _QPTE2))
+            if isinstance(fw, _QCmb2) and fw.isEditable():
+                editable = True
+            if not editable:
+                win.open_motors_grid()
+                event.accept()
+                return True
+    except Exception:  # noqa: BLE001
+        pass
     return False
 
 
