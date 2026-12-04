@@ -137,6 +137,7 @@ class RenderSpec:
     ascii: dict | None = None
     stencil: dict | None = None
     riso: dict | None = None
+    warp: dict | None = None
     drift_pattern: str = "off"
     drift_amount: float = 0.0
     drift_progress: float | None = None
@@ -272,6 +273,8 @@ class RenderSpec:
                      if getattr(preset, "stencil", None) is not None else None),
             riso=(__import__("copy").deepcopy(getattr(preset, "riso", None))
                   if getattr(preset, "riso", None) is not None else None),
+            warp=(__import__("copy").deepcopy(getattr(preset, "warp", None))
+                  if getattr(preset, "warp", None) is not None else None),
             drift_pattern=str(getattr(preset, "drift_pattern", "off") or "off"),
             drift_amount=float(getattr(preset, "drift_amount", 0.0) or 0.0),
             drift_progress=(None if drift_progress is None else float(drift_progress)),
@@ -405,6 +408,8 @@ class RenderSpec:
                         if getattr(self, "stencil", None) is not None else None),
             "riso": (__import__("copy").deepcopy(self.riso)
                      if getattr(self, "riso", None) is not None else None),
+            "warp": (__import__("copy").deepcopy(self.warp)
+                     if getattr(self, "warp", None) is not None else None),
         }
 
 
@@ -426,7 +431,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "duotone_dark", "duotone_light", "duotone_mid", "posterize",
     "palette_name", "custom_palette", "palette_depth",
     "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
-    "pixel_size", "adjust", "phase", "motif", "ascii", "stencil", "riso", "replace_color",
+    "pixel_size", "adjust", "phase", "motif", "ascii", "stencil", "riso", "warp", "replace_color",
     "grain", "grain_seed", "grain_shadows",
 )
 
@@ -579,6 +584,7 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
         ascii=getattr(s, "ascii", None),
         stencil=getattr(s, "stencil", None),
         riso=getattr(s, "riso", None),
+        warp=getattr(s, "warp", None),
         grain=float(getattr(s, "grain", 0.0) or 0.0),
         grain_seed=int(getattr(s, "grain_seed", 0x7A4B) or 0),
         grain_shadows=float(getattr(s, "grain_shadows", 0.0) or 0.0),

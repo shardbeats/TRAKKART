@@ -370,6 +370,39 @@ def read_riso(win) -> dict | None:
     return None
 
 
+def read_warp(win) -> dict | None:
+    """Reads the WARP-LINES panel config. None if widgets are missing (tests)."""
+    try:
+        from app.warplines import normalize_config
+
+        return normalize_config({
+            "pitch_scale": float(win.sld_warp_pitch.value()) / 100.0,
+            "amp": float(win.sld_warp_amp.value()) / 100.0,
+        })
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def write_warp(win, cfg: dict | None) -> None:
+    """Applies config to the WARP-LINES panel (None = defaults). No signal loops."""
+    try:
+        from app.warplines import WARP_LINES_DEFAULTS, normalize_config
+
+        norm = normalize_config(cfg) if cfg else dict(WARP_LINES_DEFAULTS)
+        try:
+            win.sld_warp_pitch.blockSignals(True)
+            win.sld_warp_pitch.setValue(int(round(float(norm.get("pitch_scale", 1.0)) * 100)))
+        finally:
+            win.sld_warp_pitch.blockSignals(False)
+        try:
+            win.sld_warp_amp.blockSignals(True)
+            win.sld_warp_amp.setValue(int(round(float(norm.get("amp", 0.8)) * 100)))
+        finally:
+            win.sld_warp_amp.blockSignals(False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def write_riso(win, cfg: dict | None) -> None:
     """Applies config to the RISO panel (info-only box: nothing to set)."""
 
@@ -732,6 +765,7 @@ def build_params_dict(win) -> dict:
         "ascii": read_ascii(win),
         "stencil": read_stencil(win),
         "riso": read_riso(win),
+        "warp": read_warp(win),
     })
     return data
 
@@ -779,6 +813,7 @@ def build_params_from_dict(data: dict):
         ascii=data.get("ascii"),
         stencil=data.get("stencil"),
         riso=data.get("riso"),
+        warp=data.get("warp"),
         **kwargs,
     )
 
@@ -851,6 +886,7 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
     write_ascii(win, getattr(p, "ascii", None))
     write_stencil(win, getattr(p, "stencil", None))
     write_riso(win, getattr(p, "riso", None))
+    write_warp(win, getattr(p, "warp", None))
     # Outputs: the preset is the recipe; dialogs apply it per operation.
     win._vector_export = bool(p.vector_export)
     win._vector_cell = int(p.vector_cell)

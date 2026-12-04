@@ -243,7 +243,7 @@ METHODS = (
     "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
     "floyd", "atkinson", "burkes", "sierra", "jjn", "stucki", "stevenson",
     "shiaufan", "filterlite", "sierralite", "sierra3",
-    "ostromoukhov", "dizzy", "stencil", "riso",
+    "ostromoukhov", "dizzy", "stencil", "riso", "warp_lines",
     "hilbert",
     "cmyk", "ascii", "edges",
 )
@@ -320,6 +320,7 @@ def apply_method(
     ascii: dict | None = None,
     stencil: dict | None = None,
     riso: dict | None = None,
+    warp: dict | None = None,
     serpentine: bool = False,
     rosette: str = "standard",
     lpi: int = 0,
@@ -329,7 +330,7 @@ def apply_method(
     grain_seed: int = 0x7A4B,
     grain_shadows: float = 0.0,
 ) -> Image.Image:
-    if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil")):
+    if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil", "warp_lines")):
         # Opt-in wrapper: linearize image + palette + threshold, existing
         # engine with the same args, de-linearize the output.
         # cmyk/ascii/edges excluded (the flag is ignored in them).
@@ -340,7 +341,7 @@ def apply_method(
         res = apply_method(
             lin_img, method=method, palette=lin_pal, threshold=thr_lin,
             pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif,
-            ascii=ascii, stencil=stencil, riso=riso, serpentine=serpentine, rosette=rosette, lpi=lpi,
+            ascii=ascii, stencil=stencil, riso=riso, warp=warp, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
             grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
         )
@@ -384,6 +385,13 @@ def apply_method(
         return riso_render(base, palette=palette, threshold=float(threshold),
                            pixel_size=int(pixel_size), phase=int(phase),
                            config=riso)
+    if method == "warp_lines":
+        from app.warplines import warp_lines_render
+
+        base = apply_adjust(img.convert("RGB"), adjust)
+        return warp_lines_render(base, palette=palette, threshold=float(threshold),
+                                 pixel_size=int(pixel_size), phase=int(phase),
+                                 config=warp)
     if method == "edges":
         return edges_dither(img, palette=palette, threshold=threshold,
                             pixel_size=pixel_size, adjust=adjust, phase=phase)

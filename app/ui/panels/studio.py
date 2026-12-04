@@ -311,6 +311,32 @@ def build_riso_section(win, g) -> None:
     win._riso_box = box
 
 
+def build_warp_lines_section(win, g) -> None:
+    """Warp-lines config box: visible only for method `warp_lines` (like motif).
+
+    pitch_scale (line pitch x100: 25-400, 100 = 4 px per pixel_size)
+    + amp (tone bend x100: 0-200, engine hard-caps at 2.0).
+    """
+    from app.warplines import WARP_LINES_DEFAULTS
+    from app.ui.panels.widgets import labeled_slider
+
+    box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
+    lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
+    lay.setSpacing(4)
+    lay.setContentsMargins(0, 0, 0, 0)
+    hlab(lay, "Warp lines (tone-bent lines):")
+    win.sld_warp_pitch, _ = labeled_slider(win, lay, "Pitch:", 25, 400,
+                                           int(float(WARP_LINES_DEFAULTS["pitch_scale"]) * 100),
+                                           "Line pitch x100 (100 = 4 px per pixel_size)",
+                                           div=100.0)
+    win.sld_warp_amp, _ = labeled_slider(win, lay, "Amp:", 0, 200,
+                                         int(float(WARP_LINES_DEFAULTS["amp"]) * 100),
+                                         "Tone bend x100 (0 = straight, cap 200 = 2.0)",
+                                         div=100.0)
+    g.addWidget(box)
+    win._warp_lines_box = box
+
+
 def build_ascii_section(win, g) -> None:
     """ASCII config box: visible only for method `ascii` (like motif)."""
     from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit

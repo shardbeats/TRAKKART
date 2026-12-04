@@ -128,6 +128,7 @@ class Preset:
     ascii: dict | None = None  # None = ASCII_DEFAULTS; {"charset", columns, gamma, color, ink, bg, dither, invert}
     stencil: dict | None = None  # None = STENCIL_DEFAULTS; {"k" (None = from threshold), "grain"}
     riso: dict | None = None  # None = RISO_DEFAULTS; {"period" (screen cell px), "shift" (misregistration px)}
+    warp: dict | None = None  # None = WARP_LINES_DEFAULTS; {"pitch_scale" (line pitch x), "amp" (bend 0-2)}
     # -- v1.4 signal drift + paste-up --
     drift_pattern: str = "off"  # Signal Drift pattern pre-dither
     drift_amount: float = 0.0  # 0-100, 0 = off
@@ -399,6 +400,7 @@ class Preset:
         m["motif"] = copy.deepcopy(getattr(self, "motif", None))
         m["stencil"] = copy.deepcopy(getattr(self, "stencil", None))
         m["riso"] = copy.deepcopy(getattr(self, "riso", None))
+        m["warp"] = copy.deepcopy(getattr(self, "warp", None))
         m["seeds"] = {
             "grain": int(getattr(self, "grain_seed", 0x7A4B) or 0),
             "dust": int(getattr(self, "dust_seed", 0xD57) or 0),

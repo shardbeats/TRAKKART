@@ -149,6 +149,7 @@ def setup_control_panel(win, panel) -> None:
     P.build_ascii_section(win, dither)
     P.build_stencil_section(win, dither)
     P.build_riso_section(win, dither)
+    P.build_warp_lines_section(win, dither)
 
     color = add_page("COLOR")
     P.build_color_section(win, color)
@@ -406,7 +407,7 @@ def copy_last_error(win) -> None:
 
 
 def sync_motif_visibility(win) -> None:
-    """MOTIF/ASCII/stencil/riso boxes only matter for their method: hide otherwise."""
+    """MOTIF/ASCII/stencil/riso/warp_lines boxes only matter for their method: hide otherwise."""  # noqa: E501
     try:
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
@@ -414,6 +415,7 @@ def sync_motif_visibility(win) -> None:
     boxes = (
         ("_motif_box", "motif"), ("_ascii_box", "ascii"),
         ("_stencil_box", "stencil"), ("_riso_box", "riso"),
+        ("_warp_lines_box", "warp_lines"),
     )
     for attr, want in boxes:
         try:

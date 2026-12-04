@@ -1,4 +1,4 @@
-"""v1.3 Engines III: 40 methods, cmyk/ascii/edges/motif/stencil/riso, black-vector, stepping."""
+"""v1.3 Engines III: 41 methods, cmyk/ascii/edges/motif/stencil/riso/warp_lines, black-vector, stepping."""
 
 from PIL import Image
 
@@ -13,13 +13,14 @@ def _img(size=64):
     return im
 
 
-def test_method_count_40():
+def test_method_count_41():
     from app.dither import METHODS
 
-    assert len(METHODS) == 40
+    assert len(METHODS) == 41
     for m in ("bayer32", "lines", "columns", "diag", "grid",
               "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
-              "cmyk", "ascii", "edges", "stencil", "riso", "ostromoukhov", "dizzy"):
+              "cmyk", "ascii", "edges", "stencil", "riso", "warp_lines",
+              "ostromoukhov", "dizzy"):
         assert m in METHODS
 
 

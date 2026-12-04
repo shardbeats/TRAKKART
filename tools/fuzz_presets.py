@@ -32,7 +32,7 @@ _RENDER_CAPS = {"export_size": 128, "gif_size": 128, "canvas_w": 128,
                 "canvas_h": 128, "gif_frames": 4, "gif_export": False,
                 "vector_export": False}
 
-_SKIP_FIELDS = {"name", "custom_palette", "fx_stack", "motif", "ascii", "stencil", "riso",
+_SKIP_FIELDS = {"name", "custom_palette", "fx_stack", "motif", "ascii", "stencil", "riso", "warp",
                 "gradient_stops"}  # structured blobs: own tests, not scalars
 
 

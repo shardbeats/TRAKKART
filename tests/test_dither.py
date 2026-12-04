@@ -38,7 +38,7 @@ def test_floyd_bw_only_two_colors():
 def test_apply_method_dispatch():
     from app.dither import METHODS
 
-    assert len(METHODS) == 40  # 21 ordered/motif + 13 ED + hilbert + stencil + riso + 3 special
+    assert len(METHODS) == 41  # 21 ordered/motif + 13 ED + hilbert + stencil + riso + warp_lines + 3 special
     for m in METHODS:
         out = apply_method(_img(), method=m, palette=None)
         assert out.size == (64, 64)
@@ -49,7 +49,7 @@ def test_engine_roster_frozen_r14():
     # visible for covers, each engine is eternal test/preset surface).
     # Reopened narrowly in v1.9 (owner nov-2026, research-backed):
     # +ostromoukhov (variable-coefficient ED) +dizzy (blue-noise-like ED)
-    # + serpentine scan toggle. Roster now at 39 (pin above).
+    # + serpentine scan toggle. Roster now at 41 (pin above).
     from app.dither import METHODS
 
     assert sorted(METHODS) == [
@@ -58,7 +58,7 @@ def test_engine_roster_frozen_r14():
         "cmyk", "columns", "cross", "diag", "dizzy", "edges", "filterlite",
         "floyd", "grid", "halftone", "hilbert", "ign", "jjn", "lines",
         "motif", "ostromoukhov", "pattern", "riso", "scan_bayer", "shiaufan", "sierra", "sierra3",
-        "sierralite", "stencil", "stevenson", "stucki", "wave_map", "white_noise",
+        "sierralite", "stencil", "stevenson", "stucki", "warp_lines", "wave_map", "white_noise",
     ]
 
 
@@ -219,8 +219,8 @@ def test_visible_methods_hides_aliases():
     from app.dither import METHOD_ALIASES, METHODS, VISIBLE_METHODS
 
     assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite"}
-    assert len(METHODS) == 40
-    assert len(VISIBLE_METHODS) == 38
+    assert len(METHODS) == 41
+    assert len(VISIBLE_METHODS) == 39
     assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
     assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
 
@@ -439,3 +439,50 @@ def test_riso_box_only_visible_for_riso(window):
     assert not window._riso_box.isHidden()
     assert window.step_method(1) != "riso"  # stepping away hides it again
     assert window._riso_box.isHidden()
+
+
+def _warp_lines_img(size=64):
+    import numpy as np
+
+    x = np.linspace(0, 255, size, dtype=np.float32)
+    lum = np.tile(x, (size, 1))
+    arr = np.stack([lum, lum / 2.0, 255.0 - lum], axis=-1)
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def _warp_lines_pal4():
+    from app.palettes import get_palette
+
+    return list(get_palette("SLIME"))  # 4 inks
+
+
+def test_warp_lines_deterministic():
+    from app.warplines import warp_lines_render
+
+    img, pal = _warp_lines_img(), _warp_lines_pal4()
+    assert warp_lines_render(img, pal).tobytes() == warp_lines_render(img, pal).tobytes()
+
+
+def test_warp_lines_amp_moves_away_from_straight():
+    from app.warplines import warp_lines_render
+
+    img, pal = _warp_lines_img(), _warp_lines_pal4()
+    base = warp_lines_render(img, pal, amp=0.0)
+    bent = warp_lines_render(img, pal, amp=0.8)
+    assert base.tobytes() != bent.tobytes()
+
+
+def test_warp_lines_amp_capped():
+    from app.warplines import warp_lines_render
+
+    img, pal = _warp_lines_img(), _warp_lines_pal4()
+    assert warp_lines_render(img, pal, amp=5.0).tobytes() == warp_lines_render(img, pal, amp=2.0).tobytes()
+
+
+def test_warp_lines_box_only_visible_for_warp_lines(window):
+    window.cmb_method.setCurrentText("bayer8")
+    assert window._warp_lines_box.isHidden()
+    window.cmb_method.setCurrentText("warp_lines")
+    assert not window._warp_lines_box.isHidden()
+    assert window.step_method(1) != "warp_lines"  # stepping away hides it again
+    assert window._warp_lines_box.isHidden()
