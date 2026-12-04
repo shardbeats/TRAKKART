@@ -55,7 +55,7 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   `hold` (frozen P-frame bands) and `tear` (macroblock band rolls).
   Amount 0 = off; Seed re-rolls the damage deterministically (same seed =
   same result, so exports replay); Size scales the feature. They animate
-  in VIDEO and stack in FX STACK like the classic ones, and old presets
+  in video modes and stack in FX STACK like the classic ones, and old presets
   keep rendering identically.
 - **Repeat per leg (MORPH):** each playlist row has a Repeat ×1-8 spin.
   Replaying a leg does not re-pick images; Length and the loop readout

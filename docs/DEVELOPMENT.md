@@ -108,6 +108,17 @@ features/*.feature       :: 61 Gherkin acceptance scenarios (pytest-bdd)
 tools/quality_metrics.py :: 5 quality gates -> data/quality_report.json
 ```
 
+## Vocabulary (preset / recipe / .trakk / MOTION)
+
+- `preset`: a saved JSON (bundled or user). The 13 bundled ones are the
+  `factory presets` and are never overwritten.
+- `recipe`: the live working values in the window (preset fields plus
+  session-only state: envelopes, morph-chain, clip reference).
+- `.trakk`: the offline project bundle (image + full recipe + session).
+- `MOTION panel`: the UI accordion page (it owns the video preview).
+  Docs must never call it the VIDEO panel; `VIDEO_*` code identifiers
+  (`VIDEO_DEFAULT_SIZE`, `build_video_section`) stay as they are.
+
 ## Presets — schema chain
 
 - `SCHEMA_VERSION` lives in `app/preset_schema.py` (re-exported by `app/presets.py`; currently `2`); the chain
