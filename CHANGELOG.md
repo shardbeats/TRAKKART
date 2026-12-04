@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Botón `Motors…` retirado del panel DITHER (las flechas ◀ ▶ bastan; la rejilla sigue en View → Motors grid…).
 - Tamaño de export siempre del canvas vivo (fix dic-2026): el diálogo y el
   quick export usaban el `size` guardado en prefs, así que tras un export
   Spotify (1024) el canvas Social 1080 seguía exportando 1024×1024. Ahora

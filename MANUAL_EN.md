@@ -21,7 +21,7 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 
 1. **Open an image:** File → Open (Ctrl+O), drag it onto the window, or
    paste it (Ctrl+V). Folders work too (see Batch).
-2. **Pick a method:** the ◀ ▶ buttons cycle through 38 dithering methods (`Motors…` next to them — or View → Motors grid… — shows your image in all 38; a click applies one without closing).
+2. **Pick a method:** the ◀ ▶ buttons cycle through 38 dithering methods (View → Motors grid… shows your image in all 38; a click applies one without closing).
 3. **Adjust color:** SOURCE extracts the palette from your image, Depth limits
    tones, the dice (🎲) reshuffle without losing the good stuff (locks 🔒).
 4. **Animate (optional):** MOTION previews (one source at a time); GIF exports at
@@ -382,7 +382,7 @@ labels are bound to their control (screen reader announces
 name + help); status and errors expose an accessible description.
 
 All symbol-only buttons (◀ ▶ ▲ ▼ 🎲 🔀 🔓/🔒 X) announce their action and the method-row tab order is pinned
-(previous → method → next → Motors…); HiDPI zoom
+(previous → method → next); HiDPI zoom
 verified without code (DPR fallback in `pil_to_pixmap` + Qt6 widget auto-scaling).
 
 **Reduced motion:** with `TRAKKART_REDUCED_MOTION=1` the debounce

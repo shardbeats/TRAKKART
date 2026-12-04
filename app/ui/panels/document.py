@@ -101,16 +101,11 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     win.btn_method_next.setAccessibleDescription("Next method (Alt+Right)")
     win.btn_method_next.clicked.connect(lambda: win.step_method(1))
     row.addWidget(win.btn_method_next)
-    win.btn_motors = QPushButton("Motors…")
-    win.btn_motors.setToolTip("Compare all 38 dither engines on this image (grid)")
-    win.btn_motors.clicked.connect(lambda: win.open_motors_grid())
-    row.addWidget(win.btn_motors)
     g.addLayout(row)
-    # After installing the layout (all 4 already share toplevel; before
-    # reparent Qt drops the links): pinned tab prev->combo->next->motors.
+    # After installing the layout (all 3 already share toplevel; before
+    # reparent Qt drops the links): pinned tab prev->combo->next.
     QWidget.setTabOrder(win.btn_method_prev, win.cmb_method)
     QWidget.setTabOrder(win.cmb_method, win.btn_method_next)
-    QWidget.setTabOrder(win.btn_method_next, win.btn_motors)
     win.chk_serpentine = QCheckBox("Serpentine")
     win.chk_serpentine.setToolTip("Error-diffusion only: alternate scan direction per row (less directional streaks)")
     win.chk_serpentine.toggled.connect(lambda _: win._schedule_refresh())

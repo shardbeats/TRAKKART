@@ -267,4 +267,4 @@ def test_method_row_tab_order(window):
     QTest.keyClick(window.cmb_method, Qt.Key_Tab)
     assert QApplication.focusWidget() is window.btn_method_next
     QTest.keyClick(window.btn_method_next, Qt.Key_Tab)
-    assert QApplication.focusWidget() is window.btn_motors
+    assert QApplication.focusWidget() is window.chk_serpentine
