@@ -593,7 +593,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments
 ## LIQUID effects (v2.16, E1: warp)
 
 ```
-.venv\Scripts\python.exe -m pytest tests/test_liquid_warp.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python.exe -m pytest tests/test_liquid.py -q -p no:cacheprovider --no-cov
 ```
 
 - Warp off (0px) = byte-identical render; on = displaces with the seeded
