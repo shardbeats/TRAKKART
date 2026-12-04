@@ -59,7 +59,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_reference_hashes.py -q -s -
 
 38 hashes (`METHODS` sin hardcodear, 32px + `SLIME`, `serpentine=False`) en `tests/reference_hashes.json`: sin `BLESS` compara y falla listando motores (nunca regenera en silencio); con `BLESS=1` (+ `-s` para ver el diff impreso) re-bendice a decisión humana. Es `not slow`: corre dentro de la puerta (`pytest tests -m 'not slow'`). Re-bendice tras cambio intencional de píxeles o upgrade de Pillow/numpy, mirando el diff antes de commitear el JSON.
 
-Puerta luz lineal (P10, opt-in): ON cambia los píxeles ED/ordered/hilbert (gradiente floyd lineal ≠ gamma, ambos válidos); OFF es byte-idéntico (hashes de arriba verdes sin re-bless). Pines en `tests/test_linear_light.py` (EOTF roundtrip, ON-difiere, OFF-idéntico, specials ignoran el flag).
+Puerta luz lineal (P10, opt-in): ON cambia los píxeles ED/ordered/hilbert (gradiente floyd lineal ≠ gamma, ambos válidos); OFF es byte-idéntico (hashes de arriba verdes sin re-bless). Pines en `tests/test_engines.py` (EOTF roundtrip, ON-difiere, OFF-idéntico, specials ignoran el flag).
 
 Puerta sRGB ICC (P11, opt-in): OFF es byte-idéntico (sin flag == `icc=False` en PNG/JPG/WebP/TIFF); ON embebe el blob sRGB (`info["icc_profile"]` releído del fichero, igual al generado). Pines en `tests/test_export_icc.py` (blob válido, OFF-idéntico, ON-embebe PNG/JPG) + `tests/test_export.py` (roundtrip `ExportOptions.icc`, prefs mirror-DPI, checkbox del diálogo).
 
@@ -561,7 +561,7 @@ event-loop waits), Gherkin 52.
 
 ## v1.7 datamosh codec + segments + export hygiene
 ```
-C:\venvs\dev\Scripts\python.exe -m pytest tests/test_mosh.py tests/test_segments.py tests/test_export_hygiene.py tests/test_v17_release.py -q -p no:cacheprovider --no-cov
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_motion.py tests/test_export.py tests/test_v17_release.py -q -p no:cacheprovider --no-cov
 ```
 
 - 10 flavors (`MOSH_MODES`): 7 classic + `bleed`/`hold`/`tear`. Same rules
