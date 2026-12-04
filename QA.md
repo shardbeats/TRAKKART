@@ -362,7 +362,7 @@ dialog (900f plan once for GIF+WebP) and `_estimate_bytes`
 ## Ink separations (R9)
 
 ```
-.venv\Scripts\python -m pytest tests/test_separations.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python -m pytest tests/test_export_sizes.py -q -p no:cacheprovider --no-cov
 ```
 
 `app/separations.py`: nearest-color plates (L, black ink on
