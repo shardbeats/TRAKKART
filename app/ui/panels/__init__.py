@@ -29,6 +29,7 @@ from app.ui.panels.studio import (
     build_motif_section,
     build_ascii_section,
     build_stencil_section,
+    build_riso_section,
 )
 from app.ui.panels.animate import build_video_section
 from app.ui.panels.liquid import build_liquid_section
@@ -58,6 +59,7 @@ __all__ = [
     "build_motif_section",
     "build_ascii_section",
     "build_stencil_section",
+    "build_riso_section",
     "build_fx_stack_section",
     "build_mosh_section",
     "build_drift_section",

@@ -365,6 +365,15 @@ def write_stencil(win, cfg: dict | None) -> None:
         pass
 
 
+def read_riso(win) -> dict | None:
+    """Reads the RISO panel config. None = engine defaults (no knobs yet)."""
+    return None
+
+
+def write_riso(win, cfg: dict | None) -> None:
+    """Applies config to the RISO panel (info-only box: nothing to set)."""
+
+
 def doc_size(win) -> int:
     """Long side (compat: prefs, batch legacy, GIF)."""
     w, h = doc_dims(win)
@@ -722,6 +731,7 @@ def build_params_dict(win) -> dict:
         "motif": read_motif(win),
         "ascii": read_ascii(win),
         "stencil": read_stencil(win),
+        "riso": read_riso(win),
     })
     return data
 
@@ -768,6 +778,7 @@ def build_params_from_dict(data: dict):
         motif=data.get("motif"),
         ascii=data.get("ascii"),
         stencil=data.get("stencil"),
+        riso=data.get("riso"),
         **kwargs,
     )
 
@@ -839,6 +850,7 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
     write_motif(win, getattr(p, "motif", None))
     write_ascii(win, getattr(p, "ascii", None))
     write_stencil(win, getattr(p, "stencil", None))
+    write_riso(win, getattr(p, "riso", None))
     # Outputs: the preset is the recipe; dialogs apply it per operation.
     win._vector_export = bool(p.vector_export)
     win._vector_cell = int(p.vector_cell)

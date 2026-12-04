@@ -84,10 +84,10 @@ Manual bump per release (1.6.0 → 1.7.0 ...), files to touch:
 main.py                  :: entry
 app/__init__.py          :: version
 app/cli.py               :: headless --cli (no Qt): preset over file/folder, exit 0/1/2
-app/dither.py :: 21 ordered + 13 ED + hilbert + cmyk/ascii/edges/motif (38 methods)
+app/dither.py :: 22 ordered + 13 ED + hilbert + cmyk/ascii/edges/riso (40 total, 38 visible: shiaufan/sierra are aliases)
 app/gpu.py :: offscreen GPU dither backend (moderngl): supports() gate + render_proxy_kwargs (CPU grade, GPU ordered/cmyk/edges dither, CPU brand/stack) + render_full_kwargs (doc-size Full stills, display-only) + CPU fallback
 app/gpu_shaders.py :: VERT_330 + DITHER_330 (procedural ordered maps + baked-mask LUTs + cmyk/edges + nearest-palette)
-app/kernels.py           :: COEFFS (11 kernels) + diffuse_* (numpy/numba) + Hilbert order/diffusion
+app/kernels.py           :: COEFFS (13 kernels) + diffuse_* (numpy/numba) + Hilbert order/diffusion
 app/ordered_maps.py      :: ordered threshold maps
 app/accelerate.py        :: optional njit + fallback (bit-identical parity)
 app/canvas.py            :: ratios + free Custom WxH + cover/contain/stretch/blur (crop_box_for delegates)

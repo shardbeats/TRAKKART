@@ -243,7 +243,7 @@ METHODS = (
     "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
     "floyd", "atkinson", "burkes", "sierra", "jjn", "stucki", "stevenson",
     "shiaufan", "filterlite", "sierralite", "sierra3",
-    "ostromoukhov", "dizzy", "stencil",
+    "ostromoukhov", "dizzy", "stencil", "riso",
     "hilbert",
     "cmyk", "ascii", "edges",
 )
@@ -319,6 +319,7 @@ def apply_method(
     motif: dict | None = None,
     ascii: dict | None = None,
     stencil: dict | None = None,
+    riso: dict | None = None,
     serpentine: bool = False,
     rosette: str = "standard",
     lpi: int = 0,
@@ -339,7 +340,7 @@ def apply_method(
         res = apply_method(
             lin_img, method=method, palette=lin_pal, threshold=thr_lin,
             pixel_size=pixel_size, adjust=adjust, phase=phase, motif=motif,
-            ascii=ascii, stencil=stencil, serpentine=serpentine, rosette=rosette, lpi=lpi,
+            ascii=ascii, stencil=stencil, riso=riso, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
             grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
         )
@@ -376,6 +377,13 @@ def apply_method(
         return stencil_render(base, palette=palette, threshold=float(threshold),
                               pixel_size=int(pixel_size), phase=int(phase),
                               config=stencil)
+    if method == "riso":
+        from app.riso import riso_render
+
+        base = apply_adjust(img.convert("RGB"), adjust)
+        return riso_render(base, palette=palette, threshold=float(threshold),
+                           pixel_size=int(pixel_size), phase=int(phase),
+                           config=riso)
     if method == "edges":
         return edges_dither(img, palette=palette, threshold=threshold,
                             pixel_size=pixel_size, adjust=adjust, phase=phase)

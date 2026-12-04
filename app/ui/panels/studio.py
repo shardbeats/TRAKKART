@@ -290,6 +290,27 @@ def build_stencil_section(win, g) -> None:
     win._stencil_box = box
 
 
+def build_riso_section(win, g) -> None:
+    """Riso info box: visible only for method `riso` (like motif).
+
+    The engine has no panel knobs yet (RISO_DEFAULTS apply); the box
+    states the ink contract: needs >= 2 inks, else a BW fallback.
+    """
+    from PySide6.QtWidgets import QLabel
+
+    box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
+    lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
+    lay.setSpacing(4)
+    lay.setContentsMargins(0, 0, 0, 0)
+    hlab(lay, "Riso (overprint, misregistered inks):")
+    lbl = QLabel("Paper = lightest ink + up to 3 overprints. Needs \u22652 inks, else BW.")
+    lbl.setWordWrap(True)
+    lbl.setObjectName("subtitleLabel")
+    lay.addWidget(lbl)
+    g.addWidget(box)
+    win._riso_box = box
+
+
 def build_ascii_section(win, g) -> None:
     """ASCII config box: visible only for method `ascii` (like motif)."""
     from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit

@@ -148,6 +148,7 @@ def setup_control_panel(win, panel) -> None:
     P.build_motif_section(win, dither)
     P.build_ascii_section(win, dither)
     P.build_stencil_section(win, dither)
+    P.build_riso_section(win, dither)
 
     color = add_page("COLOR")
     P.build_color_section(win, color)
@@ -405,13 +406,15 @@ def copy_last_error(win) -> None:
 
 
 def sync_motif_visibility(win) -> None:
-    """MOTIF/ASCII boxes only matter for their method: hide otherwise."""
+    """MOTIF/ASCII/stencil/riso boxes only matter for their method: hide otherwise."""
     try:
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
         return
-    boxes = (("_motif_box", "motif"), ("_ascii_box", "ascii"),
-             ("_stencil_box", "stencil"))
+    boxes = (
+        ("_motif_box", "motif"), ("_ascii_box", "ascii"),
+        ("_stencil_box", "stencil"), ("_riso_box", "riso"),
+    )
     for attr, want in boxes:
         try:
             getattr(win, attr).setVisible(method == want)
