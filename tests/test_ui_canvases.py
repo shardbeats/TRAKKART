@@ -136,7 +136,7 @@ class _ParamsWin:
                 "sld_warp_scale", "sld_warp_rise", "sld_warp_drift",
                 "sld_warp_twist", "sld_goo", "sld_goo_thresh", "sld_caustic",
                 "sld_caustic_scale", "sld_glow", "sld_grain", "sld_grain_shadows",
-                "sld_vig",
+                "sld_detail", "sld_vig",
                 "sld_motion", "sld_duo_mid", "sld_split", "sld_fade",
                 "sld_dust", "sld_chroma", "sld_mosh", "sld_mosh_size",
                 "sld_jpeg", "sld_postblur", "sld_drift", "sld_drift_speed",

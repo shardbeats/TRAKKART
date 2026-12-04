@@ -120,6 +120,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("grain", "float", ("range", 0.0, 100.0)),
     _Field("grain_seed", "int", ("range", 0, 999999)),
     _Field("grain_shadows", "float", ("range", -1.0, 1.0)),
+    _Field("detail", "float", ("range", 0.0, 2.0)),
     _Field("vignette", "float", ("range", 0.0, 100.0)),
     _Field("scanlines", "int", ("oneof", (0, 2, 3, 4, 6, 8))),
     _Field("replace_color", "str", ("hex",)),
@@ -285,6 +286,8 @@ def _field_default(name: str):
 #    later tasks extend 3 with one migration line each (never touch 0->1->2).
 #    stencil (Task 9): Preset.stencil dict | None, missing key -> None
 #    (stack-kind passthrough, no coercion).
+#    detail (Task 12): Preset.detail float 0-2, missing key -> 0.0
+#    (luma-unsharp pre-dither, 0 = off = legacy bytes).
 #    riso (Task 10): Preset.riso dict | None, missing key -> None
 #    (stack-kind passthrough, no coercion).
 #    warp (Task 11): Preset.warp dict | None, missing key -> None

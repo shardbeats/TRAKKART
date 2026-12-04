@@ -225,6 +225,10 @@ def build_pixel_section(win, g: QVBoxLayout) -> None:
         "Tone-weighted grain -100..100% (shadows <-> lights); needs Grain > 0",
         unit="%")
     win.sld_grain_shadows.setEnabled(False)
+    win.sld_detail, _ = labeled_slider(
+        win, g, "Detail:", 0, 200, 0,
+        "Luma-unsharp pre-dither 0-200% (0 = off)",
+        div=100.0, unit="×")
 
 
 def build_color_section(win, g: QVBoxLayout) -> None:

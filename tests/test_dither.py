@@ -486,3 +486,35 @@ def test_warp_lines_box_only_visible_for_warp_lines(window):
     assert not window._warp_lines_box.isHidden()
     assert window.step_method(1) != "warp_lines"  # stepping away hides it again
     assert window._warp_lines_box.isHidden()
+
+
+def test_detail_zero_is_legacy():
+    assert apply_method(_img(), method="stucki", detail=0.0).tobytes() == apply_method(_img(), method="stucki").tobytes()
+
+
+def _detail_edge_img(size=64):
+    import numpy as np
+
+    # Soft step edge: the unsharp mask bites at the transition.
+    x = np.linspace(0, 255, size, dtype=np.float32)
+    edge = 255.0 / (1.0 + np.exp(-(x - size / 2.0) / 2.0))
+    lum = np.tile(edge, (size, 1))
+    arr = np.stack([lum, lum, lum], axis=-1)
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), mode="RGB")
+
+
+def _highfreq_energy(out: Image.Image) -> float:
+    import numpy as np
+
+    lum = np.asarray(out.convert("L"), dtype=np.float32)
+    dx = np.diff(lum, axis=1)
+    dy = np.diff(lum, axis=0)
+    return float((dx ** 2).mean() + (dy ** 2).mean())
+
+
+def test_detail_raises_highfreq():
+    img = _detail_edge_img()
+    base = apply_method(img, method="stucki", detail=0.0)
+    sharp = apply_method(img, method="stucki", detail=1.0)
+    assert sharp.tobytes() != base.tobytes()
+    assert _highfreq_energy(sharp) > _highfreq_energy(base)

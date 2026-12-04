@@ -609,6 +609,7 @@ BINDINGS: tuple = (
     ("grain",) + _slider("sld_grain"),
     ("grain_seed",) + _spin("spn_grain_seed"),
     ("grain_shadows", _grain_shadows_get, _grain_shadows_set),
+    ("detail",) + _slider("sld_detail", 100.0),
     ("vignette",) + _slider("sld_vig"),
     ("scanlines", _scan_get, _scan_set),
     ("replace_color", _brand_get, _brand_set),

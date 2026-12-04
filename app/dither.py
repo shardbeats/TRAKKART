@@ -288,6 +288,27 @@ def predither_grain_active(grain: float, grain_shadows: float) -> bool:
         return False
 
 
+def _detail_unsharp(base: Image.Image, amount: float, pixel_size: int) -> Image.Image:
+    """Luma unsharp mask (detail): mask = L - blur(L), added equally to RGB.
+
+    The repo has no shared blur helper (warplines notes the same), so the
+    small-radius luma blur uses Pillow GaussianBlur inline (sigma follows
+    the dither cell: detail sharpens per-cell edges at any pixel_size).
+    """
+    from PIL import ImageFilter
+
+    sigma = 0.8 + 0.6 * max(1, int(pixel_size or 1))
+    arr = np.asarray(base.convert("RGB"), dtype=np.float32)
+    lum = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+    blurred = np.asarray(
+        Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8), mode="L").filter(
+            ImageFilter.GaussianBlur(radius=float(sigma))),
+        dtype=np.float32)
+    mask = lum - blurred
+    return Image.fromarray(
+        np.clip(arr + float(amount) * mask[..., None], 0, 255).astype(np.uint8))
+
+
 def _tone_weighted_grain(base: Image.Image, amount: float, seed: int,
                          shadows: float) -> Image.Image:
     """Pre-dither grain with tone weighting (`grain_shadows`).
@@ -329,6 +350,7 @@ def apply_method(
     grain: float = 0.0,
     grain_seed: int = 0x7A4B,
     grain_shadows: float = 0.0,
+    detail: float = 0.0,
 ) -> Image.Image:
     if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil", "warp_lines")):
         # Opt-in wrapper: linearize image + palette + threshold, existing
@@ -344,8 +366,16 @@ def apply_method(
             ascii=ascii, stencil=stencil, riso=riso, warp=warp, serpentine=serpentine, rosette=rosette, lpi=lpi,
             dpi=dpi, linear_light=False,
             grain=grain, grain_seed=grain_seed, grain_shadows=grain_shadows,
+            detail=detail,
         )
         return _delinearize_image(res)
+    if float(detail or 0.0) > 0:
+        # Detail luma-unsharp on the adjusted canvas, before the grain
+        # block below and every engine: equal RGB add, final clip.
+        # 0.0 skips the block entirely (legacy bytes, no blur cost).
+        img = _detail_unsharp(apply_adjust(img.convert("RGB"), adjust),
+                              float(detail), pixel_size)
+        adjust = None
     if predither_grain_active(grain, grain_shadows):
         # Pre-dither tone-weighted grain on the adjusted canvas (single
         # application point for every engine: adjust runs once here, the
