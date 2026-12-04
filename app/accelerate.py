@@ -59,62 +59,69 @@ def _varc_scale(old: float) -> float:
     return 1.0 - 0.35 * mid
 
 
-def _ed_bw_impl(lum, dys, dxs, wts, threshold, serp, varc, ign_amp):
-    """B&W diffusion over float32 in-place. Returns uint8 0/255."""
-    h, w = lum.shape
+def _ed_core_impl(img, pal, dys, dxs, wts, threshold, serp, varc, ign_amp):
+    """Unified data-driven error-diffusion core (one njit unit).
+
+    Single signature by construction: img is always 3D float32
+    ((h, w, 1) gray for B&W, (h, w, 3) for palette) and pal is always
+    2D float32 (empty sentinel for B&W). An empty pal selects the
+    threshold path; otherwise the nearest-palette path. Per-pixel
+    arithmetic matches the former twin impls exactly (IGN hash and
+    variable-coefficient scaling inlined: njit cannot call
+    module-level helpers) -> bit-identical output. Wrappers convert
+    coeffs via coeffs_to_arrays and enforce float32 contiguous
+    boundaries. NO fastmath/parallel/prange (order-of-summation changes).
+    """
+    h = img.shape[0]
+    w = img.shape[1]
     n = dys.shape[0]
-    for y in range(h):
-        odd = serp and (y & 1)
-        for xi in range(w):
-            x = (w - 1 - xi) if odd else xi
-            old = np.float64(lum[y, x])
-            t = threshold
-            if ign_amp:
-                # IGN hash inlined (njit cannot call module-level helpers).
-                _d = float(x) * 0.06711056 + float(y) * 0.00583715
-                _f = _d - np.floor(_d)
-                _v = 52.9829189 * _f
-                t = threshold + ign_amp * ((_v - np.floor(_v)) - 0.5)
-            new = 255.0 if old > t else 0.0
-            lum[y, x] = new
-            err = old - new
-            if varc and err:
-                # Variable-coefficient scaling inlined (same reason).
-                _g = old / 255.0
-                if _g < 0.0:
-                    _g = 0.0
-                elif _g > 1.0:
-                    _g = 1.0
-                err = err * (1.0 - 0.35 * (1.0 - abs(2.0 * _g - 1.0)))
-            for k in range(n):
-                dx = dxs[k]
-                if odd:
-                    dx = -dx
-                nx = x + dx
-                ny = y + dys[k]
-                if 0 <= nx < w and ny < h:
-                    # Emulate numpy: float32 += python-float (f64 product, f32 add)
-                    lum[ny, nx] = np.float32(lum[ny, nx] + np.float32(err * wts[k]))
-    out = np.empty((h, w), dtype=np.uint8)
-    for y in range(h):
-        for x in range(w):
-            v = lum[y, x]
-            out[y, x] = 255 if v > 254.5 else (0 if v < 0.5 else np.uint8(v + 0.5))
-    return out
-
-
-def _ed_color_impl(arr, pal, dys, dxs, wts, serp, varc, ign_amp):
-    """Palette diffusion over float32 in-place. Returns uint8 RGB."""
-    h, w, _ = arr.shape
+    if pal.shape[0] == 0:
+        for y in range(h):
+            odd = serp and (y & 1)
+            for xi in range(w):
+                x = (w - 1 - xi) if odd else xi
+                old = np.float64(img[y, x, 0])
+                t = threshold
+                if ign_amp:
+                    # IGN hash inlined (njit cannot call module-level helpers).
+                    _d = float(x) * 0.06711056 + float(y) * 0.00583715
+                    _f = _d - np.floor(_d)
+                    _v = 52.9829189 * _f
+                    t = threshold + ign_amp * ((_v - np.floor(_v)) - 0.5)
+                new = 255.0 if old > t else 0.0
+                img[y, x, 0] = new
+                err = old - new
+                if varc and err:
+                    # Variable-coefficient scaling inlined (same reason).
+                    _g = old / 255.0
+                    if _g < 0.0:
+                        _g = 0.0
+                    elif _g > 1.0:
+                        _g = 1.0
+                    err = err * (1.0 - 0.35 * (1.0 - abs(2.0 * _g - 1.0)))
+                for k in range(n):
+                    dx = dxs[k]
+                    if odd:
+                        dx = -dx
+                    nx = x + dx
+                    ny = y + dys[k]
+                    if 0 <= nx < w and ny < h:
+                        # Emulate numpy: float32 += python-float (f64 product, f32 add)
+                        img[ny, nx, 0] = np.float32(img[ny, nx, 0] + np.float32(err * wts[k]))
+        out = np.empty((h, w, 1), dtype=np.uint8)
+        for y in range(h):
+            for x in range(w):
+                v = img[y, x, 0]
+                out[y, x, 0] = 255 if v > 254.5 else (0 if v < 0.5 else np.uint8(v + 0.5))
+        return out
     p = pal.shape[0]
-    n = dys.shape[0]
     for y in range(h):
         odd = serp and (y & 1)
         for xi in range(w):
             x = (w - 1 - xi) if odd else xi
-            r0 = np.float64(arr[y, x, 0])
-            g0 = np.float64(arr[y, x, 1])
-            b0 = np.float64(arr[y, x, 2])
+            r0 = np.float64(img[y, x, 0])
+            g0 = np.float64(img[y, x, 1])
+            b0 = np.float64(img[y, x, 2])
             if ign_amp:
                 # IGN hash inlined (njit cannot call module-level helpers).
                 _d = float(x) * 0.06711056 + float(y) * 0.00583715
@@ -137,9 +144,9 @@ def _ed_color_impl(arr, pal, dys, dxs, wts, serp, varc, ign_amp):
             nr = np.float64(pal[best, 0])
             ng = np.float64(pal[best, 1])
             nb = np.float64(pal[best, 2])
-            arr[y, x, 0] = nr
-            arr[y, x, 1] = ng
-            arr[y, x, 2] = nb
+            img[y, x, 0] = nr
+            img[y, x, 1] = ng
+            img[y, x, 2] = nb
             er = r0 - nr
             eg = g0 - ng
             eb = b0 - nb
@@ -161,14 +168,14 @@ def _ed_color_impl(arr, pal, dys, dxs, wts, serp, varc, ign_amp):
                 nx = x + dx
                 ny = y + dys[k]
                 if 0 <= nx < w and ny < h:
-                    arr[ny, nx, 0] = np.float32(arr[ny, nx, 0] + np.float32(er * wts[k]))
-                    arr[ny, nx, 1] = np.float32(arr[ny, nx, 1] + np.float32(eg * wts[k]))
-                    arr[ny, nx, 2] = np.float32(arr[ny, nx, 2] + np.float32(eb * wts[k]))
+                    img[ny, nx, 0] = np.float32(img[ny, nx, 0] + np.float32(er * wts[k]))
+                    img[ny, nx, 1] = np.float32(img[ny, nx, 1] + np.float32(eg * wts[k]))
+                    img[ny, nx, 2] = np.float32(img[ny, nx, 2] + np.float32(eb * wts[k]))
     out = np.empty((h, w, 3), dtype=np.uint8)
     for y in range(h):
         for x in range(w):
             for c in range(3):
-                v = arr[y, x, c]
+                v = img[y, x, c]
                 out[y, x, c] = 255 if v > 254.5 else (0 if v < 0.5 else np.uint8(v + 0.5))
     return out
 
@@ -263,7 +270,12 @@ def _hue_impl(src, shift):
     return out
 
 
-_IMPLS = {"bw": _ed_bw_impl, "color": _ed_color_impl, "hue": _hue_impl}
+_IMPLS = {"ed": _ed_core_impl, "hue": _hue_impl}
+
+# Empty-palette sentinel selecting the B&W threshold path in _ed_core_impl.
+# Single njit signature needs a 2D float32 pal on every call (numba cannot
+# type an Optional/None branch), so ed_bw passes this instead of None.
+_EMPTY_PAL = np.empty((0, 3), dtype=np.float32)
 
 
 def _dispatch(name: str, args: tuple):
@@ -284,14 +296,19 @@ def _dispatch(name: str, args: tuple):
 
 def ed_bw(lum, dys, dxs, wts, threshold, serp=0, varc=0, ign_amp=0.0):
     """B&W diffusion entry point (numba when present, else pure python)."""
-    return _dispatch("bw", (lum, dys, dxs, wts, threshold,
-                            int(serp), int(varc), float(ign_amp)))
+    lum = np.ascontiguousarray(lum, dtype=np.float32)
+    h, w = lum.shape
+    out = _dispatch("ed", (lum.reshape((h, w, 1)), _EMPTY_PAL, dys, dxs, wts,
+                           float(threshold), int(serp), int(varc), float(ign_amp)))
+    return out.reshape((h, w))
 
 
 def ed_color(arr, pal, dys, dxs, wts, serp=0, varc=0, ign_amp=0.0):
     """Palette diffusion entry point (numba when present, else pure python)."""
-    return _dispatch("color", (arr, pal, dys, dxs, wts,
-                               int(serp), int(varc), float(ign_amp)))
+    arr = np.ascontiguousarray(arr, dtype=np.float32)
+    pal = np.ascontiguousarray(pal, dtype=np.float32)
+    return _dispatch("ed", (arr, pal, dys, dxs, wts, 0.0,
+                            int(serp), int(varc), float(ign_amp)))
 
 
 def coeffs_to_arrays(coeffs: list[tuple[int, int, float]]):

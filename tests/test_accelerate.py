@@ -127,7 +127,7 @@ def test_warmup_precompiles_all_kernels():
 
     acc._compiled.clear()
     assert acc.warmup() is None
-    assert set(acc._compiled) >= {"bw", "color", "hue"}
+    assert set(acc._compiled) >= {"ed", "hue"}
 
 
 def test_start_warmup_thread_runs_once():
