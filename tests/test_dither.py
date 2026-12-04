@@ -2,6 +2,7 @@ import pytest
 from PIL import Image
 
 from app.dither import apply_method, floyd_steinberg, ordered_bayer
+from app.ordered_maps import BAYER_4X4, _tile_matrix
 from app.palettes import get_palette
 
 
@@ -543,3 +544,16 @@ def test_detail_raises_highfreq():
     sharp = apply_method(img, method="stucki", detail=1.0)
     assert sharp.tobytes() != base.tobytes()
     assert _highfreq_energy(sharp) > _highfreq_energy(base)
+
+
+def test_apply_method_unknown_falls_back_to_bayer4():
+    # (moved from test_dither_extra.py, audit dic-2026: único pin del fallback)
+    out = apply_method(_img(), method="no-such", palette=None)
+    ref = apply_method(_img(), method="bayer4", palette=None)
+    assert list(out.get_flattened_data()) == list(ref.get_flattened_data())
+
+
+def test_tile_matrix_non_multiple():
+    # (moved from test_dither_extra.py, audit dic-2026: único unit de _tile_matrix)
+    t = _tile_matrix(BAYER_4X4, 6, 10)
+    assert t.shape == (6, 10)
