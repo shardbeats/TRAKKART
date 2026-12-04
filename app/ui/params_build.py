@@ -771,6 +771,11 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
     from app.ui.panels.document import set_method_combo
 
     set_method_combo(win, getattr(p, "method", "bayer4"))
+    # Explicit recipe load: the manual serpentine touch belonged to the
+    # previous recipe (E2 reviewer note). The preset above applied its own
+    # serpentine value, so clear the flag and let later method steps
+    # re-default from SERP_DEFAULT_ON again.
+    win._serp_touched = False
     # Crop vars (no direct widget).
     win.crop_fx = float(p.focus_x)
     win.crop_fy = float(p.focus_y)

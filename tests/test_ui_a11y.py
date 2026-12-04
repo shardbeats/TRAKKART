@@ -282,3 +282,53 @@ def test_serpentine_defaults_to_ed(window):
     window.chk_serpentine.setChecked(False)  # user touches
     window.cmb_method.setCurrentText("jjn")
     assert window.chk_serpentine.isChecked() is False  # not fought
+
+
+def test_serpentine_default_on_set_matches_e2(window):
+    # E2 (docs/research/dither-e2-serpentine.md): the pre-registered 70%
+    # rule added no winner, so only the Task 2 floyd default survives.
+    from app.dither import SERP_DEFAULT_ON
+
+    assert SERP_DEFAULT_ON == frozenset({"floyd"})
+    for method in sorted(SERP_DEFAULT_ON):
+        window._serp_touched = False
+        window.cmb_method.setCurrentText("bayer8")
+        window.cmb_method.setCurrentText(method)
+        assert window.chk_serpentine.isChecked() is True
+
+
+def test_serpentine_defaults_off_for_e2_non_winners(window):
+    # E2 kept every other visible ED engine OFF by default (atkinson,
+    # jjn, ostromoukhov, ...): stepping to them must not check the box.
+    from app.dither import SERP_DEFAULT_ON, VISIBLE_METHODS
+    from app.kernels import ED_METHODS
+
+    others = [m for m in ED_METHODS
+              if m in VISIBLE_METHODS and m not in SERP_DEFAULT_ON]
+    assert set(others) >= {"atkinson", "jjn", "ostromoukhov"}
+    for method in others:
+        window._serp_touched = False
+        window.cmb_method.setCurrentText("floyd")
+        window.cmb_method.setCurrentText(method)
+        assert window.chk_serpentine.isChecked() is False
+
+
+def test_recipe_load_resets_serpentine_touch(window):
+    # E2 reviewer note: an explicit recipe load clears the manual touch,
+    # so later method steps re-default instead of replaying stale intent.
+    from app.presets import Preset
+
+    # Step away first: the startup recipe already sits on floyd, so a lone
+    # setCurrentText("floyd") would not fire (same pattern as
+    # test_serpentine_defaults_to_ed above).
+    window.cmb_method.setCurrentText("bayer8")
+    window.cmb_method.setCurrentText("floyd")
+    assert window.chk_serpentine.isChecked() is True
+    window.chk_serpentine.setChecked(False)  # user touches
+    assert window._serp_touched is True
+    preset = Preset(name="t", method="bayer8", serpentine=False)
+    window._apply_preset_obj(preset, name="t")
+    assert window._serp_touched is False
+    assert window.chk_serpentine.isChecked() is False
+    window.cmb_method.setCurrentText("floyd")
+    assert window.chk_serpentine.isChecked() is True  # defaults again

@@ -171,7 +171,7 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
     g.addLayout(prow)
 
     def _sync_serp(_=None):
-        from app.kernels import ED_METHODS
+        from app.dither import SERP_DEFAULT_ON
         from app.ui import params_controller as _par
 
         _par.sync_method_widgets(win)
@@ -183,7 +183,7 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
             return
         win.chk_serpentine.blockSignals(True)
         try:
-            win.chk_serpentine.setChecked(method in ED_METHODS)
+            win.chk_serpentine.setChecked(method in SERP_DEFAULT_ON)
         finally:
             win.chk_serpentine.blockSignals(False)
     win.cmb_method.currentTextChanged.connect(_sync_serp)

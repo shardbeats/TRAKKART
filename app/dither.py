@@ -268,6 +268,14 @@ def alias_note(raw: str | object, canon: str | object) -> str | None:
 VISIBLE_METHODS = tuple(m for m in METHODS if m not in METHOD_ALIASES)
 
 
+# Serpentine ON by default (E2 spectral experiment,
+# docs/research/dither-e2-serpentine.md): the pre-registered 70% rule
+# (mean ON-anisotropy < 70% of mean OFF-anisotropy per ED method) added
+# no winner, so only the Task 2 floyd default survives. The Task 2
+# touched-flag rule in app/ui/panels/document.py reads this set.
+SERP_DEFAULT_ON = frozenset({"floyd"})
+
+
 def predither_grain_active(grain: float, grain_shadows: float) -> bool:
     """Pre-dither grain runs iff amount > 0 and tone != 0 (single stage).
 
