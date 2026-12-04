@@ -166,9 +166,12 @@ def diffuse_color(
                         serp, varc, ign)
     # Numpy fallback: palette as array + vectorized per-row search.
     # Before: double python loop (y,x) + python loop over palette -> ~50x slower.
+    # Parity note (Task 15): distances are float64 and the final rounding is
+    # half-up, exactly like _ed_color_impl (f32-vectorized distances + truncating
+    # astype diverge after error avalanches on larger canvases).
     from app.accelerate import _ign01 as _ign, _varc_scale as _vscale
 
-    pc = np.asarray(palette, dtype=np.float32)  # (P, 3)
+    pc = np.asarray(palette, dtype=np.float64)  # (P, 3)
     h, w, _ = arr.shape
     max_dy = max(dy for dy, _, _ in coeffs)
     for y in range(h):
@@ -178,13 +181,14 @@ def diffuse_color(
         nxt = [arr[y + k] if y + k < h else None for k in range(1, max_dy + 1)]
         for x in xs:
             px = row[x]  # view (3,)
+            px64 = px.astype(np.float64)
             if ign:
                 nz = ign * (_ign(x, y) - 0.5)
                 r0, g0, b0 = float(px[0]) + nz, float(px[1]) + nz, float(px[2]) + nz
                 d = np.sum((pc - (r0, g0, b0)) ** 2, axis=1)
             else:
                 r0, g0, b0 = float(px[0]), float(px[1]), float(px[2])
-                d = np.sum((pc - px) ** 2, axis=1)
+                d = np.sum((pc - px64) ** 2, axis=1)
             best = int(np.argmin(d))
             nr, ng, nb = float(pc[best, 0]), float(pc[best, 1]), float(pc[best, 2])
             px[0], px[1], px[2] = nr, ng, nb
@@ -199,15 +203,22 @@ def diffuse_color(
                     continue
                 if dy == 0:
                     if dx0 > 0:  # forward tap in scan direction
-                        row[nx, 0] += er * wt
-                        row[nx, 1] += eg * wt
-                        row[nx, 2] += eb * wt
+                        row[nx, 0] = np.float32(row[nx, 0] + np.float32(er * wt))
+                        row[nx, 1] = np.float32(row[nx, 1] + np.float32(eg * wt))
+                        row[nx, 2] = np.float32(row[nx, 2] + np.float32(eb * wt))
                 elif nxt[dy - 1] is not None:
                     tgt = nxt[dy - 1]
-                    tgt[nx, 0] += er * wt
-                    tgt[nx, 1] += eg * wt
-                    tgt[nx, 2] += eb * wt
-    return np.clip(arr, 0, 255).astype(np.uint8)
+                    tgt[nx, 0] = np.float32(tgt[nx, 0] + np.float32(er * wt))
+                    tgt[nx, 1] = np.float32(tgt[nx, 1] + np.float32(eg * wt))
+                    tgt[nx, 2] = np.float32(tgt[nx, 2] + np.float32(eb * wt))
+    # Half-up rounding identical to _ed_color_impl elementwise: f32 widens to
+    # f64 exactly; v>254.5 -> 255 and v<0.5 -> 0 subsume clipping (also for
+    # overshoot outside [0,255]); otherwise uint8-truncation of v+0.5 >= 0 is
+    # floor(v+0.5), and v+0.5 <= 255.0 there, so it always fits uint8.
+    f64 = arr.astype(np.float64)
+    q = np.floor(f64 + 0.5)
+    q = np.where(f64 > 254.5, 255.0, np.where(f64 < 0.5, 0.0, q))
+    return q.astype(np.uint8)
 
 
 def run_kernel(
