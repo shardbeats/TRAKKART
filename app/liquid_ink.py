@@ -176,7 +176,7 @@ def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
 def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):
     """Stable-Fluids ink tone relief over arr. amount 0 = identity (aliased).
 
-    The amount-0 path returns the input object unchanged (no copy): the static peak (INK_STILL_STEPS); numeric
+    The amount-0 path returns the input object unchanged (no copy). The static peak (INK_STILL_STEPS); numeric
     progress maps to sim steps as int(progress * INK_ANIM_STEPS) so
     animation frames advance the sim (GIF looping reuses ping-pong).
     Returns the same kind as the input (PIL Image in -> PIL Image out,
