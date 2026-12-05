@@ -13,7 +13,13 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 LOG_FILENAME = "trakkart.log"
+FAULTHANDLER_FILENAME = "faulthandler.log"
 _INITIALIZED = False
+
+#: faulthandler only keeps the descriptor, not the Python object: dropping
+#: this handle would silently disable crash dumps (windowed builds).
+_FAULTHANDLER_FILE = None
+_FAULTHANDLER_PATH: Path | None = None
 
 #: Full text of the most recent error report (None until the first one).
 #: powers Help > Copy last error report (paste it with bug reports).
@@ -103,9 +109,50 @@ def split_report_tag(msg: str) -> tuple[str | None, str]:
 
 
 def ensure_faulthandler() -> bool:
+    """Enable faulthandler, dumping to data/faulthandler.log.
+
+    A PyInstaller --windowed exe has `sys.stderr is None`, so the default
+    `faulthandler.enable()` raises and crash dumps are lost. Dumping to a
+    file always works and is what we attach to bug reports. The handle is
+    module-global because faulthandler does not own it (it only stores the
+    descriptor). Idempotent; repoints when the data dir changes.
+    """
+    global _FAULTHANDLER_FILE, _FAULTHANDLER_PATH
+
+    import faulthandler
+
     try:
-        import faulthandler
-        faulthandler.enable()
+        from app.paths import get_data_dir
+
+        path = get_data_dir() / FAULTHANDLER_FILENAME
+        if (_FAULTHANDLER_FILE is not None and not _FAULTHANDLER_FILE.closed
+                and _FAULTHANDLER_PATH == path):
+            faulthandler.enable(file=_FAULTHANDLER_FILE)
+            return faulthandler.is_enabled()
+        handle = open(path, "a", buffering=1, encoding="utf-8")
+    except Exception:  # noqa: BLE001 — fall back to stderr (dev runs)
+        handle = None
+
+    if handle is not None:
+        try:
+            faulthandler.enable(file=handle)
+        except Exception:  # noqa: BLE001
+            try:
+                handle.close()
+            except Exception:  # noqa: BLE001
+                pass
+        else:
+            previous = _FAULTHANDLER_FILE
+            _FAULTHANDLER_FILE, _FAULTHANDLER_PATH = handle, path
+            if previous is not None and previous is not handle:
+                try:
+                    previous.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            return faulthandler.is_enabled()
+
+    try:
+        faulthandler.enable()  # raises when sys.stderr is None
         return faulthandler.is_enabled()
     except Exception:  # noqa: BLE001
         return False
@@ -193,6 +240,6 @@ def last_report_text() -> str:
     return LAST_REPORT or ""
 
 
-__all__ = ["LOG_FILENAME", "LAST_REPORT", "ensure_faulthandler", "friendly_message", "format_report",
-           "last_report_text", "log_path", "report_error", "setup_logging",
-           "split_report_tag"]
+__all__ = ["FAULTHANDLER_FILENAME", "LOG_FILENAME", "LAST_REPORT", "ensure_faulthandler",
+           "friendly_message", "format_report", "last_report_text", "log_path", "report_error",
+           "setup_logging", "split_report_tag"]

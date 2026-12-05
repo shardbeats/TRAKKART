@@ -9,12 +9,59 @@ instructions instead of an ImportError traceback.
 
 from __future__ import annotations
 
+import subprocess
+import sys
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image
 
 MIN_MP4_FPS = 2
 MAX_MP4_FPS = 60
+
+#: subprocess.CREATE_NO_WINDOW (kept literal so non-Windows imports work).
+_CREATE_NO_WINDOW = 0x08000000
+
+#: Serializes the temporary subprocess.Popen shim across threads.
+_POPEN_LOCK = threading.RLock()
+
+
+def _popen_kwargs_hidden(kwargs: dict | None = None) -> dict:
+    """Copy of `kwargs` that hides the console window on Windows.
+
+    On other platforms `kwargs` is returned unchanged (as a copy).
+    """
+    kw = dict(kwargs or {})
+    if sys.platform == "win32":
+        kw["creationflags"] = kw.get("creationflags", 0) | _CREATE_NO_WINDOW
+    return kw
+
+
+@contextmanager
+def _hidden_console():
+    """Make ffmpeg subprocesses spawned inside the block console-free.
+
+    imageio-ffmpeg (0.6) calls bare `subprocess.Popen` and exposes no
+    creationflags hook, so a PyInstaller --windowed build can flash a
+    console window while exporting. Patching the module attribute is
+    process-global: the RLock serializes concurrent users and `finally`
+    always restores the previous object (monkeypatch-safe).
+    """
+    if sys.platform != "win32":
+        yield
+        return
+    with _POPEN_LOCK:
+        original = subprocess.Popen
+
+        def _popen(*args, **kwargs):
+            return original(*args, **_popen_kwargs_hidden(kwargs))
+
+        subprocess.Popen = _popen
+        try:
+            yield
+        finally:
+            subprocess.Popen = original
 
 
 class VideoBackendMissing(RuntimeError):
@@ -62,9 +109,10 @@ def write_mp4(frames: list[Image.Image], path: str | Path, fps: int = 24,
     arr = [np.asarray(f.convert("RGB"), dtype=np.uint8) for f in frames]
     # No explicit -pix_fmt: imageio adds yuv420p itself (passing it twice
     # only spams ffmpeg's "Multiple -pix_fmt options specified" warning).
-    iio.imwrite(str(out), arr, fps=fps, codec="libx264", quality=q,
-                macro_block_size=2,
-                ffmpeg_params=["-movflags", "+faststart"])
+    with _hidden_console():
+        iio.imwrite(str(out), arr, fps=fps, codec="libx264", quality=q,
+                    macro_block_size=2,
+                    ffmpeg_params=["-movflags", "+faststart"])
     return out
 
 
@@ -86,24 +134,34 @@ def write_mp4_iter(frame_iter, path: str | Path, fps: int = 24,
     fps = max(MIN_MP4_FPS, min(MAX_MP4_FPS, int(fps)))
     q = max(0, min(10, int(quality)))
     n = 0
-    writer = iio2.get_writer(str(out), fps=fps, codec="libx264", quality=q,
-                             macro_block_size=2,
-                             ffmpeg_params=["-movflags", "+faststart"])
+    with _hidden_console():
+        writer = iio2.get_writer(str(out), fps=fps, codec="libx264", quality=q,
+                                 macro_block_size=2,
+                                 ffmpeg_params=["-movflags", "+faststart"])
     try:
         for frame in frame_iter:
             if frame is None:
                 continue
-            writer.append_data(np.asarray(frame.convert("RGB"), dtype=np.uint8))
+            arr = np.asarray(frame.convert("RGB"), dtype=np.uint8)
+            if n == 0:
+                # imageio starts ffmpeg on the first append, so only that
+                # call (and close) needs the hidden-console shim; keeping
+                # the global patch narrow avoids blocking other threads.
+                with _hidden_console():
+                    writer.append_data(arr)
+            else:
+                writer.append_data(arr)
             n += 1
             # Defensive: never write past the 60s cap even if the caller
             # mis-plans (3600 = 60s * 60fps).
             if n >= 3600:
                 break
     finally:
-        try:
-            writer.close()
-        except Exception:  # noqa: BLE001
-            pass
+        with _hidden_console():
+            try:
+                writer.close()
+            except Exception:  # noqa: BLE001
+                pass
     if n == 0:
         raise ValueError("no frames")
     return out, n

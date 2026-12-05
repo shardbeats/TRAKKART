@@ -137,6 +137,46 @@ def test_ensure_faulthandler_enabled():
     assert faulthandler.is_enabled()
 
 
+def _drop_faulthandler_handle(_log):
+    """Reset the module-global handle so no tmp-file handle leaks across tests."""
+    handle = _log._FAULTHANDLER_FILE
+    _log._FAULTHANDLER_FILE = None
+    _log._FAULTHANDLER_PATH = None
+    if handle is not None:
+        try:
+            handle.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def test_faulthandler_works_without_stderr(monkeypatch, tmp_path):
+    # --windowed exe: sys.stderr is None, so enable() must target a file.
+    import sys
+    from app import log as _log
+    monkeypatch.setenv("TRAKKART_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "stderr", None)
+    try:
+        assert _log.ensure_faulthandler() is True
+        assert (tmp_path / "faulthandler.log").exists()
+    finally:
+        _drop_faulthandler_handle(_log)
+
+
+def test_faulthandler_reuses_handle(monkeypatch, tmp_path):
+    import sys
+    from app import log as _log
+    monkeypatch.setenv("TRAKKART_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(sys, "stderr", None)
+    try:
+        assert _log.ensure_faulthandler() is True
+        h1 = _log._FAULTHANDLER_FILE
+        assert h1 is not None
+        assert _log.ensure_faulthandler() is True
+        assert _log._FAULTHANDLER_FILE is h1  # same path -> no second open
+    finally:
+        _drop_faulthandler_handle(_log)
+
+
 def test_format_report_has_env_block():
     from app.log import format_report
     _, text = format_report("test-action", ValueError("boom"))
