@@ -46,7 +46,13 @@ def _mp4_duration(path: str | Path) -> float | None:
 
         import imageio.v2 as iio2
 
-        with iio2.get_reader(str(path)) as reader:
+        from app.video_io import _hidden_console
+
+        # get_reader starts ffmpeg (first frame pull), so it must run inside
+        # the console shim too: the mux plan calls this under --windowed.
+        with _hidden_console():
+            reader = iio2.get_reader(str(path))
+        with reader:
             d = float((reader.get_meta_data() or {}).get("duration") or 0.0)
         return d if d > 0 and math.isfinite(d) else None
     except Exception:  # noqa: BLE001
@@ -73,9 +79,12 @@ def audio_duration(path: str | Path) -> float | None:
         exe = get_ffmpeg_exe()
     except Exception:  # noqa: BLE001
         return None
+    from app.video_io import _popen_kwargs_hidden
+
     try:
         proc = subprocess.run([exe, "-i", str(p)], capture_output=True,
-                              text=True, timeout=15)
+                              text=True, timeout=15,
+                              **_popen_kwargs_hidden({}))
     except Exception:  # noqa: BLE001
         return None
     m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", proc.stderr or "")
@@ -166,7 +175,10 @@ def mux_soundtrack(silent_mp4: str | Path, audio_path: str | Path,
     else:
         cmd += ["-shortest"]
     cmd.append(str(part))
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    from app.video_io import _popen_kwargs_hidden
+
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          **_popen_kwargs_hidden({}))
     if proc.returncode != 0 or not part.is_file() or part.stat().st_size == 0:
         try:
             part.unlink(missing_ok=True)

@@ -596,6 +596,20 @@ def test_gif_exact_palette_128_gray_ramp(tmp_path):
     assert len(seen) == 128
 
 
+def test_gif_exact_palette_preserves_asymmetric_layout(tmp_path):
+    # Exact path must be pixel-exact, not just color-set-equal: an
+    # asymmetric 8x4 pattern must come back in the same positions.
+    from app.anim.io import save_gif
+    colors = [(0, 0, 0), (255, 255, 255), (255, 0, 0), (0, 128, 255)]
+    frame = Image.new("RGB", (8, 4))
+    frame.putdata([colors[(3 * x + y) % len(colors)]
+                   for y in range(4) for x in range(8)])
+    out = save_gif([frame], tmp_path / "asym.gif", fps=8)
+    back = Image.open(out)
+    assert (back.convert("RGB").get_flattened_data()
+            == frame.get_flattened_data())
+
+
 def test_gif_exact_miss_falls_back_to_mediancut(monkeypatch, tmp_path):
     # If the index map ever sees a color outside the union, the whole save
     # must take the MEDIANCUT fallback (compare against that reference).

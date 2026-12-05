@@ -1,6 +1,7 @@
-"""Animation writers: GIF/WebP file output (R2-anim, verbatim move).
+"""Animation writers: GIF/WebP file output.
 
-Moved from app.gif (no logic change). app.gif re-exports them.
+Split out of app.gif; app.gif re-exports them. The exact-palette GIF path
+(explicit 24-bit index map, no Pillow quantize cache) lives here.
 """
 
 from __future__ import annotations

@@ -34,3 +34,35 @@ def test_hidden_popen_restores_after_error(monkeypatch):
     except OSError:
         pass
     assert subprocess.Popen is boom  # monkeypatch owns restoration; wrapper leaves it
+
+
+def test_clip_probe_enters_hidden_console(monkeypatch):
+    """The clip probe must spawn its ffmpeg reader inside the hidden shim."""
+    from contextlib import contextmanager
+    from pathlib import Path
+
+    import imageio.v2 as iio2
+
+    import app.clip_probe as _cp
+    from app import video_io as _v
+
+    entered: list[bool] = []
+    real = _v._hidden_console
+
+    @contextmanager
+    def spy():
+        entered.append(True)
+        with real():
+            yield
+
+    class _FakeReader:
+        def get_meta_data(self):
+            return {"fps": 24, "size": (8, 6)}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(_v, "_hidden_console", spy)
+    monkeypatch.setattr(iio2, "get_reader", lambda *a, **k: _FakeReader())
+    assert _cp._probe_meta(Path("clip.mp4"))["fps"] == 24
+    assert entered, "clip probe never entered _hidden_console"

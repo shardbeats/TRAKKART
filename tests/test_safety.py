@@ -114,6 +114,31 @@ def test_split_report_tag():
     assert split_report_tag("") == (None, "")
 
 
+def test_dep_versions_survive_missing_metadata(monkeypatch, caplog):
+    # One unreadable package must not drop the whole dependency line.
+    import importlib.metadata as md
+    import logging
+
+    import main as _main
+
+    real = md.version
+
+    def version(name):
+        if name == "numpy":
+            raise md.PackageNotFoundError("numpy")
+        return real(name)
+
+    monkeypatch.setattr(md, "version", version)
+    versions = _main._dep_versions()
+    assert versions["numpy"] == "?"
+    assert versions["numba"] != "?" and versions["Pillow"] != "?"
+    with caplog.at_level(logging.INFO, logger="trakkart"):
+        _main.log_dependency_versions()
+    text = caplog.text
+    assert "numpy=?" in text
+    assert versions["numba"] in text and versions["Pillow"] in text
+
+
 def test_worker_report_error_logs_in_thread(tmp_path, monkeypatch):
     import app.log as _log
     from app.ui.preview_worker import VideoWorker
@@ -130,11 +155,15 @@ def test_worker_report_error_logs_in_thread(tmp_path, monkeypatch):
     assert "ValueError" in text and "traceback:" in text
 
 
-def test_ensure_faulthandler_enabled():
+def test_ensure_faulthandler_enabled(monkeypatch, tmp_path):
     import faulthandler
-    from app.log import ensure_faulthandler
-    assert ensure_faulthandler() is True
-    assert faulthandler.is_enabled()
+    from app import log as _log
+    monkeypatch.setenv("TRAKKART_DATA_DIR", str(tmp_path))
+    try:
+        assert _log.ensure_faulthandler() is True
+        assert faulthandler.is_enabled()
+    finally:
+        _drop_faulthandler_handle(_log)
 
 
 def _drop_faulthandler_handle(_log):

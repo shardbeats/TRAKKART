@@ -62,12 +62,18 @@ def _probe_meta(path: Path) -> dict:
     """Cheap metadata probe (ffmpeg parses the header, no frame decode)."""
     import imageio.v2 as iio2
 
+    from app.video_io import _hidden_console
+
     try:
-        probe = iio2.get_reader(str(path))
+        # imageio starts ffmpeg inside get_reader; the --windowed exe must
+        # not flash a console there (same shim as the video writers).
+        with _hidden_console():
+            probe = iio2.get_reader(str(path))
     except Exception:  # noqa: BLE001
         return {}
     try:
-        return dict(probe.get_meta_data() or {})
+        with _hidden_console():
+            return dict(probe.get_meta_data() or {})
     except Exception:  # noqa: BLE001
         return {}
     finally:

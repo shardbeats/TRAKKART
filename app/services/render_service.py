@@ -281,6 +281,13 @@ NON_SIZE_FIELDS: frozenset[str] = frozenset({
 RADIUS_KEYS = tuple(k for k, v in SCALE_POLICY.items()
                     if v == "scaled" and k != "pixel_size")
 
+#: Engine floors (document px): below these scanlines (< 2) and halftone
+#: (< 3) are silent no-ops, so a small preview factor would make effects
+#: visible in the document vanish. Clamped only when the ORIGINAL value was
+#: > 0 (off stays off); params whose engine accepts sub-1 values (pre_blur,
+#: pre_warp, ...) are deliberately not in this table.
+PREVIEW_FLOORS: dict[str, int] = {"scanlines": 2, "halftone": 3}
+
 
 def compensate_preview_params(kwargs: dict, f: float) -> dict:
     """Scale block/radius params for a preview rendered at factor f (in place)."""
@@ -288,7 +295,12 @@ def compensate_preview_params(kwargs: dict, f: float) -> dict:
         kwargs["pixel_size"] = max(1, round(int(kwargs.get("pixel_size", 1)) / f))
         for key in RADIUS_KEYS:
             try:
-                kwargs[key] = max(0, round(float(kwargs.get(key, 0)) * f))
+                original = float(kwargs.get(key, 0))
+                scaled = max(0, round(original * f))
+                floor = PREVIEW_FLOORS.get(key)
+                if floor is not None and original > 0:
+                    scaled = max(floor, scaled)
+                kwargs[key] = scaled
             except (TypeError, ValueError):
                 continue
     return kwargs
@@ -403,6 +415,7 @@ __all__ = [
     "PREVIEW_LONG_SIDE",
     "RADIUS_KEYS",
     "SCALE_POLICY",
+    "NON_SIZE_FIELDS",
     "PreviewCache",
     "_DOWNSCALE_CACHE",
     "_downscale_cache_key",

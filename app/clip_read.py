@@ -114,6 +114,8 @@ def _read_mp4(path: Path, max_frames: int, proxy_side: int,
     """
     import imageio.v2 as iio2
 
+    from app.video_io import _hidden_console
+
     frames: list[Image.Image] = []
     fps = 24
     truncated = False
@@ -149,9 +151,13 @@ def _read_mp4(path: Path, max_frames: int, proxy_side: int,
         if pw and ph and (pw, ph) != (sw, sh):
             kw["size"] = (pw, ph)
     try:
-        reader = iio2.get_reader(str(path), **kw)
+        # imageio starts ffmpeg inside get_reader; hide that console under
+        # the --windowed exe (reads only drain the pipe after that).
+        with _hidden_console():
+            reader = iio2.get_reader(str(path), **kw)
     except Exception:  # noqa: BLE001
-        reader = iio2.get_reader(str(path))
+        with _hidden_console():
+            reader = iio2.get_reader(str(path))
     try:
         n = 0
         cap = max(1, int(max_frames))

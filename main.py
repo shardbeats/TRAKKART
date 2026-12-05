@@ -47,15 +47,28 @@ def install_crash_hook(log_path):
     return _hook
 
 
+def _dep_versions() -> dict[str, str]:
+    """Locked runtime versions, `?` for any package whose metadata is missing."""
+    import importlib.metadata as md
+
+    out: dict[str, str] = {}
+    for name in ("numpy", "numba", "Pillow"):
+        try:
+            out[name] = md.version(name)
+        except Exception:  # noqa: BLE001 - metadata is informational only
+            out[name] = "?"
+    return out
+
+
 def log_dependency_versions() -> None:
     """One startup line with the locked runtime versions (best-effort)."""
-    import importlib.metadata as md
     import logging
 
     try:
+        versions = _dep_versions()
         logging.getLogger("trakkart").info(
             "deps numpy=%s numba=%s pillow=%s",
-            md.version("numpy"), md.version("numba"), md.version("Pillow"))
+            versions["numpy"], versions["numba"], versions["Pillow"])
     except Exception:  # noqa: BLE001 - metadata is informational only
         pass
 

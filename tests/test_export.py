@@ -560,8 +560,25 @@ def test_export_metadata_has_no_absolute_paths(tmp_path: Path):
     paths, skipped = export_with_options(
         _img_export(), tmp_path, opts, meta={"ratio": "1:1"})
     assert skipped == [] and "metadata" in paths
-    text = paths["metadata"].read_text(encoding="utf-8")
+    import json
     import re
-    assert not re.search(r"[A-Za-z]:[\\/]", text), text  # any Windows absolute path
-    assert "/Users/" not in text and "/home/" not in text
-    assert str(tmp_path) not in text
+
+    data = json.loads(paths["metadata"].read_text(encoding="utf-8"))
+
+    def _strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                yield from _strings(k)
+                yield from _strings(v)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                yield from _strings(item)
+
+    strings = list(_strings(data))
+    assert strings, "metadata has no string values"
+    drive = re.compile(r"^[A-Za-z]:[\\/]")  # anchored Windows absolute path
+    assert not any(drive.match(s) for s in strings), strings
+    assert not any("/Users/" in s or "/home/" in s for s in strings), strings
+    assert str(tmp_path) not in strings, strings

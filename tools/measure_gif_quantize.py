@@ -3,7 +3,7 @@
 Informational tool, not a gate. Builds 30 synthetic frames whose union fits
 128 colors (the usual dithered-output case) and times:
 
-* the exact path: union scan + ``quantize(palette=..., dither=NONE)``,
+* the exact path: union scan + explicit index map (``np.searchsorted``),
 * the current fallback: frame-0 MEDIANCUT palette + quantize the rest,
 * ``save_gif`` end to end (which picks one of the two).
 

@@ -150,6 +150,33 @@ def _has_xdist(py: str) -> bool:
     return r.returncode == 0
 
 
+def parse_lock(path: Path) -> dict[str, str]:
+    """`{package: version}` from a `name==version` requirements lock."""
+    out: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "==" not in line:
+            continue
+        name, version = line.split("==", 1)
+        out[name.strip()] = version.strip()
+    return out
+
+
+def lock_drift(lock: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """{package: (installed, locked)} for every package off the lock."""
+    import importlib.metadata as md
+
+    drift: dict[str, tuple[str, str]] = {}
+    for name, want in lock.items():
+        try:
+            got = md.version(name)
+        except Exception:  # noqa: BLE001 - missing metadata is drift too
+            got = "not installed"
+        if got != want:
+            drift[name] = (got, want)
+    return drift
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     gate = ap.add_mutually_exclusive_group()
@@ -176,7 +203,23 @@ def main() -> int:
               "Only safe if this HEAD already passed the suite.")
 
     run([py, "-m", "pip", "install", "pyinstaller"])
-    run([py, "-m", "pip", "install", "-r", "requirements.txt"])
+    lock_path = ROOT / "requirements.lock.txt"
+    if lock_path.is_file():
+        # The lock is the reference Windows venv: install it, then prove the
+        # frozen build carries exactly those versions (drift fails the build).
+        run([py, "-m", "pip", "install", "-r", str(lock_path)])
+        drift = lock_drift(parse_lock(lock_path))
+        if drift:
+            print("[TRAKKART] ERROR: installed runtime drifted from "
+                  "requirements.lock.txt:")
+            for name, (got, want) in sorted(drift.items()):
+                print(f"  {name}: installed {got}, locked {want}")
+            return 2
+        print(f"[TRAKKART] runtime matches {lock_path.name}")
+    else:
+        print(f"[TRAKKART] WARNING: {lock_path.name} missing; installing "
+              "requirements.txt (unlocked).")
+        run([py, "-m", "pip", "install", "-r", "requirements.txt"])
 
     version = app_version()
     print(f"[TRAKKART] portable version: {version}")
@@ -195,6 +238,9 @@ def main() -> int:
         # imageio reads its version via importlib.metadata at import time.
         "--copy-metadata", "imageio",
         "--copy-metadata", "imageio-ffmpeg",
+        "--copy-metadata", "numpy",
+        "--copy-metadata", "Pillow",
+        "--copy-metadata", "PySide6",
         "--copy-metadata", "numba",
         "--copy-metadata", "llvmlite",
         "--version-file", str(write_version_info(version, "TRAKKART.exe")),

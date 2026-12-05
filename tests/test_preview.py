@@ -732,3 +732,15 @@ def test_scale_policy_matches_runtime_behaviour():
     for k in RADIUS_KEYS:
         assert out[k] == 5
     assert out["letterbox"] == 10  # fixed at any f
+
+
+def test_preview_floors_keep_scanlines_and_halftone():
+    # f=0.21 shrinks a 6px period to 1px, below the engine floor (off). The
+    # preview must keep the effect visible instead of silently dropping it.
+    from app.services.render_service import PREVIEW_FLOORS, compensate_preview_params
+
+    assert PREVIEW_FLOORS == {"scanlines": 2, "halftone": 3}
+    for key, floor in PREVIEW_FLOORS.items():
+        out = compensate_preview_params({key: 6, "pixel_size": 4}, 0.21)
+        assert out[key] >= floor
+        assert out[key] > 0

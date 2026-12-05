@@ -1,4 +1,5 @@
 # TRAKKART runtime lock - generated 2026-12-05 from the dev venv.
+# Reference Windows venv; build installs this (build_portable.py fails on drift).
 # Runtime lock: update deliberately. tests/test_dependency_lock.py fails on drift.
 PySide6==6.12.0
 Pillow==13.0.0
