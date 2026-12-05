@@ -60,6 +60,9 @@ class Preset:
     pre_caustic_scale: float = 2.0  # filament frequency 0.5-8
     caustic_seed: int = 0xCA57  # wave directions (re-rollable)
     caustic_random: bool = False  # fresh wave set per animated frame (opt-in)
+    pre_morpho: float = 0.0  # LIQUID E4: reaction-diffusion lift, 0 = off
+    pre_morpho_preset: str = "coral"  # coral | mitosis | labyrinth
+    morpho_seed: int = 0xBEEF  # pattern seed (re-rollable)
     liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
     pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
     liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
@@ -381,6 +384,9 @@ class Preset:
             "caustic": float(self.pre_caustic),
             "caustic_scale": float(self.pre_caustic_scale),
             "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+            "morpho": float(self.pre_morpho),
+            "morpho_preset": str(getattr(self, "pre_morpho_preset", "coral") or "coral"),
+            "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
             # Full-random flags (one per engine; the loop keeps them together).
             **{f"{k}_random": bool(getattr(self, f"{k}_random", False))
                for k in ("warp", "goo", "caustic")},

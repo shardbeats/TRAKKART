@@ -83,6 +83,9 @@ class RenderSpec:
     pre_caustic: float = 0.0
     pre_caustic_scale: float = 2.0
     caustic_seed: int = 0xCA57
+    pre_morpho: float = 0.0
+    pre_morpho_preset: str = "coral"
+    morpho_seed: int = 0xBEEF
     liquid_progress: float | None = None
     liquid_env: float | None = None
     liquid_method: str = "water"
@@ -202,6 +205,11 @@ class RenderSpec:
                 2.0 if getattr(preset, "pre_caustic_scale", 2.0) is None
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
+            pre_morpho=float(getattr(preset, "pre_morpho", 0.0) or 0.0),
+            pre_morpho_preset=(str(getattr(preset, "pre_morpho_preset", "coral") or "coral")
+                               if str(getattr(preset, "pre_morpho_preset", "coral") or "coral")
+                               in ("coral", "mitosis", "labyrinth") else "coral"),
+            morpho_seed=int(getattr(preset, "morpho_seed", 0xBEEF) or 0),
             pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
             pre_warp_drift=float(
                 1.0 if getattr(preset, "pre_warp_drift", 1.0) is None
@@ -392,6 +400,9 @@ class RenderSpec:
                 "caustic_scale": float(2.0 if getattr(self, "pre_caustic_scale", 2.0) is None
                                        else getattr(self, "pre_caustic_scale", 2.0)),
                 "caustic_seed": int(getattr(self, "caustic_seed", 0xCA57) or 0),
+                "morpho": float(getattr(self, "pre_morpho", 0.0) or 0.0),
+                "morpho_preset": str(getattr(self, "pre_morpho_preset", "coral") or "coral"),
+                "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
                 "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
                 "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
                                     else getattr(self, "pre_warp_drift", 1.0)),
@@ -433,6 +444,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "drift_loops", "drift_position",
     "pre_goo", "pre_goo_blobs", "pre_goo_thresh", "goo_seed",
     "pre_caustic", "pre_caustic_scale", "caustic_seed",
+    "pre_morpho", "pre_morpho_preset", "morpho_seed",
     "pre_warp", "pre_warp_scale", "pre_warp_rise", "pre_warp_drift",
     "pre_warp_twist", "warp_seed", "twist_seed",
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
@@ -557,6 +569,20 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
             thresh=float(WATER_OIL["thresh"]),
             edge=float(WATER_OIL["edge"]),
             seed=int(getattr(s, "mix_seed", 0x6D17) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
+    if float(getattr(s, "pre_morpho", 0.0) or 0.0) > 0:
+        from app.liquid_morpho import liquid_morpho
+
+        import numpy as _np
+
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
+        canvas = Image.fromarray(liquid_morpho(
+            _np.asarray(canvas),
+            amount=float(getattr(s, "pre_morpho", 0.0) or 0.0) * _env,
+            preset=str(getattr(s, "pre_morpho_preset", "coral") or "coral"),
+            seed=int(getattr(s, "morpho_seed", 0xBEEF) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:

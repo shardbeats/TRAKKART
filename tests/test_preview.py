@@ -526,7 +526,7 @@ class _ParamsWin:
 
     _SPINS = ("spn_pixel", "spn_pal_depth", "spn_canvas_w", "spn_canvas_h",
               "spn_sharp", "spn_denoise", "spn_warp_seed", "spn_goo_blobs",
-              "spn_goo_seed", "spn_caustic_seed", "spn_liquid_speed",
+              "spn_goo_seed", "spn_caustic_seed", "spn_morpho_seed", "spn_liquid_speed",
               "spn_grain_seed", "spn_scan", "spn_poster", "spn_halftone",
               "spn_dust_seed", "spn_border", "spn_letterbox", "spn_slice",
               "spn_slice_seed", "spn_pixelsort", "spn_pixelsort_seed",
@@ -540,7 +540,7 @@ class _ParamsWin:
                 "sld_high", "sld_blur", "sld_hue", "sld_smooth", "sld_warp",
                 "sld_warp_scale", "sld_warp_rise", "sld_warp_drift",
                 "sld_warp_twist", "sld_goo", "sld_goo_thresh", "sld_caustic",
-                "sld_caustic_scale", "sld_glow", "sld_grain", "sld_grain_shadows",
+                "sld_caustic_scale", "sld_morpho", "sld_glow", "sld_grain", "sld_grain_shadows",
                 "sld_detail", "sld_vig",
                 "sld_motion", "sld_duo_mid", "sld_split", "sld_fade",
                 "sld_dust", "sld_chroma", "sld_mosh", "sld_mosh_size",
@@ -554,6 +554,7 @@ class _ParamsWin:
                 "sld_ascii_gamma", "sld_ascii_dither")
     _COMBOS = ("cmb_method", "cmb_rosette", "cmb_liquid_flow", "cmb_ratio",
                "cmb_crop", "cmb_halftone", "cmb_mosh_mode", "cmb_drift",
+               "cmb_morpho_preset",
                "cmb_dissolve_mode", "cmb_dissolve_stagger", "cmb_dissolve_ease",
                "cmb_dissolve_path", "cmb_dissolve_match",
                "cmb_dissolve_dot_shape", "cmb_paste", "cmb_paste_blend",
@@ -593,6 +594,7 @@ class _ParamsWin:
             "cmb_method": "bayer4", "cmb_preset": "pin",
             "cmb_rosette": "standard", "cmb_ratio": "1:1",
             "cmb_crop": "cover", "cmb_liquid_flow": "sine",
+            "cmb_morpho_preset": "coral",
             "cmb_halftone": "dots", "cmb_mosh_mode": "blocks",
             "cmb_drift": "off", "cmb_dissolve_mode": "wind",
             "cmb_dissolve_stagger": "off", "cmb_dissolve_ease": "sine",

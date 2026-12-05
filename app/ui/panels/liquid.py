@@ -131,3 +131,26 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     random_checkbox(g, win, "chk_caustic_random", "Full random (fresh waves every frame)",
                     "Opt-in chaos: each animated frame gets a new wave set. "
                     "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
+    hlab(g, "Morpho (reaction-diffusion):")
+    win.sld_morpho, _ = labeled_slider(win, g, "Morpho:", 0, 100, 0,
+                                       "Reaction-diffusion lift 0-1.0 (0 = off)",
+                                       div=100.0, unit="×")
+    prow = QHBoxLayout()
+    prow.setSpacing(8)
+    _plab = QLabel("Preset:")
+    _plab.setFixedWidth(56)
+    prow.addWidget(_plab)
+    win.cmb_morpho_preset = QComboBox()
+    win.cmb_morpho_preset.addItems(["coral", "mitosis", "labyrinth"])
+    win.cmb_morpho_preset.setToolTip("Growth pattern: coral, mitosis or labyrinth "
+                                     "(still shows the peak)")
+    _plab.setBuddy(win.cmb_morpho_preset)
+    tight(win.cmb_morpho_preset)
+    win.cmb_morpho_preset.currentTextChanged.connect(lambda _: win._schedule_refresh())
+    prow.addWidget(win.cmb_morpho_preset)
+    prow.addStretch()
+    g.addLayout(prow)
+    seed_row(g, win, "spn_morpho_seed", "btn_morpho_dice", "Seed:", 0xBEEF,
+             "Deterministic growth pattern (same seed = same coral)",
+             "Re-roll the growth pattern",
+             lambda: roll_seed(win, "spn_morpho_seed", "Morpho"))

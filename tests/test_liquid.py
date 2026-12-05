@@ -1342,3 +1342,30 @@ def test_morpho_flat_input_finite():
     import numpy as _np
     out = liquid_morpho(_tsolid((0, 0, 0)), 1.0, progress=None)
     assert _np.isfinite(_np.asarray(out, dtype=_np.float32)).all()
+
+
+def test_morpho_preset_roundtrip():
+    from app.presets import Preset
+    p = Preset(name="m", pre_morpho=0.7, pre_morpho_preset="mitosis", morpho_seed=11)
+    back = Preset.from_dict(p.to_dict())
+    assert (back.pre_morpho, back.pre_morpho_preset, back.morpho_seed) == (0.7, "mitosis", 11)
+
+
+def test_morpho_off_is_legacy_render():
+    from app.pipeline import RenderSpec, render_spec
+    spec_off = RenderSpec(method="bayer4", palette_name="SLIME", pre_morpho=0.0)
+    spec_plain = RenderSpec(method="bayer4", palette_name="SLIME")
+    assert render_spec(_timg(), spec_off).tobytes() == render_spec(_timg(), spec_plain).tobytes()
+
+
+def test_morpho_golden_small():
+    import hashlib
+    out = liquid_morpho(_tsolid((90, 60, 120), 24, 24), 1.0,
+                        preset="coral", seed=0xBEEF, progress=None)
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "b0c536d7f7749c4506bd6105fa7ca8c952a4f1b2290b8a941e1c515d24b9bf20"
+
+
+def test_morpho_widgets_drive_params(window):
+    import pytest
+    window.sld_morpho.setValue(70)
+    assert window.current_params().pre_morpho == pytest.approx(0.7)
