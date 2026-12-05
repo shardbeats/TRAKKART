@@ -28,42 +28,77 @@ def invert(img: Image.Image) -> Image.Image:
 
 
 class ImageHistory:
-    """Undo/redo stacks, cap 20 each. `push` starts a new branch (clears redo)."""
+    """Undo/redo stacks capped by count and estimated bytes.
 
-    def __init__(self, limit: int = 20) -> None:
+    Each stack keeps at most ``limit`` entries and ``max_bytes`` estimated
+    bytes, evicting oldest-first and always keeping one entry. `push` starts
+    a new branch (clears redo).
+    """
+
+    def __init__(
+        self,
+        limit: int = 20,
+        max_bytes: int = 512 * 1024 * 1024,
+    ) -> None:
         self.limit = max(1, int(limit))
+        self.max_bytes = max(1, int(max_bytes))
         self._stack: list[Image.Image] = []
         self._redo: list[Image.Image] = []
+        self._stack_bytes = 0
+        self._redo_bytes = 0
+
+    @staticmethod
+    def _nbytes(img: Image.Image) -> int:
+        """Estimated in-memory size; avoids `tobytes()`, which copies."""
+        return img.width * img.height * len(img.getbands())
+
+    def _trim(self, stack: list[Image.Image], nbytes: int) -> int:
+        """Evict oldest entries until within caps; returns the new byte total."""
+        while len(stack) > 1 and (
+            len(stack) > self.limit or nbytes > self.max_bytes
+        ):
+            nbytes -= self._nbytes(stack.pop(0))
+        return nbytes
 
     def push(self, img: Image.Image) -> None:
-        self._stack.append(img.copy())
-        if len(self._stack) > self.limit:
-            self._stack.pop(0)
+        copy = img.copy()
+        self._stack.append(copy)
+        self._stack_bytes += self._nbytes(copy)
+        self._stack_bytes = self._trim(self._stack, self._stack_bytes)
         self._redo.clear()
+        self._redo_bytes = 0
 
     def undo(self, current: Image.Image | None = None) -> Image.Image | None:
         """Pop one undo step; stash `current` on the redo stack when given."""
         if not self._stack:
             return None
         if current is not None:
-            self._redo.append(current.copy())
-            if len(self._redo) > self.limit:
-                self._redo.pop(0)
-        return self._stack.pop()
+            copy = current.copy()
+            self._redo.append(copy)
+            self._redo_bytes += self._nbytes(copy)
+            self._redo_bytes = self._trim(self._redo, self._redo_bytes)
+        img = self._stack.pop()
+        self._stack_bytes -= self._nbytes(img)
+        return img
 
     def redo(self, current: Image.Image | None = None) -> Image.Image | None:
         """Pop one redo step; stash `current` back on the undo stack."""
         if not self._redo:
             return None
         if current is not None:
-            self._stack.append(current.copy())
-            if len(self._stack) > self.limit:
-                self._stack.pop(0)
-        return self._redo.pop()
+            copy = current.copy()
+            self._stack.append(copy)
+            self._stack_bytes += self._nbytes(copy)
+            self._stack_bytes = self._trim(self._stack, self._stack_bytes)
+        img = self._redo.pop()
+        self._redo_bytes -= self._nbytes(img)
+        return img
 
     def clear(self) -> None:
         self._stack.clear()
         self._redo.clear()
+        self._stack_bytes = 0
+        self._redo_bytes = 0
 
     def __len__(self) -> int:
         return len(self._stack)

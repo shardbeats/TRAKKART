@@ -14,6 +14,10 @@ def _img() -> Image.Image:
     return im
 
 
+def _bytes(img: Image.Image) -> int:
+    return img.width * img.height * len(img.getbands())
+
+
 def test_rotate_swaps_dims():
     assert rotate_left(_img()).size == (20, 40)
     assert rotate_right(_img()).size == (20, 40)
@@ -63,6 +67,67 @@ def test_history_redo_roundtrip_and_branch():
     h.push(invert(_img()))
     assert not h.can_redo
     assert h.redo(cur) is None
+
+
+def test_history_evicts_by_bytes_keeping_one():
+    h = ImageHistory(limit=100, max_bytes=50_000)
+    for i in range(10):
+        h.push(Image.new("RGB", (64, 48), (i, 0, 0)))  # 64*48*3 = 9216 B
+    # 5*9216 = 46_080 fits; a 6th (55_296) would not.
+    assert len(h) == 5
+    assert h._stack_bytes == 46_080
+
+
+def test_history_bytes_cap_keeps_oversized_single_entry():
+    h = ImageHistory(limit=100, max_bytes=1)
+    h.push(Image.new("RGB", (64, 48), (0, 0, 0)))
+    assert len(h) == 1  # soft cap: one entry always survives
+    assert h._stack_bytes == 9_216
+
+
+def test_history_bytes_survive_undo_redo():
+    h = ImageHistory(limit=100, max_bytes=50_000)
+    cur = Image.new("RGB", (64, 48), (1, 2, 3))
+    for i in range(6):
+        h.push(Image.new("RGB", (64, 48), (i, 0, 0)))
+    h.undo(cur)
+    h.undo(cur)
+    assert h._stack_bytes == sum(_bytes(img) for img in h._stack)
+    assert h._redo_bytes == sum(_bytes(img) for img in h._redo)
+    h.redo()
+    h.redo()
+    assert h._stack_bytes == sum(_bytes(img) for img in h._stack)
+
+
+def test_history_redo_stash_evicts_by_bytes():
+    h = ImageHistory(limit=100, max_bytes=20_000)
+    for i in range(10):
+        h.push(Image.new("RGB", (10, 10), (i, 0, 0)))  # 300 B each
+    assert len(h) == 10 and h._stack_bytes == 3_000
+    cur = Image.new("RGB", (64, 48), (1, 2, 3))  # 9_216 B per stash
+    for _ in range(3):
+        h.undo(cur)
+    # 3*9_216 would exceed 20_000; oldest stash is evicted, 2 remain.
+    assert len(h._redo) == 2
+    assert h._redo_bytes == 18_432
+    assert h._redo_bytes == sum(_bytes(img) for img in h._redo)
+    for _ in range(len(h._redo)):
+        assert h.redo() is not None
+    assert h.redo() is None  # drained
+    assert h._redo_bytes == 0
+    assert h._stack_bytes == sum(_bytes(img) for img in h._stack)
+
+
+def test_history_clear_resets_byte_accounting():
+    h = ImageHistory(limit=100, max_bytes=50_000)
+    for i in range(3):
+        h.push(Image.new("RGB", (64, 48), (i, 0, 0)))
+    h.undo(Image.new("RGB", (64, 48), (9, 9, 9)))
+    assert h._stack_bytes > 0 and h._redo_bytes > 0
+    h.clear()
+    assert len(h) == 0
+    assert h._stack_bytes == 0
+    assert h._redo_bytes == 0
 
 
 def test_history_redo_cap():
