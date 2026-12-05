@@ -25,6 +25,9 @@ from app.liquid_goo import liquid_goo
 from app.liquid_mix import MOTOR_OIL, WATER_OIL, liquid_mix, liquid_motor_oil
 
 
+from app.liquid_morpho import liquid_morpho
+
+
 from app import liquid_warp as _lw
 
 
@@ -1273,3 +1276,69 @@ def test_warp_rise_spec_meta_keeps_recipe():
     m = RenderSpec.from_preset(Preset(name="x", pre_warp=12.0, pre_warp_rise=0.7)).meta()
     assert m["liquids"]["warp_rise"] == 0.7
     assert "lava" not in m["liquids"] and "lava_seed" not in m["liquids"]
+
+
+# ---- morpho core (Task 1): Gray-Scott reaction-diffusion, still. ----
+
+
+def _timg(w=48, h=40):
+    from PIL import Image
+    im = Image.new("RGB", (w, h))
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            v = int(x / max(w - 1, 1) * 255)
+            px[x, y] = (v, v // 2, 255 - v)
+    return im
+
+
+def _tsolid(rgb, w=32, h=32):
+    from PIL import Image
+    return Image.new("RGB", (w, h), rgb)
+
+
+def test_morpho_amount_zero_is_identity():
+    im = _timg()
+    assert liquid_morpho(im, 0.0).tobytes() == im.tobytes()
+
+
+def test_morpho_deterministic_and_seed_varies():
+    a = liquid_morpho(_timg(), 1.0, preset="coral", seed=7, progress=None)
+    b = liquid_morpho(_timg(), 1.0, preset="coral", seed=7, progress=None)
+    c = liquid_morpho(_timg(), 1.0, preset="coral", seed=8, progress=None)
+    assert a.tobytes() == b.tobytes() and a.tobytes() != c.tobytes()
+
+
+def test_morpho_presets_distinct():
+    outs = {p: liquid_morpho(_timg(), 1.0, preset=p, progress=None).tobytes()
+            for p in ("coral", "mitosis", "labyrinth")}
+    assert len(set(outs.values())) == 3
+
+
+def test_morpho_gray_stays_gray():
+    out = liquid_morpho(_tsolid((128, 128, 128)), 1.0, progress=None)
+    assert all(r == gg == b for r, gg, b in out.get_flattened_data())
+
+
+def test_morpho_tiny_canvas_finite():
+    import numpy as _np
+    out = liquid_morpho(_tsolid((200, 50, 90), 4, 4), 1.0, progress=None)
+    assert out.size == (4, 4) and _np.isfinite(
+        _np.asarray(out, dtype=_np.float32)).all()
+
+
+def test_morpho_bad_seed_coerced():
+    a = liquid_morpho(_timg(), 1.0, seed=-5, progress=None)
+    b = liquid_morpho(_timg(), 1.0, seed=-5, progress=None)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_morpho_odd_canvas_shape():
+    out = liquid_morpho(_tsolid((90, 60, 120), 97, 61), 1.0, progress=None)
+    assert out.size == (97, 61)
+
+
+def test_morpho_flat_input_finite():
+    import numpy as _np
+    out = liquid_morpho(_tsolid((0, 0, 0)), 1.0, progress=None)
+    assert _np.isfinite(_np.asarray(out, dtype=_np.float32)).all()
