@@ -504,3 +504,124 @@ def test_export_service_apng(window, qt_app, tmp_path):
     assert paths["apng"].exists() and paths["apng"].stat().st_size > 100
     back = Image.open(paths["apng"])
     assert back.n_frames == 2
+
+
+# ---- GIF exact palette path (hardening 2026-12): no color loss when union <= 128. ----
+
+
+def test_gif_exact_palette_no_color_loss(tmp_path):
+    from app.anim.io import save_gif
+    pal = [(0, 0, 0), (255, 255, 255), (255, 0, 0), (0, 128, 255)]
+    frames = [Image.new("RGB", (16, 16), pal[i % len(pal)]) for i in range(4)]
+    out = save_gif(frames, tmp_path / "exact.gif", fps=8)
+    back = Image.open(out)
+    seen = set()
+    for f in range(back.n_frames):
+        back.seek(f)
+        seen |= set(back.convert("RGB").get_flattened_data())
+    assert seen == set(pal)
+
+
+def test_gif_many_colors_still_uses_mediancut(tmp_path):
+    # >128 colors: the exact path must bail and MEDIANCUT stays in charge.
+    # Frames are deterministic noise (a solid frame 0 would make every
+    # MEDIANCUT-mapped frame identical and Pillow would merge them).
+    import random
+
+    from app.anim.io import save_gif
+    frames = [Image.frombytes("RGB", (32, 32), random.Random(i).randbytes(32 * 32 * 3))
+              for i in range(200)]
+    out = save_gif(frames, tmp_path / "many.gif", fps=8)
+    back = Image.open(out)
+    assert back.n_frames == len(frames)
+    seen = set()
+    for f in range(back.n_frames):
+        back.seek(f)
+        seen |= set(back.convert("RGB").get_flattened_data())
+    assert len(seen) <= 128  # lossy fallback: not the exact union
+    # Honest selection check: the fallback output equals the old MEDIANCUT path.
+    base = frames[0].quantize(colors=128, method=Image.MEDIANCUT, dither=Image.NONE)
+    ref = [base] + [f.quantize(palette=base, dither=Image.NONE) for f in frames[1:]]
+    for i, want in enumerate(ref):
+        back.seek(i)
+        assert back.convert("RGB").tobytes() == want.convert("RGB").tobytes()
+
+
+def test_gif_exact_palette_pixel_budget(monkeypatch):
+    # Over budget: no scan, straight to the MEDIANCUT fallback.
+    import app.anim.io as io
+
+    frame = Image.new("RGB", (16, 16), (1, 2, 3))
+    monkeypatch.setattr(io, "_GIF_EXACT_PIXELS", 100)
+    assert io._exact_gif_palette([frame], 16, 16) is None
+    monkeypatch.setattr(io, "_GIF_EXACT_PIXELS", 256)
+    assert io._exact_gif_palette([frame], 16, 16) is not None
+
+
+def test_gif_exact_palette_union_cap_across_frames():
+    # Each frame fits 128, but the union does not: fallback (no silent loss).
+    import app.anim.io as io
+
+    a = Image.new("RGB", (16, 8))
+    b = Image.new("RGB", (16, 8))
+    a.putdata([(i, 0, 0) for i in range(128)])
+    b.putdata([(0, i, 0) for i in range(128)])
+    assert io._exact_gif_palette([a], 16, 8) is not None
+    assert io._exact_gif_palette([a, b], 16, 8) is None
+
+
+def test_gif_exact_palette_keeps_near_colors(tmp_path):
+    # Pillow's palette quantize uses a ~6-bit/channel cache in 13.x: (100,100,100)
+    # and (101,101,101) used to collapse into one index. Exact lookup must keep both.
+    from app.anim.io import save_gif
+    colors = [(100, 100, 100), (101, 101, 101)]
+    frame = Image.new("RGB", (8, 8))
+    frame.putdata([colors[i % 2] for i in range(64)])
+    out = save_gif([frame], tmp_path / "near.gif", fps=8)
+    back = Image.open(out)
+    seen = set(back.convert("RGB").get_flattened_data())
+    assert seen == set(colors)
+
+
+def test_gif_exact_palette_128_gray_ramp(tmp_path):
+    # 128 steps of 2: the whole palette must survive, not a cached approximation.
+    from app.anim.io import save_gif
+    ramp = [(v, v, v) for v in range(0, 256, 2)]
+    frame = Image.new("RGB", (16, 8))
+    frame.putdata([ramp[i % len(ramp)] for i in range(128)])
+    out = save_gif([frame], tmp_path / "ramp.gif", fps=8)
+    back = Image.open(out)
+    seen = set(back.convert("RGB").get_flattened_data())
+    assert seen == set(ramp)
+    assert len(seen) == 128
+
+
+def test_gif_exact_miss_falls_back_to_mediancut(monkeypatch, tmp_path):
+    # If the index map ever sees a color outside the union, the whole save
+    # must take the MEDIANCUT fallback (compare against that reference).
+    import app.anim.io as io
+    from app.anim.io import save_gif
+
+    real = io._exact_gif_palette
+
+    def drop_last(frames, w, h):
+        got = real(frames, w, h)
+        if got is None:
+            return None
+        pal, keys = got
+        return pal, keys[:-1]
+
+    monkeypatch.setattr(io, "_exact_gif_palette", drop_last)
+    frame0 = Image.new("RGB", (16, 8))
+    frame0.putdata([(i % 127, 0, 0) for i in range(128)])
+    frame1 = frame0.copy()
+    frame1.putpixel((0, 0), (255, 255, 255))  # last sorted key: dropped above
+    frames = [frame0, frame1]
+    out = save_gif(frames, tmp_path / "miss.gif", fps=8)
+    base = frame0.quantize(colors=128, method=Image.MEDIANCUT, dither=Image.NONE)
+    ref = [base, frame1.quantize(palette=base, dither=Image.NONE)]
+    back = Image.open(out)
+    assert back.n_frames == len(frames)
+    for i, want in enumerate(ref):
+        back.seek(i)
+        assert back.convert("RGB").tobytes() == want.convert("RGB").tobytes()
