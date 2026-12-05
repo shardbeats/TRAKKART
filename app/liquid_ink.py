@@ -9,12 +9,18 @@ backtrace). The baked dye field is normalized and applied as a per-pixel
 luminance lift (like caustic/morpho), so gray stays gray. progress=None
 renders the static peak (INK_STILL_STEPS); numeric progress maps to
 int(progress * INK_ANIM_STEPS) so frames advance the sim. amount 0 = identity.
+Intermediate (u, v, dye) states are cached per sim key (stride snapshots),
+so a frame continues from the nearest cached step; bytes stay identical to a
+from-zero run.
 
 Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
 (returns an ndarray) so unit tests and the pipeline share one entry.
 """
 
 from __future__ import annotations
+
+import hashlib
+import threading
 
 import numpy as np
 
@@ -28,6 +34,71 @@ PRESSURE_ITERS = 24
 _INK_SPLATS = 6
 _INK_DISSIPATE = 0.999
 _INK_VMAX = 1.0
+
+# Continuation cache: snapshots of (u, v, dye) at stride multiples, per sim
+# key (grid, seed, wall fingerprint). Advancing from a snapshot is bitwise
+# identical to recomputing from step 0; splats live in the step-0 state.
+_STRIDE = 10
+_MAX_SNAPSHOTS = 16
+_MAX_KEYS = 4
+_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, np.ndarray, np.ndarray]]]] = {}
+_STATE_LOCK = threading.Lock()
+
+
+def _reset_state_cache() -> None:
+    """Drop every continuation snapshot (tests / after monkeypatched constants)."""
+    with _STATE_LOCK:
+        _STATE.clear()
+
+
+def _cache_lookup(key, n: int):
+    """Largest cached snapshot ``k <= n`` for key; LRU-touch the key."""
+    with _STATE_LOCK:
+        snaps = _STATE.get(key)
+        if not snaps:
+            return None, 0
+        best = None
+        for steps, state in snaps:
+            if steps <= n and (best is None or steps > best[0]):
+                best = (steps, state)
+        if best is None:
+            return None, 0
+        _STATE[key] = _STATE.pop(key)  # most recently used last
+        return best[1], best[0]
+
+
+def _cache_store(key, snapshots) -> None:
+    """Merge snapshots under the lock, capping snapshots and live keys."""
+    if not snapshots:
+        return
+    with _STATE_LOCK:
+        snaps = _STATE.setdefault(key, [])
+        if len(_STATE) > _MAX_KEYS:
+            for old in list(_STATE):
+                if old != key:
+                    del _STATE[old]
+                    break
+        merged = {steps: state for steps, state in snaps}
+        for steps, state in snapshots:
+            merged[steps] = state
+        ordered = sorted(merged.items())
+        _STATE[key] = ordered[-_MAX_SNAPSHOTS:]  # drop oldest steps
+
+
+def _coerce_walls(walls, h: int, w: int) -> np.ndarray:
+    """Solid mask at (h, w); non-matching masks resample nearest."""
+    if walls is None:
+        return np.zeros((h, w), dtype=bool)
+    wall = np.asarray(walls, dtype=bool)
+    if wall.shape != (h, w):
+        from PIL import Image
+        wall = np.asarray(Image.fromarray((wall * 255).astype(np.uint8)).resize((w, h), Image.NEAREST), dtype=bool)
+    return wall
+
+
+def _wall_fingerprint(wall: np.ndarray) -> bytes:
+    """Stable 8-byte digest of the (possibly large) wall mask."""
+    return hashlib.blake2b(wall.tobytes(), digest_size=8).digest()
 
 
 def _coerce_seed(seed) -> int:
@@ -117,28 +188,8 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
     return uu, vv
 
 
-def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
-    """Baked dye field (float32 HxW): seeded splats + N inviscid steps.
-
-    Splats come from ``sample_blobs`` centers (seeded); each splat adds a
-    radial velocity ring (peak _INK_VMAX at r = sigma, random sign) and a
-    gaussian dye blob. Forces apply on the first step only; every step
-    then projects and advects dye and velocity with 0.999 dissipation.
-    Dye and velocity are zeroed inside wall cells each step.
-    """
-    h, w = max(1, int(h)), max(1, int(w))
-    try:
-        n = max(0, int(steps))
-    except (TypeError, ValueError):
-        n = INK_STILL_STEPS
-    s = _coerce_seed(seed)
-    if walls is None:
-        wall = np.zeros((h, w), dtype=bool)
-    else:
-        wall = np.asarray(walls, dtype=bool)
-        if wall.shape != (h, w):
-            from PIL import Image
-            wall = np.asarray(Image.fromarray((wall * 255).astype(np.uint8)).resize((w, h), Image.NEAREST), dtype=bool)
+def _initial_state(h: int, w: int, s: int, wall: np.ndarray):
+    """Step-0 state (u, v, dye) with the seeded splats already applied."""
     u = np.zeros((h, w), dtype=np.float32)
     v = np.zeros((h, w), dtype=np.float32)
     dye = np.zeros((h, w), dtype=np.float32)
@@ -161,16 +212,54 @@ def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
     u[wall] = 0.0
     v[wall] = 0.0
     dye[wall] = 0.0
-    for _ in range(n):
-        u, v = project(u, v, PRESSURE_ITERS, walls=wall)
-        adv_u, adv_v = u, v
-        u = (advect(adv_u, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-        v = (advect(adv_v, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-        dye = (advect(dye, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-        u[wall] = 0.0
-        v[wall] = 0.0
-        dye[wall] = 0.0
-    return np.ascontiguousarray(dye, dtype=np.float32)
+    return u, v, dye
+
+
+def _step(u, v, dye, wall):
+    """One projection + semi-Lagrangian advection step; walls stay solid."""
+    u, v = project(u, v, PRESSURE_ITERS, walls=wall)
+    adv_u, adv_v = u, v
+    u = (advect(adv_u, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
+    v = (advect(adv_v, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
+    dye = (advect(dye, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
+    u[wall] = 0.0
+    v[wall] = 0.0
+    dye[wall] = 0.0
+    return u, v, dye
+
+
+def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
+    """Baked dye field (float32 HxW): seeded splats + N inviscid steps.
+
+    Splats come from ``sample_blobs`` centers (seeded); each splat adds a
+    radial velocity ring (peak _INK_VMAX at r = sigma, random sign) and a
+    gaussian dye blob. Forces apply on the first step only; every step
+    then projects and advects dye and velocity with 0.999 dissipation.
+    Dye and velocity are zeroed inside wall cells each step.
+    """
+    h, w = max(1, int(h)), max(1, int(w))
+    try:
+        n = max(0, int(steps))
+    except (TypeError, ValueError):
+        n = INK_STILL_STEPS
+    s = _coerce_seed(seed)
+    wall = _coerce_walls(walls, h, w)
+    key = (h, w, s, _wall_fingerprint(wall))
+    state, start = _cache_lookup(key, n)
+    if state is None:
+        u, v, dye = _initial_state(h, w, s, wall)
+        start = 0
+        pending = [(0, (u, v, dye))]
+    else:
+        u, v, dye = state
+        pending = []
+    for step in range(start + 1, n + 1):
+        u, v, dye = _step(u, v, dye, wall)
+        if step % _STRIDE == 0 or step == n:
+            pending.append((step, (u, v, dye)))
+    _cache_store(key, pending)
+    # Copy: callers may mutate the result without poisoning the snapshots.
+    return np.array(dye, dtype=np.float32, copy=True)
 
 
 def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):

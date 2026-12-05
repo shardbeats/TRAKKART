@@ -1588,3 +1588,65 @@ def test_random_flags_anim_frames_differ():
         on = gif_frames(_timg(64, 48), Preset(name="r", method="bayer4",
                         palette="SLIME", **{seed_attr: 5, flag: True}, **kw), 4)
         assert len({f.tobytes() for f in on}) == len(on)
+
+
+# ---- sim continuation cache (Task 3): forward snapshots, bitwise-identical. ----
+
+
+def test_morpho_continuation_is_bitwise_identical():
+    from app.liquid_morpho import _reset_state_cache, morpho_field
+    _reset_state_cache()
+    a = morpho_field(64, 64, "coral", 7, 120)
+    _reset_state_cache()
+    morpho_field(64, 64, "coral", 7, 60)
+    b = morpho_field(64, 64, "coral", 7, 120)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_morpho_pingpong_backward_is_bitwise_identical():
+    from app.liquid_morpho import _reset_state_cache, morpho_field
+    frames = (96, 108, 120, 108)
+    _reset_state_cache()
+    morpho_field(64, 64, "coral", 7, 120)  # leave later snapshots present
+    back = [morpho_field(64, 64, "coral", 7, n) for n in frames]
+    for got, n in zip(back, frames):
+        # Independent oracle: from-zero output, cache reset for every frame.
+        _reset_state_cache()
+        want = morpho_field(64, 64, "coral", 7, n)
+        assert got.tobytes() == want.tobytes()
+
+
+def test_morpho_cache_hit_advances_without_reinit():
+    import app.liquid_morpho as morpho
+    from app.liquid_morpho import _reset_state_cache, morpho_field
+
+    _reset_state_cache()
+    a = morpho_field(64, 64, "coral", 7, 60)
+    key = (*morpho.MORPHO_PRESETS["coral"], 64, 64, 7)
+    assert key in morpho._STATE
+    assert 60 in [steps for steps, _ in morpho._STATE[key]]
+    b = morpho_field(64, 64, "coral", 7, 60)  # same n: cache hit, same bytes
+    assert a.tobytes() == b.tobytes()
+    primed = morpho_field(64, 64, "coral", 7, 120)  # continues from 60
+    _reset_state_cache()
+    fresh = morpho_field(64, 64, "coral", 7, 120)
+    assert primed.tobytes() == fresh.tobytes()
+
+
+def test_ink_continuation_is_bitwise_identical():
+    from app.liquid_ink import _reset_state_cache, ink_dye
+    _reset_state_cache()
+    a = ink_dye(64, 64, 5, 60)
+    _reset_state_cache()
+    ink_dye(64, 64, 5, 30)
+    b = ink_dye(64, 64, 5, 60)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_cache_key_isolated_by_params():
+    from app.liquid_morpho import _reset_state_cache, morpho_field
+    _reset_state_cache()
+    a = morpho_field(64, 64, "coral", 7, 80)
+    morpho_field(64, 64, "mitosis", 7, 80)  # different preset must not poison
+    b = morpho_field(64, 64, "coral", 7, 80)
+    assert a.tobytes() == b.tobytes()

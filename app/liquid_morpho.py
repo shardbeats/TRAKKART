@@ -6,12 +6,17 @@ field to [0, 1] and applies it as a per-pixel luminance lift (like
 caustic), so gray stays gray. progress=None renders the static peak
 (MORPHO_STILL_STEPS); numeric progress maps to
 int(progress * MORPHO_ANIM_STEPS) so frames advance the sim. amount 0 = identity.
+Intermediate (u, v) states are cached per sim key (stride snapshots), so a
+frame continues from the nearest cached step; bytes stay identical to a
+from-zero run.
 
 Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
 (returns an ndarray) so unit tests and the pipeline share one entry.
 """
 
 from __future__ import annotations
+
+import threading
 
 import numpy as np
 
@@ -26,6 +31,72 @@ MORPHO_ANIM_STEPS = 120
 
 _ORTHO = 0.2
 _DIAG = 0.05
+
+# Continuation cache: snapshots of (u, v) at stride multiples, per sim key.
+# Advancing from a snapshot is bitwise identical to recomputing from step 0
+# (the update is deterministic float32), so animation only pays the delta.
+_STRIDE = 10
+_MAX_SNAPSHOTS = 16
+_MAX_KEYS = 4
+_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, np.ndarray]]]] = {}
+_STATE_LOCK = threading.Lock()
+
+
+def _reset_state_cache() -> None:
+    """Drop every continuation snapshot (tests / after monkeypatched constants)."""
+    with _STATE_LOCK:
+        _STATE.clear()
+
+
+def _cache_lookup(key, n: int):
+    """Largest cached snapshot ``k <= n`` for key; LRU-touch the key."""
+    with _STATE_LOCK:
+        snaps = _STATE.get(key)
+        if not snaps:
+            return None, 0
+        best = None
+        for steps, state in snaps:
+            if steps <= n and (best is None or steps > best[0]):
+                best = (steps, state)
+        if best is None:
+            return None, 0
+        _STATE[key] = _STATE.pop(key)  # most recently used last
+        return best[1], best[0]
+
+
+def _cache_store(key, snapshots) -> None:
+    """Merge snapshots under the lock, capping snapshots and live keys."""
+    if not snapshots:
+        return
+    with _STATE_LOCK:
+        snaps = _STATE.setdefault(key, [])
+        if len(_STATE) > _MAX_KEYS:
+            for old in list(_STATE):
+                if old != key:
+                    del _STATE[old]
+                    break
+        merged = {steps: state for steps, state in snaps}
+        for steps, state in snapshots:
+            merged[steps] = state
+        ordered = sorted(merged.items())
+        _STATE[key] = ordered[-_MAX_SNAPSHOTS:]  # drop oldest steps
+
+
+def _initial_state(sh: int, sw: int, s: int) -> tuple[np.ndarray, np.ndarray]:
+    """Step-0 state (u, v) for the capped sim grid (seeded center square)."""
+    rng = np.random.default_rng(s)
+    u = np.ones((sh, sw), dtype=np.float32)
+    v = np.zeros((sh, sw), dtype=np.float32)
+    side = max(1, min(sh, sw) // 8)
+    if side > 1:
+        oy = int(rng.integers(-side // 2, side // 2 + 1))
+        ox = int(rng.integers(-side // 2, side // 2 + 1))
+    else:
+        oy = ox = 0
+    y0 = min(max(sh // 2 - side // 2 + oy, 0), max(sh - side, 0))
+    x0 = min(max(sw // 2 - side // 2 + ox, 0), max(sw - side, 0))
+    v[y0:y0 + side, x0:x0 + side] = 0.95 + 0.05 * rng.random((side, side)).astype(np.float32)
+    return u, v
 
 
 def _laplacian(f: np.ndarray) -> np.ndarray:
@@ -83,20 +154,20 @@ def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
     scale = min(1.0, float(MORPHO_SIM_SIDE) / float(max(h, w)))
     sh = max(1, int(round(h * scale)))
     sw = max(1, int(round(w * scale)))
-    rng = np.random.default_rng(s)
-    u = np.ones((sh, sw), dtype=np.float32)
-    v = np.zeros((sh, sw), dtype=np.float32)
-    side = max(1, min(sh, sw) // 8)
-    if side > 1:
-        oy = int(rng.integers(-side // 2, side // 2 + 1))
-        ox = int(rng.integers(-side // 2, side // 2 + 1))
+    key = (F, k, sh, sw, s)
+    state, start = _cache_lookup(key, n)
+    if state is None:
+        u, v = _initial_state(sh, sw, s)
+        start = 0
+        pending = [(0, (u, v))]
     else:
-        oy = ox = 0
-    y0 = min(max(sh // 2 - side // 2 + oy, 0), max(sh - side, 0))
-    x0 = min(max(sw // 2 - side // 2 + ox, 0), max(sw - side, 0))
-    v[y0:y0 + side, x0:x0 + side] = 0.95 + 0.05 * rng.random((side, side)).astype(np.float32)
-    for _ in range(n):
+        u, v = state
+        pending = []
+    for step in range(start + 1, n + 1):
         u, v = gs_step(u, v, F, k)
+        if step % _STRIDE == 0 or step == n:
+            pending.append((step, (u, v)))
+    _cache_store(key, pending)
     vmin = float(v.min())
     span = float(v.max()) - vmin
     if span < 1e-6:
