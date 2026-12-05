@@ -137,6 +137,7 @@ tools/quality_metrics.py :: 5 quality gates -> data/quality_report.json
 
 100% tests passing, >=80% branch coverage, Gherkin scenarios green,
 export smoke (>500B per PNG), no-leak scan (no personal data).
+Runtime deps are pinned in `requirements.lock.txt`; `tests/test_dependency_lock.py` fails on drift (update the lock deliberately).
 
 ```
 .venv\Scripts\python tools\quality_metrics.py

@@ -47,6 +47,19 @@ def install_crash_hook(log_path):
     return _hook
 
 
+def log_dependency_versions() -> None:
+    """One startup line with the locked runtime versions (best-effort)."""
+    import importlib.metadata as md
+    import logging
+
+    try:
+        logging.getLogger("trakkart").info(
+            "deps numpy=%s numba=%s pillow=%s",
+            md.version("numpy"), md.version("numba"), md.version("Pillow"))
+    except Exception:  # noqa: BLE001 - metadata is informational only
+        pass
+
+
 def main() -> int:
     try:
         from app.accelerate import ensure_numba_cache_dir
@@ -76,6 +89,7 @@ def main() -> int:
     import logging
 
     logging.getLogger("trakkart").info("TRAKKART v%s starting", __version__)
+    log_dependency_versions()
     app = QApplication(sys.argv)
     app.setApplicationName("TRAKKART")
     app.setOrganizationName("ShardBeats")

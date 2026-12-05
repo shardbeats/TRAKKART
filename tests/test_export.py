@@ -542,3 +542,24 @@ def test_no_positional_export_calls():
                  if _tail_order(fn) != list(_UNIFIED_TAIL)}
     assert bad_order == {}, (
         f"orden unificado roto (size ... sp404): {bad_order}")
+
+
+def test_export_metadata_has_no_absolute_paths(tmp_path: Path):
+    """Hardening W1 Task 2: metadata.json never ships absolute paths.
+
+    Pins the current contract: only names/params go in the bundle, never the
+    user's machine layout (Windows drive, macOS home or the tmp dir).
+    """
+    from app.exporter import ExportOptions, ExportSelection, export_with_options
+
+    opts = ExportOptions(
+        base="meta",
+        size=128,
+        selection=ExportSelection(image=True, thumb_1080p=True, metadata=True),
+    )
+    paths, skipped = export_with_options(
+        _img_export(), tmp_path, opts, meta={"ratio": "1:1"})
+    assert skipped == [] and "metadata" in paths
+    text = paths["metadata"].read_text(encoding="utf-8")
+    assert "C:\\" not in text and "C:/" not in text
+    assert "/Users/" not in text and str(tmp_path) not in text
