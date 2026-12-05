@@ -1,6 +1,5 @@
-"""Canvas tests: exact ratios, clamp, contain, fallbacks + free custom."""
-
 from PIL import Image
+
 
 from app.canvas import (
     CROP_MODES,
@@ -14,6 +13,15 @@ from app.canvas import (
     ratio_value,
     to_canvas,
 )
+
+
+from app.exporter import _main_dims
+
+
+"""Canvas pins (canvas, unified docsize). (merged dic-2026, 0 tests removed)."""
+
+
+# ---- from tests/test_canvas.py: Canvas tests: exact ratios, clamp, contain, fallbacks + free custom. ----
 
 
 def _img(w: int = 400, h: int = 300) -> Image.Image:
@@ -59,7 +67,7 @@ def test_contain_pads_without_cropping():
     # Long side preserved: no longer pads a landscape photo up to 400x711.
     assert out.size == (225, 400)
     assert out.getpixel((112, 5)) == (0, 0, 0)  # top bar
-    assert out.getpixel((112, 200)) == (80, 40, 120)  # source, centered
+    assert out.getpixel((112, 200)) == (80, 40, 120)
 
 
 def test_contain_caps_working_canvas_to_document():
@@ -214,4 +222,56 @@ def test_tiny_blur_radius_keeps_the_backdrop_readable():
     left = out.getpixel((0, h // 2))
     right = out.getpixel((w - 1, h // 2))
     assert left[0] > left[2]  # red half survives behind the foreground
-    assert right[2] > right[0]  # blue half survives too
+    assert right[2] > right[0]
+
+
+# ---- from tests/test_docsize_unified.py: R0 Task 1 pinnes: doc-size unification pins (RED antes de mover codigo). ----
+
+
+def test_main_dims_agrees_with_doc_dimensions_1_1():
+    assert doc_dimensions("1:1", 1080) == (1080, 1080)
+    assert _main_dims({"ratio": "1:1"}, 1080) == (1080, 1080)
+    assert _main_dims({"ratio": "1:1"}, 1080) == doc_dimensions("1:1", 1080)
+
+
+def test_custom_non_square_keeps_wh():
+    assert doc_dimensions("custom", 3000, 1080, 720) == (1080, 720)
+    assert _main_dims({"ratio": "custom", "canvas": {"w": 1080, "h": 720}}, 3000) == (1080, 720)
+
+
+def test_unknown_ratio_fallback_agrees():
+    assert doc_dimensions("bogus", 1080) == _main_dims({"ratio": "bogus"}, 1080)
+
+
+def test_legacy_916_rounding_unchanged():
+    # Redondeo legacy intacto: NO "arreglarlo" (1688*16 != 3000*9 a proposito).
+    assert canvas_size_for("9:16", 3000) == (1688, 3000)
+    assert doc_dimensions("9:16", 3000) == (1688, 3000)
+    assert _main_dims({"ratio": "9:16"}, 3000) == (1688, 3000)
+
+
+def test_export_size_derived_invariant(window):
+    for spn in (window.spn_canvas_w, window.spn_canvas_h):
+        spn.blockSignals(True)
+        spn.setValue(1080)
+        spn.blockSignals(False)
+    from app.ui import params_controller as par
+
+    p = par.build_params(window)
+    assert (p.canvas_w, p.canvas_h) == (1080, 1080)
+    assert p.export_size == max(p.canvas_w, p.canvas_h) == 1080
+
+
+def test_vector_triple_clone_agrees(window):
+    from app.mcp import _vector_cells
+    from app.ui import export_flow as flow
+    from app.vector import vector_bundle
+
+    from app.presets import Preset
+
+    preset = Preset(name="pin", ratio="1:1", canvas_w=256, canvas_h=256,
+                    export_size=256, vector_cell=8)
+    img = Image.new("RGB", (256, 256), (120, 40, 80))
+    window.src = img.copy()
+    _, cols, rows = vector_bundle(img, preset)
+    assert (cols, rows) == flow.estimate_vector_cells(window, preset) == _vector_cells(preset, 256, 256)

@@ -471,7 +471,7 @@ pop); BW presets keep every byte identical; strict 0=off holds.
 ## ASCII mode integration: columns-rule config end to end
 
 ```
-C:\venvs\dev\Scripts\python.exe -m pytest tests/test_ascii_config.py tests/bdd/test_steps_dither.py -q -p no:cacheprovider --no-cov
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_config.py tests/bdd/test_steps_dither.py -q -p no:cacheprovider --no-cov
 ```
 
 `ascii` dict on Preset/RenderSpec/meta (`normalize_config` clamps:
@@ -522,7 +522,7 @@ touching batch/proxy/debounce (already right); exe-size audit
 python main.py --cli --list-presets
 python main.py --cli --preset SLIME_FS --in cover.png --out out
 python main.py --cli --preset SLIME_FS --in covers --out out
-.venv\Scripts\python -m pytest tests/test_cli.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python -m pytest tests/test_interfaces.py -q -p no:cacheprovider --no-cov
 ```
 
 `--out` is always a folder; bundle = batch UI; skip-existing;
