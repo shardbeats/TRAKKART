@@ -1391,3 +1391,80 @@ def test_morpho_gif_frames_move_and_mirror():
     assert len(on) == 4 * 2 - 2 == len(off)
     assert [f.tobytes() for f in on] != [f.tobytes() for f in off]
     assert on[-1].tobytes() == on[1].tobytes()  # ping-pong mirror closes the loop
+
+
+# ---- ink core (Task 4): Stable-Fluids Navier-Stokes ink, still. ----
+
+
+def test_ink_amount_zero_is_identity():
+    from app.liquid_ink import liquid_ink
+
+    im = _timg()
+    assert liquid_ink(im, 0.0).tobytes() == im.tobytes()
+
+
+def test_ink_deterministic_and_seed_varies():
+    from app.liquid_ink import liquid_ink
+
+    kw = dict(amount=1.0, progress=None)
+    a, b = liquid_ink(_timg(), seed=1, **kw), liquid_ink(_timg(), seed=1, **kw)
+    c = liquid_ink(_timg(), seed=2, **kw)
+    assert a.tobytes() == b.tobytes() and a.tobytes() != c.tobytes()
+
+
+def test_ink_gray_stays_gray():
+    from app.liquid_ink import liquid_ink
+
+    out = liquid_ink(_tsolid((128, 128, 128)), 1.0, progress=None)
+    assert all(r == gg == b for r, gg, b in out.get_flattened_data())
+
+
+def test_ink_walls_from_edges():
+    import numpy as _np
+
+    from app.liquid_ink import ink_walls
+
+    flat = _np.full((16, 16), 128.0, dtype=_np.float32)
+    assert ink_walls(flat).dtype == bool and not ink_walls(flat).any()
+    step = _np.zeros((16, 16), dtype=_np.float32)
+    step[:, 8:] = 255.0
+    assert ink_walls(step).any()
+
+
+def test_ink_walls_block_flow():
+    import numpy as _np
+
+    from app.liquid_ink import ink_dye
+
+    h, w = 24, 48
+    walls = _np.zeros((h, w), dtype=bool)
+    walls[:, 24] = True
+    dye = ink_dye(h, w, seed=1350, steps=60, walls=walls)  # seed pinned: splats fall left of the wall
+    assert _np.isfinite(dye).all()
+    left = float((dye[:, :24] ** 2).sum())
+    right = float((dye[:, 25:] ** 2).sum())
+    assert left > 0.0 and right < 0.01 * left
+
+
+def test_ink_tiny_canvas_finite():
+    import numpy as _np
+
+    from app.liquid_ink import liquid_ink
+
+    out = liquid_ink(_tsolid((200, 50, 90), 4, 4), 1.0, progress=None)
+    assert out.size == (4, 4) and _np.isfinite(
+        _np.asarray(out, dtype=_np.float32)).all()
+
+
+def test_ink_bad_seed_coerced():
+    from app.liquid_ink import liquid_ink
+
+    a = liquid_ink(_timg(), 1.0, seed=2**40, progress=None)
+    assert a.tobytes() == liquid_ink(_timg(), 1.0, seed=2**40, progress=None).tobytes()
+
+
+def test_ink_odd_canvas_shape():
+    from app.liquid_ink import liquid_ink
+
+    out = liquid_ink(_tsolid((90, 60, 120), 97, 61), 1.0, progress=None)
+    assert out.size == (97, 61)
