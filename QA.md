@@ -66,7 +66,7 @@ Puerta sRGB ICC (P11, opt-in): OFF es byte-idéntico (sin flag == `icc=False` en
 ## Motors grid (dic-2026)
 
 ```
-C:\venvs\dev\Scripts\python.exe -m pytest tests/test_motors_grid.py -q -p no:cacheprovider --no-cov
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_dither.py -q -p no:cacheprovider --no-cov
 ```
 
 6 tests: el diálogo levanta 38 celdas (`METHODS`), `fill_all` las rellena, el clic en una celda aplica el método (`cmb_method` + refresh, sin cerrar) y sin imagen no abre (status honesto).
@@ -227,7 +227,7 @@ python -m pytest tests/test_v21_bughunt.py tests/test_clip.py -q -p no:cacheprov
 ## Output budget, tiny sources, zoom badge (nov-2026)
 
 ```
-.venv\Scripts\python -m pytest tests/test_canvas.py tests/test_window_api.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python -m pytest tests/test_canvas.py tests/test_window.py -q -p no:cacheprovider --no-cov
 ```
 
 - `OUTPUT_MP_BUDGET` (36 MP): the Document panel and the export dialog show
@@ -502,7 +502,7 @@ touching batch/proxy/debounce (already right); exe-size audit
 ## Polish (R12+R13)
 
 ```
-.venv\Scripts\python -m pytest tests/test_polish.py -q -p no:cacheprovider --no-cov
+.venv\Scripts\python -m pytest tests/test_ux.py -q -p no:cacheprovider --no-cov
 ```
 
 - R12: 9:16 still previews (sync + async) + crop editor frame show

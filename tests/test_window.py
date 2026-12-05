@@ -1,6 +1,13 @@
-"""Window API sweep: thin MainWindow delegations (they must at least not crash)."""
+from __future__ import annotations
+
 
 from PIL import Image
+
+
+"""Main-window pins (API, icon). (merged dic-2026, 0 tests removed)."""
+
+
+# ---- from tests/test_window_api.py: Window API sweep: thin MainWindow delegations (they must at least not crash). ----
 
 
 def _img():
@@ -88,7 +95,7 @@ def test_window_api_sweep(window, qt_app, monkeypatch, tmp_path):
     window._load_url("http://example.invalid/x.png")  # warns, keeps going
     monkeypatch.setattr("app.safety.check_image", lambda *a, **k: (_ for _ in ()).throw(
         __import__("app.safety", fromlist=["TooBigError"]).TooBigError("huge")))
-    window._load_pil(_img())  # too big: warns, keeps going
+    window._load_pil(_img())
 
 
 def test_window_dialogs_and_share(window, qt_app, monkeypatch, tmp_path):
@@ -167,7 +174,7 @@ def test_window_batch_and_export_paths(window, qt_app, monkeypatch, tmp_path):
     assert (tmp_path / "dst").exists()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: "")
     window.run_batch_with_input(src)  # no output dir: returns early
-    window.close()  # cleanup path: stops timers, flags cancel
+    window.close()
 
 
 def test_save_current_preset_paths(window, qt_app, monkeypatch, tmp_path, isolated_presets):
@@ -348,3 +355,35 @@ def test_motif_box_only_visible_for_motif(window, qt_app):
     assert not window._motif_box.isHidden()
     assert window.step_method(1) != "motif"  # stepping away hides it again
     assert window._motif_box.isHidden()
+
+
+# ---- from tests/test_window_icon.py: Window icon pins (nov-2026): title-bar corner must not fall back to W11 defaul...
+
+
+def test_find_app_icon_resolves_in_dev():
+    from app.paths import find_app_icon
+
+    icon = find_app_icon("icon.png")
+    assert icon is not None and icon.is_file()
+
+
+def test_find_app_icon_missing_returns_none(tmp_path, monkeypatch):
+    import app.paths as P
+
+    monkeypatch.setattr(P, "bundle_path", lambda *a: tmp_path / "nope.png")
+    assert P.find_app_icon("nope.png") is None
+
+
+def test_main_window_has_icon(window):
+    assert not window.windowIcon().isNull()
+
+
+def test_qapp_global_icon_follows_window(window, qt_app):
+    from PySide6.QtGui import QIcon
+
+    from app.paths import find_app_icon
+
+    icon = find_app_icon("icon.png")
+    assert icon is not None
+    qt_app.setWindowIcon(QIcon(str(icon)))
+    assert not qt_app.windowIcon().isNull()
