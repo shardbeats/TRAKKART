@@ -30,7 +30,14 @@ def test_lock_covers_runtime_set():
 
 def test_runtime_versions_match_lock():
     lock = _lock()
-    drift = {p: (md.version(p), lock[p]) for p in RUNTIME if md.version(p) != lock[p]}
+    drift = {}
+    for pkg in RUNTIME:
+        try:
+            installed = md.version(pkg)
+        except md.PackageNotFoundError:
+            installed = "not installed"
+        if installed != lock[pkg]:
+            drift[pkg] = (installed, lock[pkg])
     assert not drift, (
         f"version drift (installed, locked): {drift}; "
         "update requirements.lock.txt deliberately"

@@ -561,5 +561,7 @@ def test_export_metadata_has_no_absolute_paths(tmp_path: Path):
         _img_export(), tmp_path, opts, meta={"ratio": "1:1"})
     assert skipped == [] and "metadata" in paths
     text = paths["metadata"].read_text(encoding="utf-8")
-    assert "C:\\" not in text and "C:/" not in text
-    assert "/Users/" not in text and str(tmp_path) not in text
+    import re
+    assert not re.search(r"[A-Za-z]:[\\/]", text), text  # any Windows absolute path
+    assert "/Users/" not in text and "/home/" not in text
+    assert str(tmp_path) not in text
