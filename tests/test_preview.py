@@ -703,3 +703,32 @@ def test_pure_build_matches_widgets():
     raw2 = dict(raw)
     raw2["scanlines"] = 1
     assert par.build_params_from_dict(raw2).scanlines == 2
+
+
+# ---- from Task 5 (hardening): preview/export scale policy pinned. ----
+
+
+def test_scale_policy_covers_size_sensitive_params():
+    import dataclasses
+
+    from app.pipeline import RenderSpec
+    from app.services.render_service import NON_SIZE_FIELDS, SCALE_POLICY
+
+    fields = {f.name for f in dataclasses.fields(RenderSpec)}
+    assert (set(SCALE_POLICY) | NON_SIZE_FIELDS) == fields
+    assert not (set(SCALE_POLICY) & NON_SIZE_FIELDS)
+    assert set(SCALE_POLICY.values()) <= {"scaled", "fixed"}
+
+
+def test_scale_policy_matches_runtime_behaviour():
+    from app.services.render_service import (RADIUS_KEYS, SCALE_POLICY,
+                                             compensate_preview_params)
+    kw = {k: 10 for k in SCALE_POLICY if SCALE_POLICY[k] == "scaled"}
+    kw["pixel_size"] = 4
+    assert compensate_preview_params(dict(kw), 1.0) == kw  # f=1 is a no-op
+    kw["letterbox"] = 10
+    out = compensate_preview_params(dict(kw), 0.5)
+    assert out["pixel_size"] == 8
+    for k in RADIUS_KEYS:
+        assert out[k] == 5
+    assert out["letterbox"] == 10  # fixed at any f

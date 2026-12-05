@@ -140,9 +140,146 @@ def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:
     return content_key(img, int(max_side))
 
 
-# Radius-like FX are pixel distances, so they shrink with f to keep
-# proportions. Amount-like FX (grain, vignette, wave) are untouched.
-RADIUS_KEYS = ("glow_radius", "border", "scanlines", "grille", "halftone", "letterbox")
+# Preview/export scale policy: every size-sensitive RenderSpec field is
+# classified once. "scaled" = a pixel distance/offset/period in document
+# pixels, multiplied by the preview factor f so the export keeps the same
+# proportions. "fixed" = intentionally resolution-independent (amounts,
+# percentages, seeds, angles, discrete levels, capped sim/print grids).
+# Every RenderSpec field must be in exactly one of SCALE_POLICY (size-
+# sensitive) or NON_SIZE_FIELDS (not size-sensitive). The pin test asserts
+# that equality against the real dataclass, so a new field fails until it
+# is classified here.
+SCALE_POLICY: dict[str, str] = {
+    # Pixel units: shrink with f (preview is smaller than the document).
+    "pixel_size": "scaled",        # dither block side in source px (inverse f)
+    "pre_blur": "scaled",          # gaussian radius px
+    "pre_smooth": "scaled",        # extra gaussian radius px
+    "pre_warp": "scaled",          # liquid warping displacement px
+    "glow_radius": "scaled",       # glow gaussian radius px
+    "scanlines": "scaled",         # dark-row period px (<2 = off at small f)
+    "halftone": "scaled",          # print-screen cell px (<3 = off at small f)
+    "border": "scaled",            # frame thickness px
+    "glitch_chroma": "scaled",     # R/B channel shift px
+    "glitch_slice_max": "scaled",  # max horizontal band offset px
+    "wave": "scaled",              # CRT row displacement amplitude px
+    "post_blur": "scaled",         # post-dither gaussian radius px
+    # Resolution-independent by design (documented in the task report).
+    "pre_sharpen": "fixed",        # count of SHARPEN passes, not a distance
+    "pre_denoise": "fixed",        # discrete 1-5 strength (kernel 3-11 px)
+    "grain": "fixed",              # noise amplitude in levels
+    "detail": "fixed",             # unsharp amount (sigma follows pixel_size)
+    "letterbox": "fixed",          # % of height, not a pixel distance
+    "grille": "fixed",             # CRT mask, only 2/3 px are valid values
+    "dust": "fixed",               # density % of pixels
+    "pixelsort": "fixed",          # luminance threshold 0-255
+    "mosh_size": "fixed",          # feature-size % (100 = classic)
+    "jpeg": "fixed",               # JPEG quality amount 0-100
+    "post_sharpen": "fixed",       # count of SHARPEN passes, not a distance
+    "motif": "fixed",              # 32x32 threshold matrix (sizes in cells)
+    "stencil": "fixed",            # k/grain amounts; local radius follows dims
+    "riso": "fixed",               # clamped print screen (residual coarsening)
+    "warp": "fixed",               # warp_lines: pitch multiplier + relative amp
+    "screen_angle": "fixed",       # degrees
+    "phase": "fixed",              # animation frame index
+    "pre_morpho": "fixed",         # reaction-diffusion sim on a capped grid
+    "pre_ink": "fixed",            # fluid sim on a capped grid
+    "cmyk_lpi": "fixed",           # print/document line screen, not preview px
+    "dpi": "fixed",                # document print resolution property
+}
+
+#: RenderSpec fields deliberately outside SCALE_POLICY. Each is geometry,
+#: a seed, a threshold/amount/percentage, a color/palette/list, a timeline
+#: value, an engine/stack/mode dict or a name: none is a preview-relative
+#: pixel distance. Exhaustive by pin: a new field must be added here or to
+#: SCALE_POLICY.
+NON_SIZE_FIELDS: frozenset[str] = frozenset({
+    # Geometry / canvas / crop: handled by the preview downscale itself.
+    "ratio",            # aspect ratio label, not a px value
+    "canvas_w",         # document width, geometry
+    "canvas_h",         # document height, geometry
+    "crop_mode",        # cover/contain/... mode name
+    "focus_x",          # crop focus X in percent
+    "focus_y",          # crop focus Y in percent
+    "crop_zoom",        # crop zoom multiplier, not a px distance
+    # Dither engine / recipe / colors / thresholds.
+    "method",           # dither engine name
+    "palette_name",     # palette name
+    "custom_palette",   # explicit RGB color list
+    "palette_depth",    # palette color count
+    "threshold",        # dither threshold 0-255
+    "serpentine",       # scan-order flag
+    "linear_light",     # color-space flag
+    "rosette",          # CMYK rosette preset name
+    "adjust",           # color adjustments bundle (amounts)
+    "pre_hue",          # hue rotation in degrees
+    "posterize",        # quantization level count
+    "replace_color",    # brand hex color
+    "border_color",     # frame hex color
+    "vignette",         # vignette strength percent
+    "glow_intensity",   # glow blend amount percent
+    "glow_threshold",   # glow luma threshold 0-255
+    "duotone_dark",     # duotone hex color
+    "duotone_light",    # duotone hex color
+    "duotone_mid",      # duotone midpoint percent
+    "split_tone",       # split-tone amount percent
+    "fade",             # fade amount percent
+    "gradient_stops",   # gradient color-stop list
+    "halftone_shape",   # dot/line screen shape name
+    # Seeds (pattern identity, never distances).
+    "warp_seed",        # liquid warp seed
+    "twist_seed",       # per-frame warp twist seed
+    "goo_seed",         # goo sim seed
+    "caustic_seed",     # caustic sim seed
+    "morpho_seed",      # morpho sim seed
+    "ink_seed",         # ink sim seed
+    "mix_seed",         # water/oil sim seed
+    "grain_seed",       # grain seed
+    "dust_seed",        # dust seed
+    "glitch_slice_seed",  # slice-shift seed
+    "pixelsort_seed",   # pixel-sort seed
+    "wave_seed",        # CRT wave seed
+    "mosh_seed",        # datamosh seed
+    "drift_seed",       # drift seed
+    "paste_seed",       # paste seed
+    # Relative liquid / texture / glitch parameters (no px units).
+    "pre_warp_scale",   # warp noise cell multiplier
+    "pre_warp_rise",    # warp rise weight
+    "pre_warp_drift",   # warp drift weight
+    "pre_warp_twist",   # warp twist weight
+    "pre_goo",          # goo amount (normalized sim)
+    "pre_goo_blobs",    # goo blob count
+    "pre_goo_thresh",   # goo threshold 0-1
+    "pre_caustic",      # caustic amount (normalized sim)
+    "pre_caustic_scale",  # caustic field scale multiplier
+    "pre_morpho_preset",  # morpho preset name
+    "liquid_progress",  # liquid animation progress
+    "liquid_env",       # liquid envelope 0-1
+    "liquid_method",    # liquid method name
+    "liquid_flow",      # liquid flow pattern name
+    "liquid_speed",     # liquid speed multiplier
+    "liquid_hold",      # liquid hold seconds
+    "grain_shadows",    # grain tone weight [-1, 1]
+    "glitch_slice_bands",  # band count, not a distance
+    "mosh",             # datamosh amount percent
+    "mosh_mode",        # datamosh mode name
+    # Timeline / drift / paste values (percent, loops, names).
+    "drift_pattern",    # drift pattern name
+    "drift_amount",     # drift amount percent
+    "drift_progress",   # animation timeline progress
+    "drift_loops",      # drift loop count
+    "drift_position",   # drift timeline position percent
+    "paste_mode",       # paste mode name
+    "paste_opacity",    # paste opacity percent
+    "paste_blend",      # paste blend mode name
+    # Effect stacks / config dicts (all relative or name-based).
+    "fx_stack",         # post-dither effect ids and order
+    "ascii",            # ASCII config (density in columns)
+})
+
+# Scaled pixel distances applied as radius-like values (* f). pixel_size is
+# scaled separately (inverse f) and must never appear here (no double scale).
+RADIUS_KEYS = tuple(k for k, v in SCALE_POLICY.items()
+                    if v == "scaled" and k != "pixel_size")
 
 
 def compensate_preview_params(kwargs: dict, f: float) -> dict:
@@ -184,10 +321,10 @@ def render_preview_small(img: Image.Image, preset: Preset,
     """Fast render for preview: downscale + compensated pixel units.
 
     pixel_size is a block size in source pixels, so it grows as 1/f to
-    keep the dither readable. Radius-like FX (glow, border, scanlines,
-    grille, halftone, letterbox) are pixel distances, so they shrink
-    with f to keep proportions. Amount-like FX (grain, vignette, wave)
-    are left untouched.
+    keep the dither readable. Every other scaled field in `SCALE_POLICY`
+    (blurs, offsets, periods, borders) is a pixel distance in document
+    space, so it shrinks with f to keep proportions. Amounts, percentages,
+    angles, seeds and capped sim/print grids are fixed by design.
     """
     small, f = downscale_for_preview(img, max_side=max_side)
     kwargs = preset_to_render_kwargs(preset)
@@ -265,6 +402,7 @@ def should_render_async(img: Image.Image) -> bool:
 __all__ = [
     "PREVIEW_LONG_SIDE",
     "RADIUS_KEYS",
+    "SCALE_POLICY",
     "PreviewCache",
     "_DOWNSCALE_CACHE",
     "_downscale_cache_key",
