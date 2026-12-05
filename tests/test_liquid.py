@@ -1538,3 +1538,51 @@ def test_ink_widgets_drive_params(window):
     import pytest
     window.sld_ink.setValue(60)  # follows sld_morpho convention
     assert window.current_params().pre_ink == pytest.approx(0.6)
+
+
+# ---- morpho/ink full-random flags (dic-2026): standard plumbing + anim. ----
+
+
+def test_random_flags_default_off_and_roundtrip():
+    from app.presets import Preset
+    p = Preset(name="r")
+    assert p.morpho_random is False and p.ink_random is False
+    p2 = Preset(name="r", morpho_random=True, ink_random=True)
+    back = Preset.from_dict(p2.to_dict())
+    assert back.morpho_random is True and back.ink_random is True
+
+
+def test_random_flags_meta_roundtrip():
+    from app.preset_store import preset_from_metadata
+    from app.presets import Preset
+    p = Preset(name="r", pre_morpho=0.5, pre_ink=0.5,
+               morpho_random=True, ink_random=True)
+    back = preset_from_metadata({"params": p.meta()})
+    assert back.morpho_random is True and back.ink_random is True
+
+
+def test_random_flags_legacy_dict_defaults_off():
+    from app.presets import Preset
+    d = {"name": "old", "method": "bayer4", "palette": "SLIME"}
+    p = Preset.from_dict(d)
+    assert p.morpho_random is False and p.ink_random is False
+
+
+def test_morpho_random_still_ignores_flag():
+    from app.pipeline import RenderSpec, render_spec
+    from app.presets import Preset
+    off = RenderSpec.from_preset(Preset(name="r", pre_morpho=0.8, morpho_seed=7))
+    on = RenderSpec.from_preset(Preset(name="r", pre_morpho=0.8, morpho_seed=7,
+                                       morpho_random=True))
+    assert render_spec(_timg(), off).tobytes() == render_spec(_timg(), on).tobytes()
+
+
+def test_random_flags_anim_frames_differ():
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    for kw, seed_attr in (({"pre_morpho": 0.8}, "morpho_seed"),
+                          ({"pre_ink": 0.8}, "ink_seed")):
+        flag = "morpho_random" if "pre_morpho" in kw else "ink_random"
+        on = gif_frames(_timg(64, 48), Preset(name="r", method="bayer4",
+                        palette="SLIME", **{seed_attr: 5, flag: True}, **kw), 4)
+        assert len({f.tobytes() for f in on}) == len(on)

@@ -22,6 +22,8 @@ LIQUID_RANDOM_SEEDS = (
     ("warp_random", "warp_seed"),
     ("goo_random", "goo_seed"),
     ("caustic_random", "caustic_seed"),
+    ("morpho_random", "morpho_seed"),
+    ("ink_random", "ink_seed"),
 )
 
 

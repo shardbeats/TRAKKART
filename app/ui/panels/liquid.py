@@ -154,6 +154,9 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic growth pattern (same seed = same coral)",
              "Re-roll the growth pattern",
              lambda: roll_seed(win, "spn_morpho_seed", "Morpho"))
+    random_checkbox(g, win, "chk_morpho_random", "Full random (fresh pattern every frame)",
+                    "Opt-in chaos: each animated frame gets a new growth pattern. "
+                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
     hlab(g, "Ink (Stable-Fluids):")
     win.sld_ink, _ = labeled_slider(win, g, "Ink:", 0, 100, 0,
                                     "Stable-Fluids ink relief 0-1.0 (0 = off)",
@@ -162,3 +165,6 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic splat layout (same seed = same ink)",
              "Re-roll the splat layout",
              lambda: roll_seed(win, "spn_ink_seed", "Ink"))
+    random_checkbox(g, win, "chk_ink_random", "Full random (fresh splats every frame)",
+                    "Opt-in chaos: each animated frame gets a new splat layout. "
+                    "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")

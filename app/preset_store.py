@@ -400,6 +400,6 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "vector_cell": _get(params, "vector_cell", 8),
     }
     # Full-random flags (one per liquid engine; loop keeps them together).
-    for _k in ("warp", "goo", "caustic"):
+    for _k in ("warp", "goo", "caustic", "morpho", "ink"):
         flat[f"{_k}_random"] = bool(_get(liquids, f"{_k}_random", False))
     return Preset.from_dict(flat)

@@ -623,8 +623,10 @@ BINDINGS: tuple = (
     ("pre_morpho",) + _slider("sld_morpho", 100.0),
     ("pre_morpho_preset",) + _combo("cmb_morpho_preset"),
     ("morpho_seed",) + _spin("spn_morpho_seed"),
+    ("morpho_random",) + _check("chk_morpho_random"),
     ("pre_ink",) + _slider("sld_ink", 100.0),
     ("ink_seed",) + _spin("spn_ink_seed"),
+    ("ink_random",) + _check("chk_ink_random"),
     # liquid_method + mix_seed parked 2026-11-30 (no Method UI; fields stay dormant in Preset)
     ("pre_liquid_flow",) + _combo("cmb_liquid_flow"),
     ("liquid_speed",) + _spin("spn_liquid_speed"),
