@@ -1468,3 +1468,35 @@ def test_ink_odd_canvas_shape():
 
     out = liquid_ink(_tsolid((90, 60, 120), 97, 61), 1.0, progress=None)
     assert out.size == (97, 61)
+
+
+def test_ink_preset_roundtrip():
+    from app.presets import Preset
+    p = Preset(name="i", pre_ink=0.6, ink_seed=9)
+    back = Preset.from_dict(p.to_dict())
+    assert (back.pre_ink, back.ink_seed) == (0.6, 9)
+
+
+def test_ink_off_is_legacy_render():
+    from app.pipeline import RenderSpec, render_spec
+    spec_off = RenderSpec(method="bayer4", palette_name="SLIME", pre_ink=0.0)
+    assert render_spec(_timg(), spec_off).tobytes() == render_spec(_timg(), RenderSpec(method="bayer4", palette_name="SLIME")).tobytes()
+
+
+def test_ink_golden_small():
+    import hashlib
+    from app.liquid_ink import liquid_ink
+    out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE, progress=None)
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "1be63ab02eca9ba343312c63d2da22d44b39ab4822893f2ce56bedda15f5df9c"
+
+
+def test_ink_progress_moves():
+    from app.liquid_ink import liquid_ink
+    a = liquid_ink(_timg(), 1.0, progress=0.0)
+    assert a.tobytes() != liquid_ink(_timg(), 1.0, progress=0.5).tobytes()
+
+
+def test_ink_widgets_drive_params(window):
+    import pytest
+    window.sld_ink.setValue(60)  # follows sld_morpho convention
+    assert window.current_params().pre_ink == pytest.approx(0.6)

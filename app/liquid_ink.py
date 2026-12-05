@@ -7,8 +7,8 @@ block the flow; an inviscid step is a Jacobi pressure projection followed
 by dye and velocity advected with the velocity (semi-Lagrangian
 backtrace). The baked dye field is normalized and applied as a per-pixel
 luminance lift (like caustic/morpho), so gray stays gray. progress=None
-renders the static peak (INK_STILL_STEPS); numeric progress is treated as
-still for now (Task 5 wires the anim mapping). amount 0 = identity.
+renders the static peak (INK_STILL_STEPS); numeric progress maps to
+int(progress * INK_ANIM_STEPS) so frames advance the sim. amount 0 = identity.
 
 Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
 (returns an ndarray) so unit tests and the pipeline share one entry.
@@ -177,9 +177,10 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):
     """Stable-Fluids ink tone relief over arr. amount 0 = identity.
 
     progress=None renders the static peak (INK_STILL_STEPS); numeric
-    progress is treated as still for now (Task 5 wires the anim mapping
-    onto INK_ANIM_STEPS). Returns the same kind as the input (PIL Image
-    in -> PIL Image out, else uint8 HxWx3 ndarray).
+    progress maps to sim steps as int(progress * INK_ANIM_STEPS) so
+    animation frames advance the sim (GIF looping reuses ping-pong).
+    Returns the same kind as the input (PIL Image in -> PIL Image out,
+    else uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -188,7 +189,10 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):
     base = np.asarray(arr)
     h, w = int(base.shape[0]), int(base.shape[1])
     amt = float(amount)
-    steps = INK_STILL_STEPS  # numeric progress treated as still until Task 5
+    if progress is None:
+        steps = INK_STILL_STEPS
+    else:
+        steps = int(float(progress) * INK_ANIM_STEPS)
     scale = min(1.0, float(INK_SIM_SIDE) / float(max(h, w)))
     sh = max(1, int(round(h * scale)))
     sw = max(1, int(round(w * scale)))

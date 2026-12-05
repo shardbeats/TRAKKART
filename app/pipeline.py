@@ -86,6 +86,8 @@ class RenderSpec:
     pre_morpho: float = 0.0
     pre_morpho_preset: str = "coral"
     morpho_seed: int = 0xBEEF
+    pre_ink: float = 0.0
+    ink_seed: int = 0x1CE
     liquid_progress: float | None = None
     liquid_env: float | None = None
     liquid_method: str = "water"
@@ -210,6 +212,8 @@ class RenderSpec:
                                if str(getattr(preset, "pre_morpho_preset", "coral") or "coral")
                                in ("coral", "mitosis", "labyrinth") else "coral"),
             morpho_seed=int(getattr(preset, "morpho_seed", 0xBEEF) or 0),
+            pre_ink=float(getattr(preset, "pre_ink", 0.0) or 0.0),
+            ink_seed=int(getattr(preset, "ink_seed", 0x1CE) or 0),
             pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
             pre_warp_drift=float(
                 1.0 if getattr(preset, "pre_warp_drift", 1.0) is None
@@ -403,6 +407,8 @@ class RenderSpec:
                 "morpho": float(getattr(self, "pre_morpho", 0.0) or 0.0),
                 "morpho_preset": str(getattr(self, "pre_morpho_preset", "coral") or "coral"),
                 "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
+                "ink": float(getattr(self, "pre_ink", 0.0) or 0.0),
+                "ink_seed": int(getattr(self, "ink_seed", 0x1CE) or 0),
                 "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
                 "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
                                     else getattr(self, "pre_warp_drift", 1.0)),
@@ -445,6 +451,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "pre_goo", "pre_goo_blobs", "pre_goo_thresh", "goo_seed",
     "pre_caustic", "pre_caustic_scale", "caustic_seed",
     "pre_morpho", "pre_morpho_preset", "morpho_seed",
+    "pre_ink", "ink_seed",
     "pre_warp", "pre_warp_scale", "pre_warp_rise", "pre_warp_drift",
     "pre_warp_twist", "warp_seed", "twist_seed",
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
@@ -500,9 +507,9 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
                                       amount=float(s.drift_amount), progress=pos,
                                       seed=int(getattr(s, "drift_seed", 0xD81F) or 0),
                                       loops=1.0)
-    # LIQUID order: goo -> caustic -> warp. Warp deforms last so the
-    # photometric effects (goo saturates, caustic multiplies) cannot
-    # bury its geometry; single-effect recipes are byte-identical.
+    # LIQUID order: goo -> caustic -> warp -> water_oil -> morpho -> ink.
+    # Photometric lifts stack in recipe order; single-effect recipes
+    # are byte-identical regardless of position.
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
         from app.liquid_goo import liquid_goo
 
@@ -583,6 +590,19 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
             amount=float(getattr(s, "pre_morpho", 0.0) or 0.0) * _env,
             preset=str(getattr(s, "pre_morpho_preset", "coral") or "coral"),
             seed=int(getattr(s, "morpho_seed", 0xBEEF) or 0),
+            progress=(None if getattr(s, "liquid_progress", None) is None
+                      else float(s.liquid_progress))))
+    if float(getattr(s, "pre_ink", 0.0) or 0.0) > 0:
+        from app.liquid_ink import liquid_ink
+
+        import numpy as _np
+
+        _env = getattr(s, "liquid_env", None)
+        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
+        canvas = Image.fromarray(liquid_ink(
+            _np.asarray(canvas),
+            amount=float(getattr(s, "pre_ink", 0.0) or 0.0) * _env,
+            seed=int(getattr(s, "ink_seed", 0x1CE) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
                       else float(s.liquid_progress))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:

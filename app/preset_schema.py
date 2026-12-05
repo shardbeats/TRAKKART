@@ -245,6 +245,8 @@ FIELDS: tuple[_Field, ...] = (
     _Field("pre_morpho", "float", ("range", 0.0, 1.0)),
     _Field("pre_morpho_preset", "str", ("oneof", ("coral", "mitosis", "labyrinth"))),
     _Field("morpho_seed", "int", ("range", 0, 999999)),
+    _Field("pre_ink", "float", ("range", 0.0, 1.0)),
+    _Field("ink_seed", "int", ("range", 0, 999999)),
     _Field("liquid_method", "str", ("oneof", ("water", "water_oil"))),
     _Field("pre_liquid_flow", "str", ("oneof", ("sine", "linear", "pingpong"))),
     _Field("liquid_speed", "int", ("oneof", (1, 2, 3, 4))),

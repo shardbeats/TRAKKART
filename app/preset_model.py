@@ -63,6 +63,8 @@ class Preset:
     pre_morpho: float = 0.0  # LIQUID E4: reaction-diffusion lift, 0 = off
     pre_morpho_preset: str = "coral"  # coral | mitosis | labyrinth
     morpho_seed: int = 0xBEEF  # pattern seed (re-rollable)
+    pre_ink: float = 0.0  # LIQUID E5: Stable-Fluids ink lift, 0 = off
+    ink_seed: int = 0x1CE  # splat layout (re-rollable)
     liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
     pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
     liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
@@ -387,6 +389,8 @@ class Preset:
             "morpho": float(self.pre_morpho),
             "morpho_preset": str(getattr(self, "pre_morpho_preset", "coral") or "coral"),
             "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
+            "ink": float(self.pre_ink),
+            "ink_seed": int(getattr(self, "ink_seed", 0x1CE) or 0),
             # Full-random flags (one per engine; the loop keeps them together).
             **{f"{k}_random": bool(getattr(self, f"{k}_random", False))
                for k in ("warp", "goo", "caustic")},

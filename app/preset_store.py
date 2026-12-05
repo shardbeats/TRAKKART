@@ -308,6 +308,8 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "pre_morpho": _get(liquids, "morpho", 0.0),
         "pre_morpho_preset": _get(liquids, "morpho_preset", "coral"),
         "morpho_seed": _get(liquids, "morpho_seed", 0xBEEF),
+        "pre_ink": _get(liquids, "ink", 0.0),
+        "ink_seed": _get(liquids, "ink_seed", 0x1CE),
         "liquid_method": _get(liquids, "method", "water"),
         "pre_liquid_flow": _get(liquids, "flow", "sine"),
         "liquid_speed": _get(liquids, "speed", 1),

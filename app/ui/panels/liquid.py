@@ -154,3 +154,11 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
              "Deterministic growth pattern (same seed = same coral)",
              "Re-roll the growth pattern",
              lambda: roll_seed(win, "spn_morpho_seed", "Morpho"))
+    hlab(g, "Ink (Stable-Fluids):")
+    win.sld_ink, _ = labeled_slider(win, g, "Ink:", 0, 100, 0,
+                                    "Stable-Fluids ink relief 0-1.0 (0 = off)",
+                                    div=100.0, unit="×")
+    seed_row(g, win, "spn_ink_seed", "btn_ink_dice", "Seed:", 0x1CE,
+             "Deterministic splat layout (same seed = same ink)",
+             "Re-roll the splat layout",
+             lambda: roll_seed(win, "spn_ink_seed", "Ink"))
