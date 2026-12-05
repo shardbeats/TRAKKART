@@ -25,9 +25,6 @@ from app.liquid_goo import liquid_goo
 from app.liquid_mix import MOTOR_OIL, WATER_OIL, liquid_mix, liquid_motor_oil
 
 
-from app.liquid_morpho import liquid_morpho
-
-
 from app import liquid_warp as _lw
 
 
@@ -1298,11 +1295,15 @@ def _tsolid(rgb, w=32, h=32):
 
 
 def test_morpho_amount_zero_is_identity():
+    from app.liquid_morpho import liquid_morpho
+
     im = _timg()
     assert liquid_morpho(im, 0.0).tobytes() == im.tobytes()
 
 
 def test_morpho_deterministic_and_seed_varies():
+    from app.liquid_morpho import liquid_morpho
+
     a = liquid_morpho(_timg(), 1.0, preset="coral", seed=7, progress=None)
     b = liquid_morpho(_timg(), 1.0, preset="coral", seed=7, progress=None)
     c = liquid_morpho(_timg(), 1.0, preset="coral", seed=8, progress=None)
@@ -1310,36 +1311,50 @@ def test_morpho_deterministic_and_seed_varies():
 
 
 def test_morpho_presets_distinct():
+    from app.liquid_morpho import liquid_morpho
+
     outs = {p: liquid_morpho(_timg(), 1.0, preset=p, progress=None).tobytes()
             for p in ("coral", "mitosis", "labyrinth")}
     assert len(set(outs.values())) == 3
 
 
 def test_morpho_gray_stays_gray():
+    from app.liquid_morpho import liquid_morpho
+
     out = liquid_morpho(_tsolid((128, 128, 128)), 1.0, progress=None)
     assert all(r == gg == b for r, gg, b in out.get_flattened_data())
 
 
 def test_morpho_tiny_canvas_finite():
     import numpy as _np
+
+    from app.liquid_morpho import liquid_morpho
+
     out = liquid_morpho(_tsolid((200, 50, 90), 4, 4), 1.0, progress=None)
     assert out.size == (4, 4) and _np.isfinite(
         _np.asarray(out, dtype=_np.float32)).all()
 
 
 def test_morpho_bad_seed_coerced():
+    from app.liquid_morpho import liquid_morpho
+
     a = liquid_morpho(_timg(), 1.0, seed=-5, progress=None)
     b = liquid_morpho(_timg(), 1.0, seed=-5, progress=None)
     assert a.tobytes() == b.tobytes()
 
 
 def test_morpho_odd_canvas_shape():
+    from app.liquid_morpho import liquid_morpho
+
     out = liquid_morpho(_tsolid((90, 60, 120), 97, 61), 1.0, progress=None)
     assert out.size == (97, 61)
 
 
 def test_morpho_flat_input_finite():
     import numpy as _np
+
+    from app.liquid_morpho import liquid_morpho
+
     out = liquid_morpho(_tsolid((0, 0, 0)), 1.0, progress=None)
     assert _np.isfinite(_np.asarray(out, dtype=_np.float32)).all()
 
@@ -1360,6 +1375,9 @@ def test_morpho_off_is_legacy_render():
 
 def test_morpho_golden_small():
     import hashlib
+
+    from app.liquid_morpho import liquid_morpho
+
     out = liquid_morpho(_tsolid((90, 60, 120), 24, 24), 1.0,
                         preset="coral", seed=0xBEEF, progress=None)
     assert hashlib.sha256(out.tobytes()).hexdigest() == "b0c536d7f7749c4506bd6105fa7ca8c952a4f1b2290b8a941e1c515d24b9bf20"
@@ -1372,12 +1390,16 @@ def test_morpho_widgets_drive_params(window):
 
 
 def test_morpho_progress_moves_and_returns():
+    from app.liquid_morpho import liquid_morpho
+
     a = liquid_morpho(_timg(), 1.0, preset="coral", progress=0.0)
     b = liquid_morpho(_timg(), 1.0, preset="coral", progress=0.5)
     assert a.tobytes() != b.tobytes()
 
 
 def test_morpho_anim_deterministic():
+    from app.liquid_morpho import liquid_morpho
+
     kw = dict(amount=1.0, preset="labyrinth", seed=3)
     assert liquid_morpho(_timg(), progress=0.25, **kw).tobytes() == liquid_morpho(_timg(), progress=0.25, **kw).tobytes()
 
@@ -1444,6 +1466,22 @@ def test_ink_walls_block_flow():
     left = float((dye[:, :24] ** 2).sum())
     right = float((dye[:, 25:] ** 2).sum())
     assert left > 0.0 and right < 0.01 * left
+
+
+def test_ink_walls_block_flow_negative_control():
+    import numpy as _np
+
+    from app.liquid_ink import ink_dye
+
+    h, w = 24, 48
+    walls = _np.zeros((h, w), dtype=bool)
+    walls[:, 24] = True
+    dye_walled = ink_dye(h, w, seed=1350, steps=60, walls=walls)
+    dye_open = ink_dye(h, w, seed=1350, steps=60, walls=None)
+    right_walled = float((dye_walled[:, 25:] ** 2).sum())
+    right_open = float((dye_open[:, 25:] ** 2).sum())
+    assert right_open > 0.0
+    assert right_walled < 0.01 * right_open
 
 
 def test_ink_tiny_canvas_finite():

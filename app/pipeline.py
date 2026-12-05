@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from PIL import Image
 
+import numpy as np
+
 from app.adjust import Adjust
 from app.canvas import to_canvas
 from app.dither import apply_method, predither_grain_active
@@ -171,6 +173,8 @@ class RenderSpec:
             normalize_slice_bands,
         )
 
+        from app.liquid_morpho import coerce_morpho_preset
+
         return RenderSpec(
             method=preset.method,
             palette_name=preset.palette,
@@ -208,9 +212,7 @@ class RenderSpec:
                 else getattr(preset, "pre_caustic_scale", 2.0)),
             caustic_seed=int(getattr(preset, "caustic_seed", 0xCA57) or 0),
             pre_morpho=float(getattr(preset, "pre_morpho", 0.0) or 0.0),
-            pre_morpho_preset=(str(getattr(preset, "pre_morpho_preset", "coral") or "coral")
-                               if str(getattr(preset, "pre_morpho_preset", "coral") or "coral")
-                               in ("coral", "mitosis", "labyrinth") else "coral"),
+            pre_morpho_preset=coerce_morpho_preset(getattr(preset, "pre_morpho_preset", "coral")),
             morpho_seed=int(getattr(preset, "morpho_seed", 0xBEEF) or 0),
             pre_ink=float(getattr(preset, "pre_ink", 0.0) or 0.0),
             ink_seed=int(getattr(preset, "ink_seed", 0x1CE) or 0),
@@ -513,13 +515,11 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
         from app.liquid_goo import liquid_goo
 
-        import numpy as _np
-
         _th = getattr(s, "pre_goo_thresh", 0.5)
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_goo(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount=float(getattr(s, "pre_goo", 0.0) or 0.0) * _env,
             blobs=int(getattr(s, "pre_goo_blobs", 6) or 6),
             thresh=float(0.5 if _th is None else _th),
@@ -529,12 +529,10 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if float(getattr(s, "pre_caustic", 0.0) or 0.0) > 0:
         from app.liquid_caustic import liquid_caustic
 
-        import numpy as _np
-
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_caustic(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount=float(getattr(s, "pre_caustic", 0.0) or 0.0) * _env,
             scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
                         else getattr(s, "pre_caustic_scale", 2.0)),
@@ -544,12 +542,10 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if float(getattr(s, "pre_warp", 0.0) or 0.0) > 0:
         from app.liquid_warp import liquid_warp
 
-        import numpy as _np
-
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_warp(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
             scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
             seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
@@ -565,12 +561,10 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if str(getattr(s, "liquid_method", "water") or "water") == "water_oil":
         from app.liquid_mix import WATER_OIL, liquid_mix
 
-        import numpy as _np
-
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_mix(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount=float(WATER_OIL["amount"]) * _env,
             blobs=int(WATER_OIL["blobs"]),
             thresh=float(WATER_OIL["thresh"]),
@@ -581,12 +575,10 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if float(getattr(s, "pre_morpho", 0.0) or 0.0) > 0:
         from app.liquid_morpho import liquid_morpho
 
-        import numpy as _np
-
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_morpho(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount=float(getattr(s, "pre_morpho", 0.0) or 0.0) * _env,
             preset=str(getattr(s, "pre_morpho_preset", "coral") or "coral"),
             seed=int(getattr(s, "morpho_seed", 0xBEEF) or 0),
@@ -595,12 +587,10 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     if float(getattr(s, "pre_ink", 0.0) or 0.0) > 0:
         from app.liquid_ink import liquid_ink
 
-        import numpy as _np
-
         _env = getattr(s, "liquid_env", None)
         _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
         canvas = Image.fromarray(liquid_ink(
-            _np.asarray(canvas),
+            np.asarray(canvas),
             amount=float(getattr(s, "pre_ink", 0.0) or 0.0) * _env,
             seed=int(getattr(s, "ink_seed", 0x1CE) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None

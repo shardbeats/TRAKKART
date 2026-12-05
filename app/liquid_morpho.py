@@ -48,6 +48,19 @@ def gs_step(u: np.ndarray, v: np.ndarray, F: float, k: float,
             np.clip(v, 0.0, 1.0).astype(np.float32))
 
 
+def coerce_morpho_preset(preset) -> str:
+    """Coerce a morpho preset name to a known key.
+
+    Unknown values (including None / non-str) fall back to "coral",
+    matching the historical ``MORPHO_PRESETS.get(preset, coral)``
+    behavior. Strict validation lives in ``preset_schema.py``
+    (oneof) and is intentionally untouched.
+    """
+    if not isinstance(preset, str):
+        return "coral"
+    return preset if preset in MORPHO_PRESETS else "coral"
+
+
 def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
                  steps: int = MORPHO_STILL_STEPS) -> np.ndarray:
     """Baked Gray-Scott V field, normalized float32 HxW in [0, 1].
@@ -57,7 +70,7 @@ def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
     Init is u=1 + v=0 with one seeded v~=1 square at the center
     (side = min_dim // 8, at least 1px).
     """
-    F, k = MORPHO_PRESETS.get(preset, MORPHO_PRESETS["coral"])
+    F, k = MORPHO_PRESETS[coerce_morpho_preset(preset)]
     try:
         s = int(seed) % (2 ** 32)
     except (TypeError, ValueError):
@@ -99,9 +112,10 @@ def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
 
 def liquid_morpho(arr, amount: float, preset: str = "coral", seed: int = 0xBEEF,
                   progress: float | None = None):
-    """Gray-Scott tone relief over arr. amount 0 = identity.
+    """Gray-Scott tone relief over arr. amount 0 = identity (aliased).
 
-    progress=None renders the static peak (MORPHO_STILL_STEPS); numeric
+    The amount-0 path returns the input object unchanged (no copy):
+    callers must not mutate the result in place. progress=None renders the static peak (MORPHO_STILL_STEPS); numeric
     progress maps to sim steps as int(progress * MORPHO_ANIM_STEPS) so
     animation frames advance the sim (GIF looping reuses ping-pong).
     Returns the same kind as the input (PIL Image in -> PIL Image out,
