@@ -61,7 +61,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_reference_hashes.py -q -s -
 
 Puerta luz lineal (P10, opt-in): ON cambia los píxeles ED/ordered/hilbert (gradiente floyd lineal ≠ gamma, ambos válidos); OFF es byte-idéntico (hashes de arriba verdes sin re-bless). Pines en `tests/test_engines.py` (EOTF roundtrip, ON-difiere, OFF-idéntico, specials ignoran el flag).
 
-Puerta sRGB ICC (P11, opt-in): OFF es byte-idéntico (sin flag == `icc=False` en PNG/JPG/WebP/TIFF); ON embebe el blob sRGB (`info["icc_profile"]` releído del fichero, igual al generado). Pines en `tests/test_export_icc.py` (blob válido, OFF-idéntico, ON-embebe PNG/JPG) + `tests/test_export.py` (roundtrip `ExportOptions.icc`, prefs mirror-DPI, checkbox del diálogo).
+Puerta sRGB ICC (P11, opt-in): OFF es byte-idéntico (sin flag == `icc=False` en PNG/JPG/WebP/TIFF); ON embebe el blob sRGB (`info["icc_profile"]` releído del fichero, igual al generado). Pines en `tests/test_export.py` (blob válido, OFF-idéntico, ON-embebe PNG/JPG) + `tests/test_export.py` (roundtrip `ExportOptions.icc`, prefs mirror-DPI, checkbox del diálogo).
 
 ## Motors grid (dic-2026)
 
@@ -116,7 +116,7 @@ features/clip.feature     :: 12 scenarios (clip dither deterministic, trim inclu
 ```
 
 Total: 81/81. Steps live in `tests/bdd/test_steps_*.py` by domain (scenarios bound per module), shared givens in `tests/bdd/conftest.py`, `ctx` fixture in `tests/conftest.py`.
-Current suite: 1053 tests (901 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop).
+Current suite: 1394 tests (1242 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop). Test files were consolidated dic-2026 (fusión por área, 0 tests borrados): 46 files = 26 merged areas + 20 standalone (oracles, UI suites, BDD stays separate).
 `tools/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
 If you add a scenario, update the `gherkin` gate in `tools/quality_metrics.py` and this file.
 
@@ -561,7 +561,7 @@ event-loop waits), Gherkin 52.
 
 ## v1.7 datamosh codec + segments + export hygiene
 ```
-C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_motion.py tests/test_export.py tests/test_v17_release.py -q -p no:cacheprovider --no-cov
+C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_motion.py tests/test_export.py tests/test_gaps.py -q -p no:cacheprovider --no-cov
 ```
 
 - 10 flavors (`MOSH_MODES`): 7 classic + `bleed`/`hold`/`tear`. Same rules

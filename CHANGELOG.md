@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Suite consolidada (dic-2026, 0 tests borrados): 103 archivos → 46 (26 áreas fusionadas + 20 sueltos) tras podar 7 tests redundantes y migrar `getdata()` a `get_flattened_data()` (Pillow 14). Conteo final 1394 (1242 rápidos + 152 lentos); puerta `not slow` intacta y verde. Ver `QA.md`.
 - Lanzamiento local sin consola (`run.bat`/`start.bat` vía `pythonw` + `start`, sin ventana a la vista; los logs siguen en `data/trakkart.log`). El `.exe` distribuido ya salía `--windowed`.
 - Botón `Motors…` retirado del panel DITHER (las flechas ◀ ▶ bastan; la rejilla sigue en View → Motors grid…).
 - Tamaño de export siempre del canvas vivo (fix dic-2026): el diálogo y el
