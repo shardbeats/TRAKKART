@@ -116,7 +116,7 @@ features/clip.feature     :: 12 scenarios (clip dither deterministic, trim inclu
 ```
 
 Total: 81/81. Steps live in `tests/bdd/test_steps_*.py` by domain (scenarios bound per module), shared givens in `tests/bdd/conftest.py`, `ctx` fixture in `tests/conftest.py`.
-Current suite: 1394 tests (1242 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop). Test files were consolidated dic-2026 (fusión por área, 0 tests borrados): 46 files = 26 merged areas + 20 standalone (oracles, UI suites, BDD stays separate).
+Current suite: 1458 tests (1306 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop). Test files were consolidated dic-2026 (fusión por área, 0 tests borrados): 46 files = 26 merged areas + 20 standalone (oracles, UI suites, BDD stays separate).
 `tools/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
 If you add a scenario, update the `gherkin` gate in `tools/quality_metrics.py` and this file.
 

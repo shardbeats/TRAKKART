@@ -188,6 +188,24 @@ def main() -> int:
     args = ap.parse_args()
 
     py = sys.executable
+    lock_path = ROOT / "requirements.lock.txt"
+    if lock_path.is_file():
+        # Install + verify the reference set BEFORE the gate, so the tests
+        # validate exactly the versions this build will ship.
+        run([py, "-m", "pip", "install", "-r", str(lock_path)])
+        drift = lock_drift(parse_lock(lock_path))
+        if drift:
+            print("[TRAKKART] ERROR: installed runtime drifted from "
+                  "requirements.lock.txt:")
+            for name, (got, want) in sorted(drift.items()):
+                print(f"  {name}: installed {got}, locked {want}")
+            return 2
+        print(f"[TRAKKART] runtime matches {lock_path.name}")
+    else:
+        print(f"[TRAKKART] WARNING: {lock_path.name} missing; installing "
+              "requirements.txt (unlocked).")
+        run([py, "-m", "pip", "install", "-r", "requirements.txt"])
+
     if args.full_tests:
         run([py, "-m", "pytest", "tests", "-q"])
     elif not args.skip_tests:
@@ -203,23 +221,6 @@ def main() -> int:
               "Only safe if this HEAD already passed the suite.")
 
     run([py, "-m", "pip", "install", "pyinstaller"])
-    lock_path = ROOT / "requirements.lock.txt"
-    if lock_path.is_file():
-        # The lock is the reference Windows venv: install it, then prove the
-        # frozen build carries exactly those versions (drift fails the build).
-        run([py, "-m", "pip", "install", "-r", str(lock_path)])
-        drift = lock_drift(parse_lock(lock_path))
-        if drift:
-            print("[TRAKKART] ERROR: installed runtime drifted from "
-                  "requirements.lock.txt:")
-            for name, (got, want) in sorted(drift.items()):
-                print(f"  {name}: installed {got}, locked {want}")
-            return 2
-        print(f"[TRAKKART] runtime matches {lock_path.name}")
-    else:
-        print(f"[TRAKKART] WARNING: {lock_path.name} missing; installing "
-              "requirements.txt (unlocked).")
-        run([py, "-m", "pip", "install", "-r", "requirements.txt"])
 
     version = app_version()
     print(f"[TRAKKART] portable version: {version}")

@@ -3,9 +3,12 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- Endurecimiento post-auditoría (dic-2026): volcado de fallos a `data/faulthandler.log` en builds `--windowed` (antes `faulthandler` quedaba apagado en silencio) y ffmpeg sin ventana de consola en export y rutas de clip; `requirements.lock.txt` exacto como venv de referencia Windows (el build instala y verifica el lock); guardia de drift + línea de versiones al arrancar; metadata de export sin rutas.
+- Rendimiento byte-neutral: continuación de estado en las sims LIQUID entre frames de animación (bit a bit idéntica a recalcular desde cero); undo con tope también por bytes (512 MiB); política de escala preview↔export exhaustiva contra `RenderSpec` (108 campos) con floors para que halftone/scanlines no desaparezcan en preview — solo cambia la proporción de efectos en preview, el export no cambia.
+- GIF con paleta exacta cuando la unión de colores cabe en 128 (sin pérdida, condicionado al presupuesto de escaneo de 4 MP); fallback MEDIANCUT intacto. Útil sobre todo con paletas custom/SOURCE pequeñas.
 - LIQUID full-random opt-in para los dos motores nuevos (`morpho_random`, `ink_random`): semilla fresca por frame en GIF/MP4/clip, OFF por defecto; el still mantiene la semilla del preset. Additivo, sin cambios en `frames.py` ni en los motores.
 - LIQUID sim (dic-2026, CPU-only, sin deps nuevas): Gray-Scott `morpho` (coral/mitosis/labyrinth) + Navier-Stokes `ink` (splats, muros procedurales, proyección Jacobi), con plomería preset/pipeline/UI, dorados y anim con ping-pong. Simulación acotada (384/224), presupuestos medidos (Task 6 innecesaria).
-- Suite consolidada (dic-2026, 0 tests borrados): 103 archivos → 46 (26 áreas fusionadas + 20 sueltos) tras podar 7 tests redundantes y migrar `getdata()` a `get_flattened_data()` (Pillow 14). Conteo final 1394 (1242 rápidos + 152 lentos); puerta `not slow` intacta y verde. Ver `QA.md`.
+- Suite consolidada (dic-2026, 0 tests borrados): 103 archivos → 46 (26 áreas fusionadas + 20 sueltos) tras podar 7 tests redundantes y migrar `getdata()` a `get_flattened_data()` (Pillow 14). Conteo final 1458 (1306 rápidos + 152 lentos); puerta `not slow` intacta y verde. Ver `QA.md`.
 - Lanzamiento local sin consola (`run.bat`/`start.bat` vía `pythonw` + `start`, sin ventana a la vista; los logs siguen en `data/trakkart.log`). El `.exe` distribuido ya salía `--windowed`.
 - Botón `Motors…` retirado del panel DITHER (las flechas ◀ ▶ bastan; la rejilla sigue en View → Motors grid…).
 - Tamaño de export siempre del canvas vivo (fix dic-2026): el diálogo y el
