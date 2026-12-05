@@ -233,7 +233,7 @@ def roll_seed(win, spin_attr: str, label: str, after=None) -> int:
 def random_checkbox(parent, win, attr: str, label: str, tooltip: str = "") -> QCheckBox:
     """Full-random opt-in checkbox: fresh engine field every animated frame.
 
-    One shared builder so warp/goo/caustic never drift apart. Sets
+    One shared builder so warp/goo/caustic/morpho/ink never drift apart. Sets
     `win.<attr>`, starts unchecked (OFF = seeded, reproducible), wires
     stateChanged to the live refresh like every other LIQUID control.
     """

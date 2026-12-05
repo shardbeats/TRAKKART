@@ -16,8 +16,8 @@ LIQUID_FLOWS = ("sine", "linear", "pingpong")
 
 #: Full-random seed pairs (flag attr, seed attr), one per liquid engine.
 #: Animation producers roll a fresh seed per frame when the flag is on;
-#: stills always keep the seeded peak. Single table so warp/goo/caustic
-#: never drift apart (opt-in: NOT loop-perfect, NOT reproducible).
+#: stills always keep the seeded peak. Single table so warp/goo/caustic/
+#: morpho/ink never drift apart (opt-in: NOT loop-perfect, NOT reproducible).
 LIQUID_RANDOM_SEEDS = (
     ("warp_random", "warp_seed"),
     ("goo_random", "goo_seed"),
