@@ -4,8 +4,8 @@ Pure numpy, no app.* imports (portable + revertible by design).
 Simulates U/V reaction-diffusion on a capped grid, normalizes the V
 field to [0, 1] and applies it as a per-pixel luminance lift (like
 caustic), so gray stays gray. progress=None renders the static peak
-(MORPHO_STILL_STEPS); numeric progress is treated as still for now
-(Task 3 owns the progress -> steps mapping). amount 0 = identity.
+(MORPHO_STILL_STEPS); numeric progress maps to
+int(progress * MORPHO_ANIM_STEPS) so frames advance the sim. amount 0 = identity.
 
 Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
 (returns an ndarray) so unit tests and the pipeline share one entry.
@@ -101,10 +101,11 @@ def liquid_morpho(arr, amount: float, preset: str = "coral", seed: int = 0xBEEF,
                   progress: float | None = None):
     """Gray-Scott tone relief over arr. amount 0 = identity.
 
-    progress=None renders the static peak; any numeric progress is
-    treated as still for now (Task 3 refines the mapping). Returns the
-    same kind as the input (PIL Image in -> PIL Image out, else uint8
-    HxWx3 ndarray).
+    progress=None renders the static peak (MORPHO_STILL_STEPS); numeric
+    progress maps to sim steps as int(progress * MORPHO_ANIM_STEPS) so
+    animation frames advance the sim (GIF looping reuses ping-pong).
+    Returns the same kind as the input (PIL Image in -> PIL Image out,
+    else uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -112,7 +113,11 @@ def liquid_morpho(arr, amount: float, preset: str = "coral", seed: int = 0xBEEF,
     pil_in = isinstance(arr, Image.Image)
     base = np.asarray(arr)
     h, w = int(base.shape[0]), int(base.shape[1])
-    field = morpho_field(h, w, preset=preset, seed=seed, steps=MORPHO_STILL_STEPS)
+    if progress is None:
+        steps = MORPHO_STILL_STEPS
+    else:
+        steps = int(float(progress) * MORPHO_ANIM_STEPS)
+    field = morpho_field(h, w, preset=preset, seed=seed, steps=steps)
     lift = (field - float(field.mean())) * float(amount)
     out = np.ascontiguousarray(np.clip(base.astype(np.float32) * (1.0 + lift[..., None]), 0.0, 255.0)
                                .astype(np.uint8))

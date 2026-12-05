@@ -1369,3 +1369,25 @@ def test_morpho_widgets_drive_params(window):
     import pytest
     window.sld_morpho.setValue(70)
     assert window.current_params().pre_morpho == pytest.approx(0.7)
+
+
+def test_morpho_progress_moves_and_returns():
+    a = liquid_morpho(_timg(), 1.0, preset="coral", progress=0.0)
+    b = liquid_morpho(_timg(), 1.0, preset="coral", progress=0.5)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_morpho_anim_deterministic():
+    kw = dict(amount=1.0, preset="labyrinth", seed=3)
+    assert liquid_morpho(_timg(), progress=0.25, **kw).tobytes() == liquid_morpho(_timg(), progress=0.25, **kw).tobytes()
+
+
+def test_morpho_gif_frames_move_and_mirror():
+    from app.anim.frames import gif_frames
+    from app.presets import Preset
+    base = dict(name="m", method="bayer4", palette="SLIME", morpho_seed=5, gif_pingpong=True)
+    on = gif_frames(_timg(64, 48), Preset(**base, pre_morpho=0.8), 4)
+    off = gif_frames(_timg(64, 48), Preset(**base, pre_morpho=0.0), 4)
+    assert len(on) == 4 * 2 - 2 == len(off)
+    assert [f.tobytes() for f in on] != [f.tobytes() for f in off]
+    assert on[-1].tobytes() == on[1].tobytes()  # ping-pong mirror closes the loop
