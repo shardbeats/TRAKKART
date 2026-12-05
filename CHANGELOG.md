@@ -3,6 +3,7 @@
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
+- LIQUID full-random opt-in para los dos motores nuevos (`morpho_random`, `ink_random`): semilla fresca por frame en GIF/MP4/clip, OFF por defecto; el still mantiene la semilla del preset. Additivo, sin cambios en `frames.py` ni en los motores.
 - LIQUID sim (dic-2026, CPU-only, sin deps nuevas): Gray-Scott `morpho` (coral/mitosis/labyrinth) + Navier-Stokes `ink` (splats, muros procedurales, proyección Jacobi), con plomería preset/pipeline/UI, dorados y anim con ping-pong. Simulación acotada (384/224), presupuestos medidos (Task 6 innecesaria).
 - Suite consolidada (dic-2026, 0 tests borrados): 103 archivos → 46 (26 áreas fusionadas + 20 sueltos) tras podar 7 tests redundantes y migrar `getdata()` a `get_flattened_data()` (Pillow 14). Conteo final 1394 (1242 rápidos + 152 lentos); puerta `not slow` intacta y verde. Ver `QA.md`.
 - Lanzamiento local sin consola (`run.bat`/`start.bat` vía `pythonw` + `start`, sin ventana a la vista; los logs siguen en `data/trakkart.log`). El `.exe` distribuido ya salía `--windowed`.
