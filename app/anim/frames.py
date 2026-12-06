@@ -302,6 +302,14 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     from app.render_params import preset_to_render_kwargs
 
     base_kwargs = preset_to_render_kwargs(preset)
+    # `small` already carries the document framing (canvas + cover + focus/
+    # zoom via `_canvas_a`). The pipeline frames again in `to_canvas`, so the
+    # framing fields are neutralized here: applying them twice zoomed the
+    # subject by zoom^2 and shifted it off-center (Adjust crop mismatch).
+    base_kwargs["crop_mode"] = "cover"
+    base_kwargs["focus_x"] = 50.0
+    base_kwargs["focus_y"] = 50.0
+    base_kwargs["crop_zoom"] = 1.0
     base_hue = float(preset.pre_hue)
     base_chroma = int(getattr(preset, "glitch_chroma", 0) or 0)
     base_bands = normalize_slice_bands(int(getattr(preset, "glitch_slice_bands", 0) or 0))
