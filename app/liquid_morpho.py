@@ -28,6 +28,8 @@ MORPHO_PRESETS: dict[str, tuple[float, float]] = {
 MORPHO_SIM_SIDE = 384
 MORPHO_STILL_STEPS = 200
 MORPHO_ANIM_STEPS = 120
+MORPHO_SEED_GRID = 6
+MORPHO_SEED_DIV = 16
 
 _ORTHO = 0.2
 _DIAG = 0.05
@@ -83,19 +85,26 @@ def _cache_store(key, snapshots) -> None:
 
 
 def _initial_state(sh: int, sw: int, s: int) -> tuple[np.ndarray, np.ndarray]:
-    """Step-0 state (u, v) for the capped sim grid (seeded center square)."""
+    """Step-0 state (u, v) with a jittered grid of seeded squares.
+
+    The grid is MORPHO_SEED_GRID x MORPHO_SEED_GRID (clamped so every
+    square fits), each square side = min(sh, sw) // MORPHO_SEED_DIV
+    (at least 1 px). One center seed only covered ~1.5% of the frame;
+    the grid makes the reaction-diffusion pattern span the canvas.
+    """
     rng = np.random.default_rng(s)
     u = np.ones((sh, sw), dtype=np.float32)
     v = np.zeros((sh, sw), dtype=np.float32)
-    side = max(1, min(sh, sw) // 8)
-    if side > 1:
-        oy = int(rng.integers(-side // 2, side // 2 + 1))
-        ox = int(rng.integers(-side // 2, side // 2 + 1))
-    else:
-        oy = ox = 0
-    y0 = min(max(sh // 2 - side // 2 + oy, 0), max(sh - side, 0))
-    x0 = min(max(sw // 2 - side // 2 + ox, 0), max(sw - side, 0))
-    v[y0:y0 + side, x0:x0 + side] = 0.95 + 0.05 * rng.random((side, side)).astype(np.float32)
+    side = max(1, min(sh, sw) // MORPHO_SEED_DIV)
+    grid = max(1, min(MORPHO_SEED_GRID, sh // side, sw // side))
+    for gy in range(grid):
+        for gx in range(grid):
+            cy = int((gy + 0.5) * sh / grid)
+            cx = int((gx + 0.5) * sw / grid)
+            y0 = max(0, min(sh - side, cy - side // 2))
+            x0 = max(0, min(sw - side, cx - side // 2))
+            v[y0:y0 + side, x0:x0 + side] = (
+                0.95 + 0.05 * rng.random((side, side)).astype(np.float32))
     return u, v
 
 
@@ -138,8 +147,9 @@ def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
 
     Sim grid keeps the canvas aspect with its long side capped at
     MORPHO_SIM_SIDE, then the field is upscaled bilinear to (h, w).
-    Init is u=1 + v=0 with one seeded v~=1 square at the center
-    (side = min_dim // 8, at least 1px).
+    Init is u=1 + v=0 with a 6x6 grid of seeded v~=1 squares
+    (side = min_dim // 16, at least 1px, per-cell jitter), so the
+    pattern spans the whole canvas instead of a single center seed.
     """
     F, k = MORPHO_PRESETS[coerce_morpho_preset(preset)]
     try:

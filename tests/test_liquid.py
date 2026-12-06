@@ -1361,6 +1361,30 @@ def test_morpho_flat_input_finite():
     assert _np.isfinite(_np.asarray(out, dtype=_np.float32)).all()
 
 
+def test_morpho_seeds_cover_canvas_at_step_zero():
+    from app.liquid_morpho import morpho_field
+
+    field = morpho_field(256, 256, preset="coral", seed=0xBEEF, steps=0)
+    assert float((field > 0.5).mean()) > 0.05
+
+
+def test_morpho_field_covers_canvas():
+    from app.liquid_morpho import morpho_field
+
+    field = morpho_field(256, 256, preset="coral", seed=0xBEEF, steps=200)
+    assert float((field > 0.2).mean()) > 0.15
+
+
+def test_morpho_visible_on_flat_gray():
+    import numpy as _np
+
+    from app.liquid_morpho import liquid_morpho
+
+    out = liquid_morpho(_tsolid((128, 128, 128), 160, 160), 1.0, progress=None)
+    diff = _np.abs(_np.asarray(out, dtype=_np.int16) - 128)
+    assert float((diff > 8).mean()) > 0.20
+
+
 def test_morpho_preset_roundtrip():
     from app.presets import Preset
     p = Preset(name="m", pre_morpho=0.7, pre_morpho_preset="mitosis", morpho_seed=11)
@@ -1382,7 +1406,7 @@ def test_morpho_golden_small():
 
     out = liquid_morpho(_tsolid((90, 60, 120), 24, 24), 1.0,
                         preset="coral", seed=0xBEEF, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "b0c536d7f7749c4506bd6105fa7ca8c952a4f1b2290b8a941e1c515d24b9bf20"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "588192038e61c4aaf903ace10bc5e44eba0af2dde1f040610861a7cecb468746"
 
 
 def test_morpho_widgets_drive_params(window):
