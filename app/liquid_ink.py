@@ -31,7 +31,7 @@ INK_STILL_STEPS = 60
 INK_ANIM_STEPS = 120
 PRESSURE_ITERS = 24
 
-_INK_SPLATS = 6
+_INK_SPLATS = 20
 _INK_DISSIPATE = 0.999
 _INK_VMAX = 1.0
 
@@ -188,15 +188,17 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
     return uu, vv
 
 
-def _initial_state(h: int, w: int, s: int, wall: np.ndarray):
+def _initial_state(h: int, w: int, s: int, wall: np.ndarray,
+                   splats: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Step-0 state (u, v, dye) with the seeded splats already applied."""
+    n = max(1, int(splats))
     u = np.zeros((h, w), dtype=np.float32)
     v = np.zeros((h, w), dtype=np.float32)
     dye = np.zeros((h, w), dtype=np.float32)
-    centers, radii, _phi = sample_blobs(h, w, _INK_SPLATS, s)
+    centers, radii, _phi = sample_blobs(h, w, n, s)
     rng = np.random.default_rng(s)
-    signs = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=_INK_SPLATS)
-    gains = rng.uniform(0.5, 1.0, size=_INK_SPLATS).astype(np.float32)
+    signs = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=n)
+    gains = rng.uniform(0.5, 1.0, size=n).astype(np.float32)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     for (cy, cx), r, sign, gain in zip(centers.tolist(), radii.tolist(), signs.tolist(), gains.tolist()):
         sig = max(float(r), 1.0)
@@ -228,14 +230,16 @@ def _step(u, v, dye, wall):
     return u, v, dye
 
 
-def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
+def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None) -> np.ndarray:
     """Baked dye field (float32 HxW): seeded splats + N inviscid steps.
 
-    Splats come from ``sample_blobs`` centers (seeded); each splat adds a
-    radial velocity ring (peak _INK_VMAX at r = sigma, random sign) and a
-    gaussian dye blob. Forces apply on the first step only; every step
-    then projects and advects dye and velocity with 0.999 dissipation.
-    Dye and velocity are zeroed inside wall cells each step.
+    splats=None uses _INK_SPLATS (20); tests that need to isolate a
+    region pass a smaller count. Splats come from ``sample_blobs``
+    centers (seeded); each splat adds a radial velocity ring (peak
+    _INK_VMAX at r = sigma, random sign) and a gaussian dye blob.
+    Forces apply on the first step only; every step then projects and
+    advects dye and velocity with 0.999 dissipation. Dye and velocity
+    are zeroed inside wall cells each step.
     """
     h, w = max(1, int(h)), max(1, int(w))
     try:
@@ -244,10 +248,11 @@ def ink_dye(h, w, seed, steps, walls=None) -> np.ndarray:
         n = INK_STILL_STEPS
     s = _coerce_seed(seed)
     wall = _coerce_walls(walls, h, w)
-    key = (h, w, s, _wall_fingerprint(wall))
+    n_splats = _INK_SPLATS if splats is None else max(1, int(splats))
+    key = (h, w, s, n_splats, _wall_fingerprint(wall))
     state, start = _cache_lookup(key, n)
     if state is None:
-        u, v, dye = _initial_state(h, w, s, wall)
+        u, v, dye = _initial_state(h, w, s, wall, n_splats)
         start = 0
         pending = [(0, (u, v, dye))]
     else:

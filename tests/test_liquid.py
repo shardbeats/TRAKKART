@@ -1487,7 +1487,7 @@ def test_ink_walls_block_flow():
     h, w = 24, 48
     walls = _np.zeros((h, w), dtype=bool)
     walls[:, 24] = True
-    dye = ink_dye(h, w, seed=1350, steps=60, walls=walls)  # seed pinned: splats fall left of the wall
+    dye = ink_dye(h, w, seed=1350, steps=60, splats=6, walls=walls)  # seed pinned: splats fall left of the wall
     assert _np.isfinite(dye).all()
     left = float((dye[:, :24] ** 2).sum())
     right = float((dye[:, 25:] ** 2).sum())
@@ -1502,8 +1502,8 @@ def test_ink_walls_block_flow_negative_control():
     h, w = 24, 48
     walls = _np.zeros((h, w), dtype=bool)
     walls[:, 24] = True
-    dye_walled = ink_dye(h, w, seed=1350, steps=60, walls=walls)
-    dye_open = ink_dye(h, w, seed=1350, steps=60, walls=None)
+    dye_walled = ink_dye(h, w, seed=1350, steps=60, splats=6, walls=walls)
+    dye_open = ink_dye(h, w, seed=1350, steps=60, splats=6, walls=None)
     right_walled = float((dye_walled[:, 25:] ** 2).sum())
     right_open = float((dye_open[:, 25:] ** 2).sum())
     assert right_open > 0.0
@@ -1534,6 +1534,15 @@ def test_ink_odd_canvas_shape():
     assert out.size == (97, 61)
 
 
+def test_ink_field_covers_canvas():
+    from app.liquid_ink import ink_dye
+
+    dye = ink_dye(224, 224, 0x1CE, 60)
+    span = float(dye.max()) - float(dye.min())
+    field = (dye - float(dye.min())) / span
+    assert float((field > 0.2).mean()) > 0.40
+
+
 def test_ink_preset_roundtrip():
     from app.presets import Preset
     p = Preset(name="i", pre_ink=0.6, ink_seed=9)
@@ -1551,7 +1560,7 @@ def test_ink_golden_small():
     import hashlib
     from app.liquid_ink import liquid_ink
     out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "1be63ab02eca9ba343312c63d2da22d44b39ab4822893f2ce56bedda15f5df9c"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "43fc95a3f2d06087086417cbfa08bf73f5a8f4a2e3632b61362092eef53870fe"
 
 
 def test_ink_progress_moves():
