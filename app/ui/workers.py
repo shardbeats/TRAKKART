@@ -79,6 +79,7 @@ class ExportWorker(WorkerBase):
 
     finished_ok = Signal(object, object)  # paths dict, skipped flag
     error = Signal(str)
+    progress = Signal(str, int, int)  # stage ("still"/"video"), done, total
 
     def __init__(self, src, preset, out_dir, *,
                  base: str = "trakkart",
@@ -133,6 +134,9 @@ class ExportWorker(WorkerBase):
     def work(self) -> None:
         from app.services.export_service import export_full
 
+        def _progress(stage, done, total):
+            self.progress.emit(str(stage), int(done), int(total))
+
         paths, skipped = export_full(
             self.src, self.preset, self.out_dir, base=self.base,
             store=self.store, preset_name=self.preset_name,
@@ -147,6 +151,7 @@ class ExportWorker(WorkerBase):
             apng=self.apng,
             sep=self.sep, sep_trap=self.sep_trap, morph_src=self.morph_src,
             sp404=self.sp404, envelopes=self.envelopes,
+            progress=_progress,
         )
         self.finished_ok.emit(dict(paths), bool(skipped))
 

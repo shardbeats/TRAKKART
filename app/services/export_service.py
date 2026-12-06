@@ -59,6 +59,7 @@ def export_full(
     sp404: bool = False,
     morph_src: Image.Image | None = None,
     envelopes=None,
+    progress=None,
 ) -> tuple[dict[str, Path], list[str]]:
     """Render, generate SVG/GIF/MP4/WebP/separations on request, write bundle and log.
 
@@ -70,7 +71,9 @@ def export_full(
     MP4 renders at `mp4_size` (Canvas/1080p/720p, default 1080p) so a
     3000px doc at 60fps doesn't ship hundreds of MB. ~9:16 docs snap
     to bit-exact even dims (Spotify rejects 608x1080); other ratios
-    render byte-identical to `mp4_dims`.
+    render byte-identical to `mp4_dims`. Long plain clips stream at
+    that size too: frames never render at the full doc only to be
+    downscaled for every one of them.
     WebP is written as an extra `{base}_anim.webp` with the same frames
     as the GIF (~1/3 the weight, full color). Dialog-only like MP4.
     APNG is written as `{base}_anim.png` with the same frames (full
@@ -85,6 +88,8 @@ def export_full(
     palette ink (RISO/screen print) + registration marks. Dialog-only.
     SP-404MKII single file writes `{base}_sp404.bmp` (128x64 1-bit,
     the current still). Dialog-only.
+    `progress(stage, done, total)` (optional) reports long renders:
+    stage is "still" ("done"/"total" = 1) or "video" (frames written).
     """
     sel = selection or ExportSelection(
         vector=bool(preset.vector_export), anim=bool(preset.gif_export),
@@ -101,7 +106,11 @@ def export_full(
     want_sep = bool(sep)
     want_trap = bool(sep_trap)
     want_sp404 = bool(sp404)
+    if progress is not None:
+        progress("still", 0, 1)
     res = render_full(src, preset, dpi=int(dpi if dpi is not None else 300))
+    if progress is not None:
+        progress("still", 1, 1)
 
     svg = None
     if want_vector:
@@ -120,6 +129,24 @@ def export_full(
     mp4_plain_stream = False
     gif_over = False
     mp4_size_eff = str(mp4_size) if mp4_size not in (None, "") else "1080p"
+    # Target MP4 dims are resolved before the frames: the plain stream
+    # renders at its output size (see `mp4_side`), not at the doc.
+    mp4_w = mp4_h = 0
+    if want_mp4:
+        from app.gif import mp4_dims_exact as _mp4_dims_early
+
+        try:
+            mp4_w, mp4_h = _mp4_dims_early(res.width, res.height, mp4_size_eff)
+        except Exception:  # noqa: BLE001
+            mp4_w, mp4_h = res.width, res.height
+    list_formats = bool(want_gif or want_webp or want_apng)
+    # A frame renders at the resolution it ships at. MP4-only clips used
+    # to render full-doc frames (3000px) just to downscale every one to
+    # 1080p: 7.7x the pixels and ~8x the clip time with LIQUID INK.
+    # GIF/WebP/APNG keep the document size by design.
+    mp4_side = (min(int(size_eff), max(int(mp4_w), int(mp4_h)))
+                if (mp4_w and mp4_h) else int(size_eff))
+    list_side = int(size_eff) if list_formats else mp4_side
     if want_gif or want_mp4 or want_webp or want_apng or want_sp404:
         from app.gif import GIF_LIST_MAX, MAX_GIF_PIXELS
         from app.gif import gif_frames as _gif_frames  # alias: no shadowing of the parameter
@@ -143,7 +170,7 @@ def export_full(
                 src, preset,
                 frames=n_req,
                 mode=mode_eff,
-                max_side=size_eff,
+                max_side=list_side,
                 pingpong=pp_eff,
                 img_b=morph_src,
                 fps=int(fps),
@@ -203,14 +230,20 @@ def export_full(
                     mp4_path = Path(out_dir) / f"{options.base}_{i}{MP4_SUFFIX}"
                     i += 1
             mp4_fps_eff = int(mp4_fps if mp4_fps is not None else fps)
-            from app.gif import mp4_dims_exact as _mp4_dims_exact
+            mp4_w = int(mp4_w or res.width)
+            mp4_h = int(mp4_h or res.height)
 
-            try:
-                # ~9:16 docs snap to bit-exact (Spotify rejects 608x1080);
-                # other ratios render byte-identical to mp4_dims.
-                mp4_w, mp4_h = _mp4_dims_exact(res.width, res.height, mp4_size_eff)
-            except Exception:  # noqa: BLE001
-                mp4_w, mp4_h = res.width, res.height
+            def _with_progress(frame_iter, total: int):
+                """Report streamed frames without buffering the clip."""
+                if progress is None:
+                    yield from frame_iter
+                    return
+                total = max(1, int(total))
+                for i, frame in enumerate(frame_iter):
+                    if i % 10 == 0 or i + 1 >= total:
+                        progress("video", i + 1, total)
+                    yield frame
+
             if mp4_stream_info is not None:
                 from app.gif import iter_dissolve_frames, iter_morph_frames
                 from app.video_io import write_mp4_iter
@@ -230,24 +263,30 @@ def export_full(
                         max_side=int(mp4_stream_info["size"]),
                         fps=mp4_fps_eff, cap=3600,
                     )
-                write_mp4_iter(stream, mp4_path, fps=mp4_fps_eff)
+                write_mp4_iter(
+                    _with_progress(stream, int(mp4_stream_info["frames_req"])),
+                    mp4_path, fps=mp4_fps_eff)
             elif mp4_plain_stream:
                 # Long plain clip: forward-only stream (no ping-pong
                 # expansion, same long-clip precedent as dissolve/morph),
-                # delivered at MP4 dims like every other MP4 path.
+                # delivered at MP4 dims like every other MP4 path. The
+                # frames render at `mp4_side` (output size), never at the
+                # full doc, so a 1080p export pays 1080p pixels.
                 from app.anim.frames import iter_plain_frames
                 from app.video_io import write_mp4_iter
 
                 def _plain_at_mp4_dims():
                     for _f in iter_plain_frames(
                             src, preset, n=int(n_req), mode=mode_eff,
-                            max_side=size_eff, fps=int(fps), envelopes=envelopes):
+                            max_side=mp4_side, fps=int(fps), envelopes=envelopes):
                         if (_f.width, _f.height) != (mp4_w, mp4_h):
                             yield _f.resize((mp4_w, mp4_h), Image.BILINEAR)
                         else:
                             yield _f
 
-                write_mp4_iter(_plain_at_mp4_dims(), mp4_path, fps=mp4_fps_eff)
+                write_mp4_iter(
+                    _with_progress(_plain_at_mp4_dims(), int(n_req)),
+                    mp4_path, fps=mp4_fps_eff)
             else:
                 from app.video_io import write_mp4
 
@@ -259,6 +298,8 @@ def export_full(
                               if (f.width, f.height) != (mp4_w, mp4_h) else f
                               for f in shrunk]
                 write_mp4(shrunk, mp4_path, fps=mp4_fps_eff)
+                if progress is not None and shrunk:
+                    progress("video", len(shrunk), len(shrunk))
             paths["video"] = mp4_path
     if gif_over:
         # The MP4 (if any) already streamed above; list formats have no

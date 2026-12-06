@@ -174,7 +174,10 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   **Motion** (GIF/WebP/APNG/MP4) and **Print & device** (separations, RISO trap,
   SP-404 BMP). Nothing is pre-ticked — pick what you need.
   The dialog remembers your picks for next time (Quick export repeats them).
-  MP4 has its own size (Canvas/1080p/720p, default 1080p); the dialog
+  MP4 has its own size (Canvas/1080p/720p, default 1080p) and, when it is
+  the only motion output, its frames render directly at that size (a 3000px
+  doc at 1080p pays 1080p pixels, and the dither stays crisp instead of
+  being averaged by a downscale); the dialog
   shows a weight estimate and warns on heavy files. APNG (`{base}_anim.png`,
   v2.x #8) carries the same frames as the GIF in full color — heavier
   than WebP on dither noise, but the first frame doubles as the still

@@ -669,3 +669,135 @@ def test_gif_exact_miss_falls_back_to_mediancut(monkeypatch, tmp_path):
     for i, want in enumerate(ref):
         back.seek(i)
         assert back.convert("RGB").tobytes() == want.convert("RGB").tobytes()
+
+
+def test_mp4_only_stream_renders_at_mp4_side(monkeypatch, tmp_path):
+    # A long MP4-only clip renders at its output size, not at the doc:
+    # a 3000px doc at 720p used to pay every frame at 3000px.
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services import export_service as es
+
+    calls = {}
+
+    def fake_iter(img, preset, n, mode="both", max_side=None, fps=None,
+                  envelopes=None):
+        calls["max_side"] = max_side
+        for _ in range(3):
+            yield Image.new("RGB", (8, 8))
+
+    monkeypatch.setattr("app.anim.frames.iter_plain_frames", fake_iter)
+    monkeypatch.setattr(es, "render_full",
+                        lambda src, preset, dpi=300: Image.new("RGB", (3000, 3000)))
+    monkeypatch.setattr(es, "export_with_options", lambda *a, **k: ({}, []))
+    written = {}
+
+    def fake_write(it, path, fps=24, quality=8):
+        written["n"] = sum(1 for _ in it)
+        return path, written["n"]
+
+    monkeypatch.setattr("app.video_io.write_mp4_iter", fake_write)
+
+    preset = Preset(name="t", method="bayer4", palette="SLIME")
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=False, metadata=False)
+    es.export_full(Image.new("RGB", (64, 64)), preset, tmp_path / "o", base="v",
+                   selection=sel, mp4=True, gif_frames=1200, gif_mode="both",
+                   gif_size=3000, mp4_size="720p")
+    assert calls["max_side"] == 720
+    assert written["n"] == 3
+
+
+def test_mp4_only_list_renders_at_mp4_side(monkeypatch, tmp_path):
+    # Short MP4-only clips (list path) also render at the MP4 size.
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services import export_service as es
+
+    calls = {}
+
+    def fake_gif(img, preset, frames=6, mode="both", max_side=None,
+                 pingpong=None, img_b=None, fps=None, envelopes=None):
+        calls["max_side"] = max_side
+        return [Image.new("RGB", (8, 8)) for _ in range(int(frames))]
+
+    monkeypatch.setattr("app.gif.gif_frames", fake_gif)
+    monkeypatch.setattr(es, "render_full",
+                        lambda src, preset, dpi=300: Image.new("RGB", (3000, 3000)))
+    monkeypatch.setattr(es, "export_with_options", lambda *a, **k: ({}, []))
+    monkeypatch.setattr("app.video_io.write_mp4",
+                        lambda frames, path, fps=24, quality=8: path)
+
+    preset = Preset(name="t", method="bayer4", palette="SLIME")
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=False, metadata=False)
+    es.export_full(Image.new("RGB", (64, 64)), preset, tmp_path / "o", base="v2",
+                   selection=sel, mp4=True, gif_frames=4, gif_mode="both",
+                   gif_size=3000, mp4_size="720p")
+    assert calls["max_side"] == 720
+
+
+def test_list_formats_keep_doc_side_for_mp4(monkeypatch, tmp_path):
+    # GIF/WebP/APNG share the frame list: it must stay at the doc size.
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services import export_service as es
+
+    calls = {}
+
+    def fake_gif(img, preset, frames=6, mode="both", max_side=None,
+                 pingpong=None, img_b=None, fps=None, envelopes=None):
+        calls["max_side"] = max_side
+        return [Image.new("RGB", (8, 8)) for _ in range(int(frames))]
+
+    monkeypatch.setattr("app.gif.gif_frames", fake_gif)
+    monkeypatch.setattr(es, "render_full",
+                        lambda src, preset, dpi=300: Image.new("RGB", (3000, 3000)))
+    monkeypatch.setattr(es, "export_with_options", lambda *a, **k: ({}, []))
+    monkeypatch.setattr("app.video_io.write_mp4",
+                        lambda frames, path, fps=24, quality=8: path)
+
+    preset = Preset(name="t", method="bayer4", palette="SLIME")
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=True, metadata=False)
+    es.export_full(Image.new("RGB", (64, 64)), preset, tmp_path / "o", base="v3",
+                   selection=sel, mp4=True, gif_frames=4, gif_mode="both",
+                   gif_size=3000, mp4_size="720p")
+    assert calls["max_side"] == 3000
+
+
+def test_export_progress_reports_still_and_video(monkeypatch, tmp_path):
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services import export_service as es
+
+    def fake_iter(img, preset, n, mode="both", max_side=None, fps=None,
+                  envelopes=None):
+        for _ in range(3):
+            yield Image.new("RGB", (8, 8))
+
+    monkeypatch.setattr("app.anim.frames.iter_plain_frames", fake_iter)
+    monkeypatch.setattr(es, "render_full",
+                        lambda src, preset, dpi=300: Image.new("RGB", (1080, 1080)))
+    monkeypatch.setattr(es, "export_with_options", lambda *a, **k: ({}, []))
+    monkeypatch.setattr("app.video_io.write_mp4_iter",
+                        lambda it, path, fps=24, quality=8: (path, sum(1 for _ in it)))
+
+    events = []
+    preset = Preset(name="t", method="bayer4", palette="SLIME")
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=False, metadata=False)
+    es.export_full(Image.new("RGB", (64, 64)), preset, tmp_path / "o", base="v4",
+                   selection=sel, mp4=True, gif_frames=1200, gif_mode="both",
+                   gif_size=1080, mp4_size="1080p",
+                   progress=lambda stage, done, total: events.append((stage, done, total)))
+    assert ("still", 1, 1) in events
+    assert any(stage == "video" and total == 1200 for stage, _d, total in events)

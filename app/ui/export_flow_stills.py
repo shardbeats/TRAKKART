@@ -109,6 +109,34 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
     win._status(f"Exported to {Path(out_dir).resolve()}")
 
 
+def _on_export_progress(win, stage: str, done: int, total: int) -> None:
+    """Background export progress on the shared action-bar (GUI thread)."""
+    import time
+
+    total = max(1, int(total))
+    done = max(0, min(int(done), total))
+    try:
+        win.progress.setRange(0, total)
+        win.progress.setValue(done)
+        win.progress.show()
+    except Exception:  # noqa: BLE001
+        pass
+    if str(stage) != "video":
+        win._export_progress_t0 = time.time()
+        win._status("Rendering still...")
+        return
+    # Export ETA from the stage start (worker emits every 10 frames).
+    start = getattr(win, "_export_progress_t0", None) or time.time()
+    win._export_progress_t0 = start
+    elapsed = max(1e-6, time.time() - start)
+    fps = done / elapsed
+    eta = (total - done) / fps if fps > 0 else 0.0
+    m, s = divmod(int(eta), 60)
+    h, m = divmod(m, 60)
+    eta_str = f"{h}h {m}m {s}s" if h > 0 else f"{m}m {s}s"
+    win._status(f"Rendering video {done}/{total} frames · ETA {eta_str}")
+
+
 def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                overwrite: str, size: int, format: str,
                quality: int, mp4: bool = False,
@@ -209,6 +237,8 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     worker.finished_ok.connect(
         lambda paths, skipped: on_export_done(win, paths, skipped, base, out_dir))
     worker.error.connect(lambda msg: on_export_error(win, msg))
+    worker.progress.connect(
+        lambda stage, done, total: _on_export_progress(win, stage, done, total))
     win._export_worker = worker
     win._status("Exporting in background...")
     try:

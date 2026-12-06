@@ -170,6 +170,23 @@ def _snapshot_morph(src_list):
     return out
 
 
+def _reset_export_progress(win) -> None:
+    """Restore the shared action-bar after a background export."""
+    bar = getattr(win, "progress", None)
+    if bar is None:
+        return
+    try:
+        bar.setRange(0, 100)
+        bar.setValue(0)
+        bar.hide()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win._export_progress_t0 = None
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def on_export_done(win, paths: dict, skipped: bool, base: str, out_dir) -> None:
     """Export worker success slot (GUI thread): dialogs + status + cleanup."""
     from pathlib import Path
@@ -182,6 +199,7 @@ def on_export_done(win, paths: dict, skipped: bool, base: str, out_dir) -> None:
     w = getattr(win, "_export_worker", None)
     win._export_worker = None
     retire(w)  # the emit happens inside run(): never drop a live QThread
+    _reset_export_progress(win)
     if skipped and not paths:
         QMessageBox.information(
             win, "TRAKKART",
@@ -199,6 +217,7 @@ def on_export_error(win, msg: str) -> None:
     w = getattr(win, "_export_worker", None)
     win._export_worker = None
     retire(w)
+    _reset_export_progress(win)
     win._report_error("Export error", msg)
 
 
