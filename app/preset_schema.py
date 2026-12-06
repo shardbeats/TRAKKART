@@ -265,6 +265,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("ink_cfl", "float", ("range", 0.5, 3.0)),
     _Field("ink_vel_side", "int", ("oneof", (96, 128, 160))),
     _Field("ink_dye_side", "int", ("oneof", (256, 384, 512, 640))),
+    _Field("ink_deform", "float", ("range", 0.0, 1.0)),
     _Field("liquid_method", "str", ("oneof", ("water", "water_oil"))),
     _Field("pre_liquid_flow", "str", ("oneof", ("sine", "linear", "pingpong"))),
     _Field("liquid_speed", "int", ("oneof", (1, 2, 3, 4))),

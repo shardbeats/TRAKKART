@@ -106,6 +106,7 @@ class RenderSpec:
     ink_cfl: float = 1.2
     ink_vel_side: int = 128
     ink_dye_side: int = 512
+    ink_deform: float = 0.5
     liquid_progress: float | None = None
     liquid_env: float | None = None
     liquid_method: str = "water"
@@ -248,6 +249,7 @@ class RenderSpec:
             ink_cfl=float(getattr(preset, "ink_cfl", 1.2)),
             ink_vel_side=int(getattr(preset, "ink_vel_side", 128)),
             ink_dye_side=int(getattr(preset, "ink_dye_side", 512)),
+            ink_deform=float(getattr(preset, "ink_deform", 0.5)),
             pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
             pre_warp_drift=float(
                 1.0 if getattr(preset, "pre_warp_drift", 1.0) is None
@@ -459,6 +461,7 @@ class RenderSpec:
                 "ink_cfl": float(getattr(self, "ink_cfl", 1.2)),
                 "ink_vel_side": int(getattr(self, "ink_vel_side", 128)),
                 "ink_dye_side": int(getattr(self, "ink_dye_side", 512)),
+                "ink_deform": float(getattr(self, "ink_deform", 0.5)),
                 "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
                 "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
                                     else getattr(self, "pre_warp_drift", 1.0)),
@@ -505,7 +508,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "ink_scale", "ink_flow", "ink_swirl", "ink_density", "ink_splats",
     "ink_spread", "ink_detail", "ink_vorticity", "ink_vel_diss",
     "ink_dye_diss", "ink_dye_gain", "ink_splat_sigma", "ink_pressure",
-    "ink_cfl", "ink_vel_side", "ink_dye_side",
+    "ink_cfl", "ink_vel_side", "ink_dye_side", "ink_deform",
     "pre_warp", "pre_warp_scale", "pre_warp_rise", "pre_warp_drift",
     "pre_warp_twist", "warp_seed", "twist_seed",
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
@@ -662,7 +665,8 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
             pressure=int(getattr(s, "ink_pressure", 24)),
             cfl=float(getattr(s, "ink_cfl", 1.2)),
             vel_side=int(getattr(s, "ink_vel_side", 128)),
-            dye_side=int(getattr(s, "ink_dye_side", 512))))
+            dye_side=int(getattr(s, "ink_dye_side", 512)),
+            deform=float(getattr(s, "ink_deform", 0.5))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:
         canvas = apply_pre(canvas, blur=s.pre_blur, sharpen=s.pre_sharpen, hue=s.pre_hue,
                            denoise=s.pre_denoise, smooth=s.pre_smooth)

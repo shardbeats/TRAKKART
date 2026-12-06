@@ -34,7 +34,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.liquid_fields import sample_blobs
+from app.liquid_fields import remap_bilinear, sample_blobs
 
 INK_DYE_SIDE = 512
 INK_VEL_SIDE = 128
@@ -61,6 +61,9 @@ _INK_DENSITY = 0.5  # neutral Density value (maps to _INK_ALPHA_E0/E1)
 _INK_ALPHA_PCT = 99.0
 _INK_ALPHA_E0 = 0.30
 _INK_ALPHA_E1 = 0.62
+_INK_DEFORM = 0.5        # approved look: clear drag, photo stays legible
+_INK_DEFORM_CAP = 0.15   # max drag as a fraction of the shorter side
+_INK_DEFORM_FADE = 0.08  # border fade so the edge clamp leaves no streaks
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,7 @@ def _alpha_edges(density) -> tuple[float, float]:
 _STRIDE = 10
 _MAX_SNAPSHOTS = 16
 _MAX_KEYS = 4
-_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, np.ndarray, np.ndarray]]]] = {}
+_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, ...]]]] = {}
 _STATE_LOCK = threading.Lock()
 
 
@@ -401,8 +404,14 @@ def _vorticity(u, v, params: InkParams) -> tuple[np.ndarray, np.ndarray]:
 
 def _step(u, v, dye, wall_v, wall_d,
           yy_v, xx_v, yy_d, xx_d,
-          params: InkParams) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """One step: vorticity, projection, velocity + dye advection, walls."""
+          params: InkParams, Sy=None, Sx=None,
+          carry_map: bool = False):
+    """One step: vorticity, projection, velocity + dye advection, walls.
+
+    With ``carry_map`` the same semi-Lagrangian sample drags a map of
+    source coordinates (Sy, Sx), so the photo can later be warped by the
+    accumulated flow.
+    """
     cap = float(params.cfl) / INK_DT
     fu, fv = _vorticity(u, v, params)
     u = np.clip(u + fu, -cap, cap).astype(np.float32)
@@ -422,11 +431,18 @@ def _step(u, v, dye, wall_v, wall_d,
     ud = _resize_float(u, dw, dh) * (float(dw) / float(vw))
     vd = _resize_float(v, dw, dh) * (float(dh) / float(vh))
     keep_d = 1.0 / (1.0 + float(params.dye_diss) * INK_DT)
-    dye = (_sample(dye, yy_d - vd * INK_DT, xx_d - ud * INK_DT) * keep_d).astype(np.float32)
+    sy_d = yy_d - vd * INK_DT
+    sx_d = xx_d - ud * INK_DT
+    dye = (_sample(dye, sy_d, sx_d) * keep_d).astype(np.float32)
+    if carry_map:
+        Sy = _sample(Sy, sy_d, sx_d).astype(np.float32)
+        Sx = _sample(Sx, sy_d, sx_d).astype(np.float32)
 
     u[wall_v] = 0.0
     v[wall_v] = 0.0
     dye[wall_d] = 0.0
+    if carry_map:
+        return u, v, dye, Sy, Sx
     return u, v, dye
 
 
@@ -450,6 +466,94 @@ def _snapshot(state) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return tuple(np.array(a, copy=True) for a in state)
 
 
+def _fade_smoothstep(t) -> np.ndarray:
+    """Smoothstep on [0, 1] (used by the border fade)."""
+    t = np.clip(t, 0.0, 1.0)
+    return (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+
+
+def _deform_edge(h: int, w: int) -> np.ndarray:
+    """Border mask that fades the drag to zero over the outer 8%."""
+    yn = np.arange(h, dtype=np.float32)[:, None] / max(h - 1, 1)
+    xn = np.arange(w, dtype=np.float32)[None, :] / max(w - 1, 1)
+    fy = (_fade_smoothstep(yn / _INK_DEFORM_FADE)
+          * _fade_smoothstep((1.0 - yn) / _INK_DEFORM_FADE))
+    fx = (_fade_smoothstep(xn / _INK_DEFORM_FADE)
+          * _fade_smoothstep((1.0 - xn) / _INK_DEFORM_FADE))
+    return (fy * fx).astype(np.float32)
+
+
+def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
+          carry_map: bool = False, spread=None, scale=1.0, flow=_INK_FLOW,
+          swirl=1.0, dye_gain=None, splat_sigma=None, vorticity=None,
+          vel_diss=None, dye_diss=None, cfl=None, pressure=None,
+          vel_side=None) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    """Raw dye field plus the accumulated flow map, for one bake.
+
+    Returns ``(dye, off_y, off_x)``. Offsets are ``Sy - yy`` / ``Sx - xx``
+    in dye-grid pixels when ``carry_map``; otherwise both are None. The
+    map uses the same semi-Lagrangian sample as the dye, so pigment and
+    photo follow one trajectory. Sharpening and detail stay out of here:
+    they are output-only and never enter the continuation cache.
+    """
+    dh, dw = max(1, int(h)), max(1, int(w))
+    try:
+        n = max(0, int(steps))
+    except (TypeError, ValueError):
+        n = INK_STILL_STEPS
+    s = _coerce_seed(seed)
+    params = _ink_params(splats=splats, spread=spread, scale=scale, flow=flow,
+                         swirl=swirl, dye_gain=dye_gain, splat_sigma=splat_sigma,
+                         vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
+                         cfl=cfl, pressure=pressure, vel_side=vel_side)
+    vh, vw = _vel_size(dh, dw, params.vel_side)
+    wall = _coerce_walls(walls, dh, dw)
+    wall_v = _coerce_walls(walls, vh, vw)
+    key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params, bool(carry_map))
+    yy_d, xx_d = np.mgrid[0:dh, 0:dw].astype(np.float32)
+    yy_v, xx_v = np.mgrid[0:vh, 0:vw].astype(np.float32)
+    state, start = _cache_lookup(key, n)
+    specs = _splat_specs(dh, dw, vh, vw, s, params)
+    Sy = Sx = None
+    if state is None:
+        u, v, dye = _empty_state(dh, dw, vh, vw)
+        if carry_map:
+            Sy = yy_d.copy()
+            Sx = xx_d.copy()
+        for spec in specs:
+            if spec[0] == 0:
+                _inject(u, v, dye, spec, wall_v, wall)
+        start = 0
+        first = (u, v, dye) if not carry_map else (u, v, dye, Sy, Sx)
+        pending = [(0, _snapshot(first))]
+    else:
+        u, v, dye = (np.array(a, copy=True) for a in state[:3])
+        if carry_map:
+            Sy, Sx = (np.array(a, copy=True) for a in state[3:5])
+        pending = []
+    for step in range(start + 1, n + 1):
+        for spec in specs:
+            if spec[0] == step:
+                _inject(u, v, dye, spec, wall_v, wall)
+        stepped = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d,
+                        params, Sy=Sy, Sx=Sx, carry_map=carry_map)
+        if carry_map:
+            u, v, dye, Sy, Sx = stepped
+        else:
+            u, v, dye = stepped
+        if step % _STRIDE == 0 or step == n:
+            snap = (u, v, dye) if not carry_map else (u, v, dye, Sy, Sx)
+            pending.append((step, _snapshot(snap)))
+    _cache_store(key, pending)
+    # Copy: callers may mutate the result without poisoning the snapshots.
+    dye_out = np.array(dye, dtype=np.float32, copy=True)
+    if carry_map:
+        off_y = np.array(Sy - yy_d, dtype=np.float32, copy=True)
+        off_x = np.array(Sx - xx_d, dtype=np.float32, copy=True)
+        return dye_out, off_y, off_x
+    return dye_out, None, None
+
+
 def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None, *,
             spread=None, scale=1.0, flow=_INK_FLOW, swirl=1.0, dye_gain=None,
             splat_sigma=None, vorticity=None, vel_diss=None, dye_diss=None,
@@ -466,46 +570,15 @@ def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None, *,
     step. ``detail`` only sharpens the final field (it never enters the
     continuation cache).
     """
+    dye, _, _ = _bake(h, w, seed, steps, walls=walls, splats=splats,
+                      spread=spread, scale=scale, flow=flow, swirl=swirl,
+                      dye_gain=dye_gain, splat_sigma=splat_sigma,
+                      vorticity=vorticity, vel_diss=vel_diss,
+                      dye_diss=dye_diss, cfl=cfl, pressure=pressure,
+                      vel_side=vel_side)
     dh, dw = max(1, int(h)), max(1, int(w))
-    try:
-        n = max(0, int(steps))
-    except (TypeError, ValueError):
-        n = INK_STILL_STEPS
-    s = _coerce_seed(seed)
-    params = _ink_params(splats=splats, spread=spread, scale=scale, flow=flow,
-                         swirl=swirl, dye_gain=dye_gain, splat_sigma=splat_sigma,
-                         vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
-                         cfl=cfl, pressure=pressure, vel_side=vel_side)
-    vh, vw = _vel_size(dh, dw, params.vel_side)
-    wall = _coerce_walls(walls, dh, dw)
-    wall_v = _coerce_walls(walls, vh, vw)
-    key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params)
-    state, start = _cache_lookup(key, n)
-    specs = _splat_specs(dh, dw, vh, vw, s, params)
-    if state is None:
-        u, v, dye = _empty_state(dh, dw, vh, vw)
-        for spec in specs:
-            if spec[0] == 0:
-                _inject(u, v, dye, spec, wall_v, wall)
-        start = 0
-        pending = [(0, _snapshot((u, v, dye)))]
-    else:
-        u, v, dye = (np.array(a, copy=True) for a in state)
-        pending = []
-    yy_d, xx_d = np.mgrid[0:dh, 0:dw].astype(np.float32)
-    yy_v, xx_v = np.mgrid[0:vh, 0:vw].astype(np.float32)
-    for step in range(start + 1, n + 1):
-        for spec in specs:
-            if spec[0] == step:
-                _inject(u, v, dye, spec, wall_v, wall)
-        u, v, dye = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d,
-                          params)
-        if step % _STRIDE == 0 or step == n:
-            pending.append((step, _snapshot((u, v, dye))))
-    _cache_store(key, pending)
-    # Copy: callers may mutate the result without poisoning the snapshots.
     out = _sharpen(dye, _detail_sharpen(detail))
-    out[wall] = 0.0
+    out[_coerce_walls(walls, dh, dw)] = 0.0
     return np.array(out, dtype=np.float32, copy=True)
 
 
@@ -513,7 +586,8 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
                walls=None, *, scale=1.0, flow=_INK_FLOW, swirl=1.0, density=0.5,
                splats=None, spread=None, detail=_INK_DETAIL, vorticity=None,
                vel_diss=None, dye_diss=None, dye_gain=None, splat_sigma=None,
-               pressure=None, cfl=None, vel_side=None, dye_side=None):
+               pressure=None, cfl=None, vel_side=None, dye_side=None,
+               deform=_INK_DEFORM):
     """Dark ink pigment over arr: ``base * (1 - amount * alpha)``.
 
     amount 0 = identity (aliased). progress=None renders the still peak
@@ -521,8 +595,9 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
     walls is an optional solid mask (no photo edges are used by default).
     ``density`` moves the alpha curve and ``detail`` the final unsharp; both
     are output-only (they do not invalidate continuations). ``dye_side`` caps
-    the dye grid resolution. Returns the same kind as the input (PIL Image in
-    -> PIL Image out, else uint8 HxWx3 ndarray).
+    the dye grid resolution. ``deform`` drags the photo with the accumulated
+    flow before pigmenting (0 = pigment only). Returns the same kind as the
+    input (PIL Image in -> PIL Image out, else uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -539,11 +614,16 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
     fit = min(1.0, float(side) / float(max(h, w)))
     dh = max(1, int(round(h * fit)))
     dw = max(1, int(round(w * fit)))
-    dye = ink_dye(dh, dw, seed, steps, walls=walls, splats=splats,
-                  spread=spread, scale=scale, flow=flow, swirl=swirl,
-                  dye_gain=dye_gain, splat_sigma=splat_sigma,
-                  vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
-                  cfl=cfl, pressure=pressure, vel_side=vel_side, detail=detail)
+    d = 0.0 if deform is None else max(0.0, min(1.0, _as_float(deform, _INK_DEFORM)))
+    carry = d > 0.0
+    dye, off_y, off_x = _bake(dh, dw, seed, steps, walls=walls, splats=splats,
+                              carry_map=carry, spread=spread, scale=scale,
+                              flow=flow, swirl=swirl, dye_gain=dye_gain,
+                              splat_sigma=splat_sigma, vorticity=vorticity,
+                              vel_diss=vel_diss, dye_diss=dye_diss, cfl=cfl,
+                              pressure=pressure, vel_side=vel_side)
+    dye = _sharpen(dye, _detail_sharpen(detail))
+    dye[_coerce_walls(walls, dh, dw)] = 0.0
     lo = float(np.percentile(dye, 2.0))
     hi = float(np.percentile(dye, float(_INK_ALPHA_PCT)))
     if hi - lo < 1e-6:
@@ -557,6 +637,17 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         from PIL import Image as _Image
         field = _resize_float(field, w, h, _Image.LANCZOS)
     alpha = np.clip(field * amt, 0.0, 1.0)
+    if carry:
+        orig = base
+        oy = _resize_float(off_y, w, h) * (float(h) / float(dh))
+        ox = _resize_float(off_x, w, h) * (float(w) / float(dw))
+        cap = _INK_DEFORM_CAP * float(min(h, w))
+        oy = cap * np.tanh(oy / cap)
+        ox = cap * np.tanh(ox / cap)
+        edge = _deform_edge(h, w)
+        base = remap_bilinear(orig, oy * d * edge, ox * d * edge)
+        if walls is not None:
+            base = np.where(_coerce_walls(walls, h, w)[..., None], orig, base)
     out = np.ascontiguousarray(np.clip(base.astype(np.float32) * (1.0 - alpha[..., None]), 0.0, 255.0)
                                .astype(np.uint8))
     return Image.fromarray(out) if pil_in else out

@@ -625,6 +625,7 @@ BINDINGS: tuple = (
     ("morpho_seed",) + _spin("spn_morpho_seed"),
     ("morpho_random",) + _check("chk_morpho_random"),
     ("pre_ink",) + _slider("sld_ink", 100.0),
+    ("ink_deform",) + _slider("sld_ink_deform", 100.0),
     ("ink_seed",) + _spin("spn_ink_seed"),
     ("ink_scale",) + _slider("sld_ink_scale", 100.0),
     ("ink_flow",) + _slider("sld_ink_flow", 100.0),

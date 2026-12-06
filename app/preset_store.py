@@ -326,6 +326,7 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "ink_cfl": _get(liquids, "ink_cfl", 1.2),
         "ink_vel_side": _get(liquids, "ink_vel_side", 128),
         "ink_dye_side": _get(liquids, "ink_dye_side", 512),
+        "ink_deform": _get(liquids, "ink_deform", 0.5),
         "liquid_method": _get(liquids, "method", "water"),
         "pre_liquid_flow": _get(liquids, "flow", "sine"),
         "liquid_speed": _get(liquids, "speed", 1),

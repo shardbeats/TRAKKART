@@ -83,6 +83,7 @@ class Preset:
     ink_cfl: float = 1.2  # max displacement per step 0.5-3
     ink_vel_side: int = 128  # velocity/pressure grid 96|128|160
     ink_dye_side: int = 512  # dye grid cap 256|384|512|640
+    ink_deform: float = 0.5  # photo drag 0-1 (0 = pigment only)
     liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
     pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
     liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
@@ -425,6 +426,7 @@ class Preset:
             "ink_cfl": float(getattr(self, "ink_cfl", 1.2)),
             "ink_vel_side": int(getattr(self, "ink_vel_side", 128)),
             "ink_dye_side": int(getattr(self, "ink_dye_side", 512)),
+            "ink_deform": float(getattr(self, "ink_deform", 0.5)),
             # Full-random flags (one per engine; the loop keeps them together).
             **{f"{k}_random": bool(getattr(self, f"{k}_random", False))
                for k in ("warp", "goo", "caustic", "morpho", "ink")},

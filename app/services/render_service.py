@@ -269,6 +269,7 @@ NON_SIZE_FIELDS: frozenset[str] = frozenset({
     "ink_cfl",         # max displacement in velocity cells
     "ink_vel_side",    # velocity/pressure grid side (capped)
     "ink_dye_side",    # dye grid side (capped)
+    "ink_deform",      # photo drag fraction (dimensionless)
     "liquid_progress",  # liquid animation progress
     "liquid_env",       # liquid envelope 0-1
     "liquid_method",    # liquid method name

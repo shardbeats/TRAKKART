@@ -163,6 +163,10 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     win.sld_ink, _ = labeled_slider(win, g, "Ink:", 0, 100, 0,
                                     "Stable-Fluids ink relief 0-1.0 (0 = off)",
                                     div=100.0, unit="×")
+    win.sld_ink_deform, _ = labeled_slider(
+        win, g, "Deform:", 0, 100, 50,
+        "Arrastra la foto con el flujo 0-1 (0 = solo pigmento, 1 = imagen deformada)",
+        div=100.0)
     win.sld_ink_scale, _ = labeled_slider(
         win, g, "Scale:", 25, 250, 100,
         "Splat size 0.25-2.5× (small buds vs dense masses)",

@@ -1650,6 +1650,109 @@ def test_ink_golden_small():
     assert hashlib.sha256(out.tobytes()).hexdigest() == "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e"
 
 
+# ---- ink deform (dic-2026): the flow drags the photo itself. ----
+
+def test_ink_deform_zero_matches_current_golden():
+    import hashlib
+    from app.liquid_ink import liquid_ink
+    out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE,
+                     progress=None, deform=0.0)
+    assert hashlib.sha256(out.tobytes()).hexdigest() == (
+        "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e")
+
+
+def test_ink_deform_moves_image():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _timg()
+    still = liquid_ink(src, 1.0, progress=None, deform=0.0)
+    moved = liquid_ink(src, 1.0, progress=None, deform=1.0)
+    assert moved.tobytes() != still.tobytes()
+    diff = np.abs(np.asarray(moved, dtype=np.int16)
+                  - np.asarray(still, dtype=np.int16))
+    assert float(diff.mean()) > 2.0
+
+
+def test_ink_deform_identity_and_clamp():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _timg()
+    assert liquid_ink(src, 0.0, deform=1.0) is src
+    for d in (-1.0, 2.0):
+        out = np.asarray(liquid_ink(src, 1.0, deform=d))
+        assert out.shape == (40, 48, 3)
+        assert np.isfinite(out).all()
+
+
+def test_ink_deform_continuation_bitwise():
+    from app.liquid_ink import _reset_state_cache, liquid_ink
+    img = _timg(64, 64)
+    _reset_state_cache()
+    liquid_ink(img, 1.0, progress=0.2, deform=0.6)
+    long = liquid_ink(img, 1.0, progress=0.5, deform=0.6)
+    _reset_state_cache()
+    want = liquid_ink(img, 1.0, progress=0.5, deform=0.6)
+    assert long.tobytes() == want.tobytes()
+
+
+def test_ink_deform_cache_switch_is_clean():
+    from app.liquid_ink import _reset_state_cache, liquid_ink
+    img = _timg(64, 64)
+    _reset_state_cache()
+    liquid_ink(img, 1.0, progress=0.2, deform=0.0)
+    got = liquid_ink(img, 1.0, progress=0.5, deform=0.6)
+    _reset_state_cache()
+    want = liquid_ink(img, 1.0, progress=0.5, deform=0.6)
+    assert got.tobytes() == want.tobytes()
+
+
+def test_ink_deform_respects_walls():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _timg(96, 96)
+    wall = np.zeros((96, 96), dtype=bool)
+    wall[:, :48] = True
+    out = np.asarray(liquid_ink(src, 1.0, progress=None, deform=1.0,
+                                walls=wall))
+    base = np.asarray(src)
+    assert np.array_equal(out[:, :48], base[:, :48])
+
+
+def test_ink_deform_non_square():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _timg(80, 48)
+    out = np.asarray(liquid_ink(src, 1.0, progress=None, deform=1.0,
+                                dye_side=32))
+    assert out.shape == (48, 80, 3)
+    assert np.isfinite(out).all()
+
+
+def test_ink_deform_extreme_flow_is_finite():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    out = liquid_ink(_timg(64, 64), 1.0, progress=None, deform=1.0,
+                     flow=2.5, cfl=3.0, vorticity=0.0)
+    assert np.isfinite(np.asarray(out)).all()
+
+
+def test_ink_deform_from_preset_and_meta():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+    p = Preset(name="ink", pre_ink=0.6, ink_deform=0.7)
+    s = RenderSpec.from_preset(p)
+    assert s.ink_deform == 0.7
+    assert s.meta()["liquids"]["ink_deform"] == 0.7
+
+
+def test_ink_off_ignores_deform():
+    from app.pipeline import RenderSpec, render_spec
+    base = RenderSpec(method="bayer4", palette_name="SLIME", pre_ink=0.0)
+    tuned = RenderSpec(method="bayer4", palette_name="SLIME", pre_ink=0.0,
+                       ink_deform=1.0)
+    assert render_spec(_timg(), tuned).tobytes() == render_spec(_timg(), base).tobytes()
+
+
 def test_ink_progress_moves():
     from app.liquid_ink import liquid_ink
     a = liquid_ink(_timg(), 1.0, progress=0.0)
@@ -1676,6 +1779,13 @@ def test_ink_widgets_drive_new_params(window):
     assert p.ink_flow == pytest.approx(0.4)
     assert p.ink_splats == 20 and p.ink_pressure == 36
     assert p.ink_vel_side == 160
+
+
+def test_ink_deform_widget_drives_param(window):
+    import pytest
+    assert window.sld_ink_deform.value() == 50
+    window.sld_ink_deform.setValue(70)
+    assert window.current_params().ink_deform == pytest.approx(0.7)
 
 
 # ---- ink parameters (dic-2026): curated look + advanced solver knobs. ----
@@ -1780,7 +1890,7 @@ INK_NEW_DEFAULTS = {
     "ink_detail": 0.35, "ink_vorticity": 20.0, "ink_vel_diss": 0.18,
     "ink_dye_diss": 0.24, "ink_dye_gain": 2.5, "ink_splat_sigma": 0.8,
     "ink_pressure": 24, "ink_cfl": 1.2, "ink_vel_side": 128,
-    "ink_dye_side": 512,
+    "ink_dye_side": 512, "ink_deform": 0.5,
 }
 
 
