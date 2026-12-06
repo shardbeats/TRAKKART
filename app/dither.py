@@ -6,7 +6,8 @@ jjn/stucki/stevenson/shiaufan/filterlite/sierralite/sierra3/ostromoukhov/dizzy
 via app/kernels.py (+ serpentine scan toggle for all ED kernels).
 Hilbert: error diffusion along a space-filling curve (Riemersma-style).
 
-Numpy + Pillow only. No numba, no opencv, no GPU.
+Numpy + Pillow; optional numba kernels (app.accelerate) reproduce the same
+pixels. No opencv, no GPU.
 """
 
 from __future__ import annotations
@@ -71,20 +72,12 @@ def _delinearize_image(img: Image.Image) -> Image.Image:
 def _nearest_palette(lum_or_rgb: np.ndarray, palette: list[tuple]) -> np.ndarray:
     """Map each pixel to the closest color (euclidean RGB).
 
-    In 50k px chunks: the previous version materialized an (N,P,3)
-    float32 at once -> 3000x3000 with 4 colors = ~1GB and OOM.
+    The optional numba kernel (app.accelerate) is bit-identical to the
+    numpy reference; without numba the chunked numpy path runs unchanged.
     """
-    pal = np.asarray(palette, dtype=np.float32)  # (P, 3)
-    flat = lum_or_rgb.reshape(-1, 3).astype(np.float32)
-    out = np.empty_like(flat, dtype=np.uint8)
-    chunk = 50_000
-    for i in range(0, flat.shape[0], chunk):
-        block = flat[i:i + chunk]
-        # (C, P) distances without sqrt
-        diff = block[:, None, :] - pal[None, :, :]
-        idx = np.argmin(np.einsum("cpd,cpd->cp", diff, diff), axis=1)
-        out[i:i + chunk] = pal[idx]
-    return out.reshape(lum_or_rgb.shape).astype(np.uint8)
+    from app.accelerate import nearest_palette
+
+    return nearest_palette(lum_or_rgb, palette)
 
 
 def ordered(

@@ -122,12 +122,100 @@ def test_warmup_is_silent_without_numba(monkeypatch):
 
 
 @needs_numba
+def test_bilinear_sample_parity_bitwise(monkeypatch):
+    # Numba kernel must be bit-identical to numpy: ink goldens are pinned.
+    rng = np.random.default_rng(11)
+    field = rng.random((41, 37, 4), dtype=np.float32) * 3.0
+    sy = rng.random((41, 37), dtype=np.float32) * 90 - 20
+    sx = rng.random((41, 37), dtype=np.float32) * 90 - 20
+    sy[0, 0] = -1e6
+    sx[-1, -1] = 1e6
+    got = accelerate.bilinear_sample(field, sy, sx)
+    # 2D fields round-trip the extra channel the same way.
+    flat = accelerate.bilinear_sample(field[..., 0], sy, sx)
+    assert flat.shape == sy.shape
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    ref = accelerate.bilinear_sample(field, sy, sx)
+    assert got.dtype == ref.dtype == np.float32
+    assert np.array_equal(got, ref)
+    assert np.array_equal(flat, ref[..., 0])
+
+
+@needs_numba
+def test_remap_rgb_parity_bitwise_and_clamp(monkeypatch):
+    rng = np.random.default_rng(12)
+    arr = rng.integers(0, 256, (43, 39, 3), dtype=np.uint8)
+    oy = (rng.random((43, 39), dtype=np.float32) - 0.5) * 40
+    ox = (rng.random((43, 39), dtype=np.float32) - 0.5) * 40
+    oy[0, :] = 1e6
+    ox[:, 0] = -1e6
+    got = accelerate.remap_rgb(arr, oy, ox)
+    # Repeated runs are deterministic (prange writes disjoint rows).
+    again = accelerate.remap_rgb(arr, oy, ox)
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    ref = accelerate.remap_rgb(arr, oy, ox)
+    assert got.dtype == ref.dtype == np.uint8
+    assert np.array_equal(got, ref)
+    assert np.array_equal(got, again)
+
+
+@needs_numba
+def test_blend_ink_parity_bitwise(monkeypatch):
+    rng = np.random.default_rng(14)
+    base = rng.integers(0, 256, (31, 29, 3), dtype=np.uint8)
+    alpha = rng.random((31, 29), dtype=np.float32)
+    ink = rng.random((31, 29, 3), dtype=np.float32)
+    got = accelerate.blend_ink(base, alpha, ink)
+    again = accelerate.blend_ink(base, alpha, ink)
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    ref = accelerate.blend_ink(base, alpha, ink)
+    assert got.dtype == ref.dtype == np.uint8
+    assert np.array_equal(got, ref)
+    assert np.array_equal(got, again)
+
+
+@needs_numba
+def test_nearest_palette_parity_bitwise(monkeypatch):
+    rng = np.random.default_rng(15)
+    img = rng.integers(0, 256, (97, 101, 3), dtype=np.uint8).astype(np.float32)
+    img[0, 0] = (1.0, 0.0, 0.0)  # equidistant tie: first color must win
+    pal = [(0, 0, 0), (2, 0, 0), (255, 255, 255), (12.7, 200.2, 30.9)]
+    got = accelerate.nearest_palette(img, pal)
+    again = accelerate.nearest_palette(img, pal)
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    ref = accelerate.nearest_palette(img, pal)
+    assert got.dtype == ref.dtype == np.uint8
+    assert np.array_equal(got, ref)
+    assert np.array_equal(got, again)
+    assert tuple(got[0, 0]) == (0, 0, 0)
+
+
+def test_bilinear_kernels_fallback_without_numba(monkeypatch):
+    rng = np.random.default_rng(13)
+    field = rng.random((16, 16, 3), dtype=np.float32)
+    sy = rng.random((16, 16), dtype=np.float32) * 15
+    sx = rng.random((16, 16), dtype=np.float32) * 15
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    out = accelerate.bilinear_sample(field, sy, sx)
+    assert out.shape == (16, 16, 3) and out.dtype == np.float32
+    img = accelerate.remap_rgb(np.zeros((16, 16, 3), np.uint8), sy * 0, sx * 0)
+    assert img.shape == (16, 16, 3) and img.dtype == np.uint8
+    merged = accelerate.blend_ink(np.zeros((16, 16, 3), np.uint8), sy * 0,
+                                  np.zeros((16, 16, 3), np.float32))
+    assert merged.shape == (16, 16, 3) and merged.dtype == np.uint8
+    mapped = accelerate.nearest_palette(np.zeros((16, 16, 3), np.float32),
+                                        [(0, 0, 0), (255, 255, 255)])
+    assert mapped.shape == (16, 16, 3) and mapped.dtype == np.uint8
+
+
+@needs_numba
 def test_warmup_precompiles_all_kernels():
     import app.accelerate as acc
 
     acc._compiled.clear()
     assert acc.warmup() is None
-    assert set(acc._compiled) >= {"ed", "hue"}
+    assert set(acc._compiled) >= {"ed", "hue", ("sample", True), ("remap", True),
+                                  ("blend", True), ("palette", True)}
 
 
 def test_start_warmup_thread_runs_once():

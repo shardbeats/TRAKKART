@@ -15,8 +15,13 @@ from pathlib import Path
 import numpy as np
 
 _NUMBA = None  # None = undecided (probe on first use); tests may force True/False
-_compiled: dict[str, object] = {}
+_compiled: dict[object, object] = {}
 _lock = threading.Lock()
+
+# Numba's parallel range is installed lazily in `_dispatch` (numba must not
+# be imported at module load). The pure-python kernels are never called
+# without numba, so `range` is only a placeholder.
+prange = range
 
 
 def has_numba() -> bool:
@@ -270,7 +275,213 @@ def _hue_impl(src, shift):
     return out
 
 
-_IMPLS = {"ed": _ed_core_impl, "hue": _hue_impl}
+def _sample_numpy(field, sy, sx):
+    """Bilinear sample of ``field`` at float coords (edge-clamped), numpy.
+
+    Reference implementation: the accelerated kernel below reproduces this
+    exact arithmetic in float32 (verified bit-identical), so ink goldens do
+    not move.
+    """
+    f = np.asarray(field, dtype=np.float32)
+    h, w = int(f.shape[0]), int(f.shape[1])
+    sy = np.clip(sy, 0.0, max(float(h) - 1.001, 0.0))
+    sx = np.clip(sx, 0.0, max(float(w) - 1.001, 0.0))
+    y0 = sy.astype(np.int32)
+    x0 = sx.astype(np.int32)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    fy = (sy - y0).astype(np.float32)
+    fx = (sx - x0).astype(np.float32)
+    if f.ndim == 3:
+        fy = fy[..., None]
+        fx = fx[..., None]
+    return (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
+            + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx).astype(np.float32)
+
+
+def _sample_kernel(f, sy, sx):
+    """njit body of ``_sample_numpy``: one pass, no temporary arrays.
+
+    Explicit float32 locals keep the arithmetic identical to numpy
+    (float32 x python-scalar stays float32). No reductions, so ``parallel``
+    rows write disjoint output and the result is deterministic.
+    """
+    h = f.shape[0]
+    w = f.shape[1]
+    channels = f.shape[2]
+    out = np.empty((h, w, channels), dtype=np.float32)
+    hi_y = np.float32(h - 1.001)
+    hi_x = np.float32(w - 1.001)
+    lo = np.float32(0.0)
+    one = np.float32(1.0)
+    for y in prange(h):
+        for x in range(w):
+            yy = sy[y, x]
+            xx = sx[y, x]
+            if yy < lo:
+                yy = lo
+            elif yy > hi_y:
+                yy = hi_y
+            if xx < lo:
+                xx = lo
+            elif xx > hi_x:
+                xx = hi_x
+            y0 = int(yy)
+            x0 = int(xx)
+            y1 = y0 + 1 if y0 + 1 < h else h - 1
+            x1 = x0 + 1 if x0 + 1 < w else w - 1
+            fy = np.float32(yy - y0)
+            fx = np.float32(xx - x0)
+            for c in range(channels):
+                out[y, x, c] = np.float32(
+                    f[y0, x0, c] * (one - fy) * (one - fx)
+                    + f[y0, x1, c] * (one - fy) * fx
+                    + f[y1, x0, c] * fy * (one - fx)
+                    + f[y1, x1, c] * fy * fx)
+    return out
+
+
+def _remap_numpy(arr, oy, ox):
+    """Bilinear RGB remap at (y+oy, x+ox), edge-clamped, numpy reference.
+
+    Accumulates in float64 like the original implementation; the kernel
+    reproduces it bit-for-bit (see tests/test_accelerate.py).
+    """
+    h, w = int(arr.shape[0]), int(arr.shape[1])
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    sy = np.clip(yy + oy.astype(np.float32), 0.0, float(h) - 1.001)
+    sx = np.clip(xx + ox.astype(np.float32), 0.0, float(w) - 1.001)
+    y0 = sy.astype(np.int32)
+    x0 = sx.astype(np.int32)
+    y1 = np.minimum(y0 + 1, h - 1)
+    x1 = np.minimum(x0 + 1, w - 1)
+    fy = (sy - y0)[..., None]
+    fx = (sx - x0)[..., None]
+    f = arr.astype(np.float32)
+    out = (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
+           + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx)
+    return np.ascontiguousarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
+def _remap_kernel(arr, oy, ox):
+    """njit body of ``_remap_numpy``: fused gather + blend, float64 accum."""
+    h = arr.shape[0]
+    w = arr.shape[1]
+    out = np.empty((h, w, 3), dtype=np.uint8)
+    hi_y = np.float32(h - 1.001)
+    hi_x = np.float32(w - 1.001)
+    lo = np.float32(0.0)
+    for y in prange(h):
+        for x in range(w):
+            yy = np.float32(y + oy[y, x])
+            xx = np.float32(x + ox[y, x])
+            if yy < lo:
+                yy = lo
+            elif yy > hi_y:
+                yy = hi_y
+            if xx < lo:
+                xx = lo
+            elif xx > hi_x:
+                xx = hi_x
+            y0 = int(yy)
+            x0 = int(xx)
+            y1 = y0 + 1 if y0 + 1 < h else h - 1
+            x1 = x0 + 1 if x0 + 1 < w else w - 1
+            fy = np.float64(yy - y0)
+            fx = np.float64(xx - x0)
+            for c in range(3):
+                v = np.float64(
+                    np.float64(arr[y0, x0, c]) * (1.0 - fy) * (1.0 - fx)
+                    + np.float64(arr[y0, x1, c]) * (1.0 - fy) * fx
+                    + np.float64(arr[y1, x0, c]) * fy * (1.0 - fx)
+                    + np.float64(arr[y1, x1, c]) * fy * fx)
+                if v < 0.0:
+                    v = 0.0
+                elif v > 255.0:
+                    v = 255.0
+                out[y, x, c] = v
+    return out
+
+
+def _blend_ink_numpy(base, alpha, ink_rgb):
+    """Ink pigment over the photo, numpy reference (uint8 out).
+
+    ``base * (1 - alpha * (1 - ink_rgb))``, clipped to 0..255 and truncated.
+    The kernel below reproduces this float32 arithmetic bit-for-bit.
+    """
+    blended = base.astype(np.float32) * (1.0 - alpha[..., None] * (1.0 - ink_rgb))
+    return np.ascontiguousarray(np.clip(blended, 0.0, 255.0).astype(np.uint8))
+
+
+def _blend_ink_kernel(base, alpha, ink_rgb):
+    """njit body of ``_blend_ink_numpy``: one pass, no full-frame temps."""
+    h = base.shape[0]
+    w = base.shape[1]
+    out = np.empty((h, w, 3), dtype=np.uint8)
+    one = np.float32(1.0)
+    for y in prange(h):
+        for x in range(w):
+            a = alpha[y, x]
+            for c in range(3):
+                t = one - np.float32(a * (one - ink_rgb[y, x, c]))
+                v = np.float32(np.float32(base[y, x, c]) * t)
+                if v < 0.0:
+                    v = 0.0
+                elif v > 255.0:
+                    v = 255.0
+                out[y, x, c] = v
+    return out
+
+
+def _nearest_palette_numpy(lum_or_rgb, palette):
+    """Map each pixel to the closest color (euclidean RGB), numpy reference.
+
+    In 50k px chunks: the previous version materialized an (N,P,3) float32
+    at once -> 3000x3000 with 4 colors = ~1GB and OOM. The kernel below
+    keeps that memory bound while matching the arithmetic bit-for-bit.
+    """
+    pal = np.asarray(palette, dtype=np.float32)  # (P, 3)
+    flat = lum_or_rgb.reshape(-1, 3).astype(np.float32)
+    out = np.empty_like(flat, dtype=np.uint8)
+    chunk = 50_000
+    for i in range(0, flat.shape[0], chunk):
+        block = flat[i:i + chunk]
+        diff = block[:, None, :] - pal[None, :, :]
+        idx = np.argmin(np.einsum("cpd,cpd->cp", diff, diff), axis=1)
+        out[i:i + chunk] = pal[idx]
+    return out.reshape(lum_or_rgb.shape).astype(np.uint8)
+
+
+def _nearest_palette_kernel(flat, pal):
+    """njit body of ``_nearest_palette_numpy``: per-pixel nearest color.
+
+    float32 squared distance accumulated in channel order (same as the
+    einsum), first index wins ties (same as argmin).
+    """
+    n = flat.shape[0]
+    npal = pal.shape[0]
+    out = np.empty((n, 3), dtype=np.uint8)
+    for i in prange(n):
+        best = np.float64(1e300)
+        best_i = 0
+        for p in range(npal):
+            s = np.float32(0.0)
+            for c in range(3):
+                d = np.float32(flat[i, c] - pal[p, c])
+                s = np.float32(s + np.float32(d * d))
+            if s < best:
+                best = np.float64(s)
+                best_i = p
+        for c in range(3):
+            out[i, c] = pal[best_i, c]
+    return out
+
+
+_IMPLS = {"ed": _ed_core_impl, "hue": _hue_impl, "blend": _blend_ink_kernel,
+          "palette": _nearest_palette_kernel,
+          "sample": _sample_kernel, "remap": _remap_kernel}
+_NUMPY_IMPLS = {"blend": _blend_ink_numpy, "palette": _nearest_palette_numpy,
+                "sample": _sample_numpy, "remap": _remap_numpy}
 
 # Empty-palette sentinel selecting the B&W threshold path in _ed_core_impl.
 # Single njit signature needs a 2D float32 pal on every call (numba cannot
@@ -278,19 +489,24 @@ _IMPLS = {"ed": _ed_core_impl, "hue": _hue_impl}
 _EMPTY_PAL = np.empty((0, 3), dtype=np.float32)
 
 
-def _dispatch(name: str, args: tuple):
-    """njit-compiled impl (cached, first ED render) or pure python fallback."""
+def _dispatch(name: str, args: tuple, *, parallel: bool = False):
+    """njit-compiled impl (cached, first render) or numpy/pure fallback."""
     if not has_numba():
-        return _IMPLS[name](*args)
-    fn = _compiled.get(name)
+        return _NUMPY_IMPLS.get(name, _IMPLS[name])(*args)
+    node = (name, True) if parallel else name
+    fn = _compiled.get(node)
     if fn is None:
         with _lock:
-            fn = _compiled.get(name)
+            fn = _compiled.get(node)
             if fn is None:
-                from numba import njit
+                global prange
 
-                fn = njit(_IMPLS[name], cache=True, nogil=True)
-                _compiled[name] = fn
+                from numba import njit, prange as _prange
+
+                prange = _prange
+                fn = njit(_IMPLS[name], cache=True, nogil=True,
+                          parallel=bool(parallel))
+                _compiled[node] = fn
     return fn(*args)
 
 
@@ -324,6 +540,78 @@ def hue(src, shift):
     return _dispatch("hue", (src, float(shift)))
 
 
+def bilinear_sample(field, sy, sx):
+    """Bilinear sample of ``field`` at float32 coords (edge-clamped).
+
+    Same pixels as the numpy reference (bit-identical, goldens pinned):
+    the njit kernel only removes the temporary gathers. Non-float32
+    inputs (or broadcast/odd shapes) take the numpy path unchanged.
+    """
+    f = np.asarray(field)
+    sy = np.asarray(sy)
+    sx = np.asarray(sx)
+    grid = f.ndim in (2, 3) and sy.ndim == 2 and sx.ndim == 2
+    if (not grid or sy.shape != sx.shape or sy.shape != f.shape[:2]
+            or f.dtype != np.float32 or sy.dtype != np.float32
+            or sx.dtype != np.float32
+            or f.shape[0] < 2 or f.shape[1] < 2):
+        return _sample_numpy(f, sy, sx)
+    squeeze = f.ndim == 2
+    if squeeze:
+        f = f[..., None]
+    out = _dispatch("sample", (np.ascontiguousarray(f),
+                               np.ascontiguousarray(sy),
+                               np.ascontiguousarray(sx)), parallel=True)
+    return np.ascontiguousarray(out[..., 0]) if squeeze else out
+
+
+def remap_rgb(arr, oy, ox):
+    """Bilinear RGB remap at (y+oy, x+ox), edge-clamped, uint8 out.
+
+    Same pixels as ``liquid_fields.remap_bilinear`` (bit-identical,
+    float64 accumulation); deforms a full frame in one pass instead of
+    allocating four gathered float arrays plus the coordinate grids.
+    """
+    a = np.ascontiguousarray(arr, dtype=np.float32)
+    oy = np.ascontiguousarray(oy, dtype=np.float32)
+    ox = np.ascontiguousarray(ox, dtype=np.float32)
+    if (a.ndim != 3 or a.shape[2] != 3 or oy.shape != a.shape[:2]
+            or ox.shape != oy.shape or a.shape[0] < 2 or a.shape[1] < 2):
+        return _remap_numpy(arr, oy, ox)
+    return _dispatch("remap", (a, oy, ox), parallel=True)
+
+
+def nearest_palette(lum_or_rgb, palette):
+    """Nearest palette color per pixel, uint8 (bit-identical to numpy).
+
+    One pass over the pixels: no (N, P, 3) temporary and no 50k chunk
+    loop, so canvas-size frames stop paying the per-chunk numpy overhead.
+    """
+    arr = np.asarray(lum_or_rgb)
+    pal = np.asarray(palette, dtype=np.float32)
+    if (arr.ndim != 3 or arr.shape[2] != 3 or pal.ndim != 2
+            or pal.shape[1] != 3 or pal.shape[0] == 0):
+        return _nearest_palette_numpy(arr, palette)
+    flat = np.ascontiguousarray(arr.reshape(-1, 3), dtype=np.float32)
+    out = _dispatch("palette", (flat, np.ascontiguousarray(pal)), parallel=True)
+    return out.reshape(arr.shape)
+
+
+def blend_ink(base, alpha, ink_rgb):
+    """Ink pigment over the photo, uint8 out (bit-identical to numpy).
+
+    Fuses the four full-frame temporaries of ``base*(1-alpha*(1-ink))``
+    into one pass; used by ``liquid_ink`` at canvas size.
+    """
+    b = np.ascontiguousarray(base, dtype=np.uint8)
+    a = np.ascontiguousarray(alpha, dtype=np.float32)
+    ink = np.ascontiguousarray(ink_rgb, dtype=np.float32)
+    if (b.ndim != 3 or b.shape[2] != 3 or a.shape != b.shape[:2]
+            or ink.shape != b.shape):
+        return _blend_ink_numpy(base, alpha, ink_rgb)
+    return _dispatch("blend", (b, a, ink), parallel=True)
+
+
 _warmup_started: bool = False
 
 
@@ -340,6 +628,15 @@ def warmup() -> None:
         ed_color(arr.copy(), pal, dys, dxs, wts)
         src = np.full((32, 32, 3), 128, dtype=np.uint8)
         hue(src, 0.1)
+        # LIQUID ink: same specializations the render path uses (float32
+        # field+coords, uint8 RGB), so the first animation frame doesn't
+        # pay the compile cost.
+        fld = np.full((32, 32, 4), 0.5, dtype=np.float32)
+        gy, gx = np.mgrid[0:32, 0:32].astype(np.float32)
+        bilinear_sample(fld, gy, gx)
+        remap_rgb(src, gy * 0.5, gx * 0.5)
+        blend_ink(src, gy, np.full((32, 32, 3), 0.25, dtype=np.float32))
+        nearest_palette(src, pal)
     except Exception:  # noqa: BLE001
         pass
     return None
@@ -360,8 +657,9 @@ def start_warmup_thread():
         return None
 
 
-__all__ = ["coeffs_to_arrays", "ed_bw", "ed_color", "ensure_numba_cache_dir", "has_numba", "hue",
-           "start_warmup_thread", "warmup"]
+__all__ = ["bilinear_sample", "blend_ink", "coeffs_to_arrays", "ed_bw", "ed_color",
+           "ensure_numba_cache_dir", "has_numba", "hue", "nearest_palette",
+           "remap_rgb", "start_warmup_thread", "warmup"]
 
 
 def ensure_numba_cache_dir(data_dir: Path | str | None = None) -> Path:

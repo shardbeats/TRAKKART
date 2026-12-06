@@ -300,22 +300,14 @@ def _resize_float(field, w: int, h: int, resample=None) -> np.ndarray:
 
 
 def _sample(field, sy, sx) -> np.ndarray:
-    """Bilinear sample of ``field`` at float coords (sy, sx), edge-clamped."""
-    f = np.asarray(field, dtype=np.float32)
-    h, w = int(f.shape[0]), int(f.shape[1])
-    sy = np.clip(sy, 0.0, max(float(h) - 1.001, 0.0))
-    sx = np.clip(sx, 0.0, max(float(w) - 1.001, 0.0))
-    y0 = sy.astype(np.int32)
-    x0 = sx.astype(np.int32)
-    y1 = np.minimum(y0 + 1, h - 1)
-    x1 = np.minimum(x0 + 1, w - 1)
-    fy = (sy - y0).astype(np.float32)
-    fx = (sx - x0).astype(np.float32)
-    if f.ndim == 3:
-        fy = fy[..., None]
-        fx = fx[..., None]
-    return (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
-            + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx).astype(np.float32)
+    """Bilinear sample of ``field`` at float coords (sy, sx), edge-clamped.
+
+    The numba kernel (app.accelerate) is bit-identical to the numpy
+    reference; non-float32 or broadcast inputs keep the numpy path.
+    """
+    from app.accelerate import bilinear_sample
+
+    return bilinear_sample(field, sy, sx)
 
 
 def advect(field, u, v) -> np.ndarray:
@@ -749,7 +741,7 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         base = remap_bilinear(orig, oy * d * edge, ox * d * edge)
         if walls is not None:
             base = np.where(_coerce_walls(walls, h, w)[..., None], orig, base)
-    out = np.ascontiguousarray(np.clip(base.astype(np.float32)
-                                       * (1.0 - alpha[..., None] * (1.0 - ink_rgb)),
-                                       0.0, 255.0).astype(np.uint8))
+    from app.accelerate import blend_ink
+
+    out = blend_ink(base, alpha, ink_rgb)
     return Image.fromarray(out) if pil_in else out
