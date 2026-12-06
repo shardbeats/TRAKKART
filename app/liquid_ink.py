@@ -1,20 +1,29 @@
-"""LIQUID ink: Stable-Fluids (Stam 1999) ink tone field.
+"""LIQUID ink: two-resolution Eulerian ink bloom (Stam 1999 stable fluids).
 
-Pure numpy (+ PIL for resampling); the only app.* import is
-``sample_blobs`` from app.liquid_fields (splat layout). Seeded splats add
-radial velocity + a dye blob each; procedural walls (luminance edges)
-block the flow; an inviscid step is a Jacobi pressure projection followed
-by dye and velocity advected with the velocity (semi-Lagrangian
-backtrace). The baked dye field is normalized and applied as a per-pixel
-luminance lift (like caustic/morpho), so gray stays gray. progress=None
-renders the static peak (INK_STILL_STEPS); numeric progress maps to
-int(progress * INK_ANIM_STEPS) so frames advance the sim. amount 0 = identity.
-Intermediate (u, v, dye) states are cached per sim key (stride snapshots),
-so a frame continues from the nearest cached step; bytes stay identical to a
-from-zero run.
+The look follows the technique of Volcomix/ink-drop (MIT) and the
+PavelDoGreat/WebGL-Fluid-Simulation ink preset: continuous injection of dye
+and momentum, vorticity confinement, a Jacobi pressure projection and dye
+advected at a higher resolution than the velocity grid. Only the equations
+are reimplemented here (numpy); no shader code is copied.
 
-Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
-(returns an ndarray) so unit tests and the pipeline share one entry.
+Velocity/pressure live on a coarse grid (INK_VEL_SIDE, capped by the dye
+grid) while dye lives on a finer grid (INK_DYE_SIDE), so filaments survive
+the advection. Splats are injected at frame start over the first
+INK_SPLAT_SPAN steps; each adds a gaussian dye blob plus a directed momentum
+kick with a tangential swirl. Curl confinement keeps tendrils alive. The
+baked dye is normalized by robust percentiles and applied as a multiply
+pigment (``base * (1 - amount * alpha)``), so gray stays gray and the photo
+keeps its color.
+
+Walls are opt-in (``walls=``) and stay solid; ``liquid_ink`` no longer
+derives them from photo edges. ``amount=0`` is an identity (aliased input).
+``progress=None`` renders the still peak (INK_STILL_STEPS); numeric progress
+maps to ``int(progress * INK_ANIM_STEPS)``. Intermediate (u, v, dye) states
+are cached per sim key (stride snapshots), so a frame continues from the
+nearest cached step; bytes stay identical to a from-zero run.
+
+Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray (returns
+an ndarray) so unit tests and the pipeline share one entry.
 """
 
 from __future__ import annotations
@@ -26,18 +35,33 @@ import numpy as np
 
 from app.liquid_fields import sample_blobs
 
-INK_SIM_SIDE = 224
+INK_DYE_SIDE = 512
+INK_VEL_SIDE = 128
+INK_SIM_SIDE = INK_DYE_SIDE  # legacy alias (older docs/tests)
 INK_STILL_STEPS = 60
 INK_ANIM_STEPS = 120
 PRESSURE_ITERS = 24
+INK_DT = 1.0 / 60.0
 
-_INK_SPLATS = 20
-_INK_DISSIPATE = 0.999
-_INK_VMAX = 1.0
+_INK_SPLATS = 12
+_INK_SPLAT_SPAN = 30
+_INK_SPLAT_FORCE = 3.0  # domain widths per second (scaled by grid size)
+_INK_SPLAT_SWIRL = 2.5  # tangential momentum, same units
+_INK_SPLAT_DYE = 2.5    # dye mass added per splat (gaussian peak)
+_INK_SPLAT_SIGMA = 0.8  # splat radius as a fraction of the blob radius
+_INK_VEL_DISSIPATE = 0.18
+_INK_DYE_DISSIPATE = 0.30
+_INK_VORTICITY = 20.0
+_INK_CFL = 1.2  # max velocity displacement per step, velocity cells
+_INK_SHARPEN = 0.1
+_INK_ALPHA_PCT = 99.0
+_INK_ALPHA_E0 = 0.30
+_INK_ALPHA_E1 = 0.62
 
 # Continuation cache: snapshots of (u, v, dye) at stride multiples, per sim
-# key (grid, seed, wall fingerprint). Advancing from a snapshot is bitwise
-# identical to recomputing from step 0; splats live in the step-0 state.
+# key (grid, seed, splat count, wall fingerprint). Advancing from a snapshot
+# is bitwise identical to recomputing from step 0; injection is a pure
+# function of the step index and seed.
 _STRIDE = 10
 _MAX_SNAPSHOTS = 16
 _MAX_KEYS = 4
@@ -120,15 +144,32 @@ def ink_walls(luma_small) -> np.ndarray:
     return mag > float(np.percentile(mag, 80))
 
 
-def advect(field, u, v) -> np.ndarray:
-    """Semi-Lagrangian advection: sample field at pos - (u, v), edge-clamped."""
+def _vel_size(h: int, w: int) -> tuple[int, int]:
+    """Velocity/pressure grid: coarse target, never finer than the dye grid."""
+    scale = min(1.0, float(INK_VEL_SIDE) / float(max(h, w)))
+    vh = min(int(h), max(4, int(round(h * scale))))
+    vw = min(int(w), max(4, int(round(w * scale))))
+    return max(1, vh), max(1, vw)
+
+
+def _resize_float(field, w: int, h: int, resample=None) -> np.ndarray:
+    """Resample a float field to (h, w) (Pillow, bilinear by default)."""
+    f = np.asarray(field, dtype=np.float32)
+    if f.shape == (h, w):
+        return f
+    from PIL import Image
+    if resample is None:
+        resample = Image.BILINEAR
+    img = Image.fromarray(f, mode="F")
+    return np.asarray(img.resize((int(w), int(h)), resample), dtype=np.float32)
+
+
+def _sample(field, sy, sx) -> np.ndarray:
+    """Bilinear sample of ``field`` at float coords (sy, sx), edge-clamped."""
     f = np.asarray(field, dtype=np.float32)
     h, w = int(f.shape[0]), int(f.shape[1])
-    uu = np.asarray(u, dtype=np.float32)
-    vv = np.asarray(v, dtype=np.float32)
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    sy = np.clip(yy - vv, 0.0, max(float(h) - 1.001, 0.0))
-    sx = np.clip(xx - uu, 0.0, max(float(w) - 1.001, 0.0))
+    sy = np.clip(sy, 0.0, max(float(h) - 1.001, 0.0))
+    sx = np.clip(sx, 0.0, max(float(w) - 1.001, 0.0))
     y0 = sy.astype(np.int32)
     x0 = sx.astype(np.int32)
     y1 = np.minimum(y0 + 1, h - 1)
@@ -137,6 +178,15 @@ def advect(field, u, v) -> np.ndarray:
     fx = (sx - x0).astype(np.float32)
     return (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
             + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx).astype(np.float32)
+
+
+def advect(field, u, v) -> np.ndarray:
+    """Same-grid semi-Lagrangian advection: sample at pos - dt*(u, v)."""
+    f = np.asarray(field, dtype=np.float32)
+    h, w = int(f.shape[0]), int(f.shape[1])
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    return _sample(f, yy - np.asarray(v, dtype=np.float32) * INK_DT,
+                   xx - np.asarray(u, dtype=np.float32) * INK_DT)
 
 
 def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndarray]:
@@ -188,93 +238,197 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
     return uu, vv
 
 
-def _initial_state(h: int, w: int, s: int, wall: np.ndarray,
-                   splats: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Step-0 state (u, v, dye) with the seeded splats already applied."""
-    n = max(1, int(splats))
-    u = np.zeros((h, w), dtype=np.float32)
-    v = np.zeros((h, w), dtype=np.float32)
-    dye = np.zeros((h, w), dtype=np.float32)
-    centers, radii, _phi = sample_blobs(h, w, n, s)
-    rng = np.random.default_rng(s)
-    signs = rng.choice(np.array([-1.0, 1.0], dtype=np.float32), size=n)
-    gains = rng.uniform(0.5, 1.0, size=n).astype(np.float32)
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    for (cy, cx), r, sign, gain in zip(centers.tolist(), radii.tolist(), signs.tolist(), gains.tolist()):
-        sig = max(float(r), 1.0)
-        d2 = (yy - float(cy)) ** 2 + (xx - float(cx)) ** 2
-        blob = np.exp(-d2 / (2.0 * sig * sig)).astype(np.float32)
-        rr = np.sqrt(d2, dtype=np.float32) / np.float32(sig)
-        prof = (rr * np.exp(0.5 - 0.5 * rr * rr)).astype(np.float32)
-        dist = np.sqrt(d2, dtype=np.float32) + 1e-6
-        amp = float(sign) * float(gain) * float(_INK_VMAX)
-        u = u + (amp * prof * (yy - float(cy)) / dist).astype(np.float32)
-        v = v + (amp * prof * (xx - float(cx)) / dist).astype(np.float32)
-        dye = dye + blob
-    u[wall] = 0.0
-    v[wall] = 0.0
-    dye[wall] = 0.0
+def _splat_specs(dh: int, dw: int, vh: int, vw: int, s: int,
+                 n_splats: int) -> list[tuple]:
+    """Deterministic injection plan: (step, cy, cx, sigma, fx, fy, amount)."""
+    n = max(1, int(n_splats))
+    centers, radii, _phi = sample_blobs(dh, dw, n, s)
+    rng = np.random.default_rng((s ^ 0x9E3779B9) % (2 ** 32))
+    angles = rng.uniform(0.0, 2.0 * np.pi, size=n)
+    gains = rng.uniform(0.55, 1.0, size=n)
+    swirls = rng.uniform(-1.0, 1.0, size=n)
+    base = float(min(dh, dw))
+    unit = float(max(vh, vw))
+    sig_lo = max(1.5, 0.03 * base)
+    sig_hi = max(2.5, 0.09 * base)
+    specs = []
+    for i, ((cy, cx), r) in enumerate(zip(centers.tolist(), radii.tolist())):
+        step = int(round(float(i) * float(_INK_SPLAT_SPAN) / float(n)))
+        sigma = float(np.clip(float(r) * float(_INK_SPLAT_SIGMA), sig_lo, sig_hi))
+        amp = float(_INK_SPLAT_FORCE) * unit * float(gains[i])
+        swing = float(_INK_SPLAT_SWIRL) * unit * float(swirls[i]) * float(gains[i])
+        fx = amp * float(np.cos(angles[i]))
+        fy = amp * float(np.sin(angles[i]))
+        specs.append((step, float(cy), float(cx), sigma, fx, fy, swing))
+    return specs
+
+
+def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
+    """Add one gaussian dye blob plus directed momentum + tangential swirl."""
+    _step_i, cy, cx, sigma, fx, fy, swing = spec
+    dh, dw = int(dye.shape[0]), int(dye.shape[1])
+    vh, vw = int(u.shape[0]), int(u.shape[1])
+
+    # Dye window (dye grid).
+    cut = 3.0 * sigma
+    y0, y1 = max(0, int(cy - cut)), min(dh, int(cy + cut) + 1)
+    x0, x1 = max(0, int(cx - cut)), min(dw, int(cx + cut) + 1)
+    if y1 > y0 and x1 > x0:
+        yy = np.arange(y0, y1, dtype=np.float32)[:, None] - cy
+        xx = np.arange(x0, x1, dtype=np.float32)[None, :] - cx
+        r2 = yy * yy + xx * xx
+        dye[y0:y1, x0:x1] += (float(_INK_SPLAT_DYE)
+                              * np.exp(-r2 / (2.0 * sigma * sigma))).astype(np.float32)
+
+    # Velocity window (velocity grid).
+    sy = float(vh) / float(dh)
+    sx = float(vw) / float(dw)
+    scy, scx = cy * sy, cx * sx
+    sig_v = max(2.5, sigma * 0.5 * (sy + sx))
+    cut_v = 3.0 * sig_v
+    vy0, vy1 = max(0, int(scy - cut_v)), min(vh, int(scy + cut_v) + 1)
+    vx0, vx1 = max(0, int(scx - cut_v)), min(vw, int(scx + cut_v) + 1)
+    if vy1 > vy0 and vx1 > vx0:
+        gyy = np.arange(vy0, vy1, dtype=np.float32)[:, None] - scy
+        gxx = np.arange(vx0, vx1, dtype=np.float32)[None, :] - scx
+        rr = np.sqrt(gyy * gyy + gxx * gxx) + 1e-6
+        prof = np.exp(-(gyy * gyy + gxx * gxx) / (2.0 * sig_v * sig_v)).astype(np.float32)
+        uc = fx * prof + swing * prof * (-gyy / rr)
+        vc = fy * prof + swing * prof * (gxx / rr)
+        u[vy0:vy1, vx0:vx1] += uc.astype(np.float32)
+        v[vy0:vy1, vx0:vx1] += vc.astype(np.float32)
+
+    u[wall_v] = 0.0
+    v[wall_v] = 0.0
+    dye[wall_d] = 0.0
+
+
+def _vorticity(u, v) -> tuple[np.ndarray, np.ndarray]:
+    """Vorticity-confinement force from the curl magnitude gradient."""
+    up = np.pad(u, 1, mode="edge")
+    vp = np.pad(v, 1, mode="edge")
+    curl = ((vp[1:-1, 2:] - vp[1:-1, :-2]) - (up[2:, 1:-1] - up[:-2, 1:-1])) * 0.5
+    curl = curl.astype(np.float32)
+    mag = np.abs(curl)
+    mp = np.pad(mag, 1, mode="edge")
+    fx = (mp[1:-1, 2:] - mp[1:-1, :-2]) * 0.5
+    fy = (mp[2:, 1:-1] - mp[:-2, 1:-1]) * 0.5
+    norm = np.sqrt(fx * fx + fy * fy) + 1e-4
+    fx = fx / norm
+    fy = fy / norm
+    scale = float(_INK_VORTICITY) * INK_DT
+    return (fx * curl * scale).astype(np.float32), (-fy * curl * scale).astype(np.float32)
+
+
+def _step(u, v, dye, wall_v, wall_d,
+          yy_v, xx_v, yy_d, xx_d) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """One step: vorticity, projection, velocity + dye advection, walls."""
+    cap = float(_INK_CFL) / INK_DT
+    fu, fv = _vorticity(u, v)
+    u = np.clip(u + fu, -cap, cap).astype(np.float32)
+    v = np.clip(v + fv, -cap, cap).astype(np.float32)
+    u, v = project(u, v, PRESSURE_ITERS, walls=wall_v)
+    u = np.clip(u, -cap, cap).astype(np.float32)
+    v = np.clip(v, -cap, cap).astype(np.float32)
+
+    sy = yy_v - v * INK_DT
+    sx = xx_v - u * INK_DT
+    keep_v = 1.0 / (1.0 + _INK_VEL_DISSIPATE * INK_DT)
+    u = (_sample(u, sy, sx) * keep_v).astype(np.float32)
+    v = (_sample(v, sy, sx) * keep_v).astype(np.float32)
+
+    dh, dw = int(dye.shape[0]), int(dye.shape[1])
+    vh, vw = int(u.shape[0]), int(u.shape[1])
+    ud = _resize_float(u, dw, dh) * (float(dw) / float(vw))
+    vd = _resize_float(v, dw, dh) * (float(dh) / float(vh))
+    keep_d = 1.0 / (1.0 + _INK_DYE_DISSIPATE * INK_DT)
+    dye = (_sample(dye, yy_d - vd * INK_DT, xx_d - ud * INK_DT) * keep_d).astype(np.float32)
+
+    u[wall_v] = 0.0
+    v[wall_v] = 0.0
+    dye[wall_d] = 0.0
     return u, v, dye
 
 
-def _step(u, v, dye, wall):
-    """One projection + semi-Lagrangian advection step; walls stay solid."""
-    u, v = project(u, v, PRESSURE_ITERS, walls=wall)
-    adv_u, adv_v = u, v
-    u = (advect(adv_u, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-    v = (advect(adv_v, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-    dye = (advect(dye, adv_u, adv_v) * float(_INK_DISSIPATE)).astype(np.float32)
-    u[wall] = 0.0
-    v[wall] = 0.0
-    dye[wall] = 0.0
-    return u, v, dye
+def _sharpen(dye) -> np.ndarray:
+    """Unsharp the dye once at output: keeps filament edges crisp."""
+    f = np.asarray(dye, dtype=np.float32)
+    p = np.pad(f, 1, mode="edge")
+    blur = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]
+            + p[:-2, :-2] + p[:-2, 2:] + p[2:, :-2] + p[2:, 2:]) * 0.125
+    return np.maximum(f + float(_INK_SHARPEN) * (f - blur), 0.0).astype(np.float32)
+
+
+def _empty_state(dh, dw, vh, vw) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    return (np.zeros((vh, vw), dtype=np.float32),
+            np.zeros((vh, vw), dtype=np.float32),
+            np.zeros((dh, dw), dtype=np.float32))
+
+
+def _snapshot(state) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Immutable copy of (u, v, dye) for the continuation cache."""
+    return tuple(np.array(a, copy=True) for a in state)
 
 
 def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None) -> np.ndarray:
-    """Baked dye field (float32 HxW): seeded splats + N inviscid steps.
+    """Baked dye field (float32 HxW): continuous injection + N stable steps.
 
-    splats=None uses _INK_SPLATS (20); tests that need to isolate a
-    region pass a smaller count. Splats come from ``sample_blobs``
-    centers (seeded); each splat adds a radial velocity ring (peak
-    _INK_VMAX at r = sigma, random sign) and a gaussian dye blob.
-    Forces apply on the first step only; every step then projects and
-    advects dye and velocity with 0.999 dissipation. Dye and velocity
-    are zeroed inside wall cells each step.
+    Dye lives at (h, w); velocity/pressure live on a coarser grid derived
+    from it. ``splats=None`` uses ``_INK_SPLATS``. Each splat is a
+    gaussian dye blob plus a directed momentum kick with a tangential
+    swirl, injected at its scheduled step (step 0 included). Every step
+    computes curl confinement, projects with 20+ Jacobi iterations and
+    advects velocity and dye semi-Lagrangian with low dissipation. Dye
+    and velocity are zeroed inside wall cells each step.
     """
-    h, w = max(1, int(h)), max(1, int(w))
+    dh, dw = max(1, int(h)), max(1, int(w))
     try:
         n = max(0, int(steps))
     except (TypeError, ValueError):
         n = INK_STILL_STEPS
     s = _coerce_seed(seed)
-    wall = _coerce_walls(walls, h, w)
+    vh, vw = _vel_size(dh, dw)
+    wall = _coerce_walls(walls, dh, dw)
+    wall_v = _coerce_walls(walls, vh, vw)
     n_splats = _INK_SPLATS if splats is None else max(1, int(splats))
-    key = (h, w, s, n_splats, _wall_fingerprint(wall))
+    key = (dh, dw, vh, vw, s, n_splats, _wall_fingerprint(wall))
     state, start = _cache_lookup(key, n)
+    specs = _splat_specs(dh, dw, vh, vw, s, n_splats)
     if state is None:
-        u, v, dye = _initial_state(h, w, s, wall, n_splats)
+        u, v, dye = _empty_state(dh, dw, vh, vw)
+        for spec in specs:
+            if spec[0] == 0:
+                _inject(u, v, dye, spec, wall_v, wall)
         start = 0
-        pending = [(0, (u, v, dye))]
+        pending = [(0, _snapshot((u, v, dye)))]
     else:
-        u, v, dye = state
+        u, v, dye = (np.array(a, copy=True) for a in state)
         pending = []
+    yy_d, xx_d = np.mgrid[0:dh, 0:dw].astype(np.float32)
+    yy_v, xx_v = np.mgrid[0:vh, 0:vw].astype(np.float32)
     for step in range(start + 1, n + 1):
-        u, v, dye = _step(u, v, dye, wall)
+        for spec in specs:
+            if spec[0] == step:
+                _inject(u, v, dye, spec, wall_v, wall)
+        u, v, dye = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d)
         if step % _STRIDE == 0 or step == n:
-            pending.append((step, (u, v, dye)))
+            pending.append((step, _snapshot((u, v, dye))))
     _cache_store(key, pending)
     # Copy: callers may mutate the result without poisoning the snapshots.
-    return np.array(dye, dtype=np.float32, copy=True)
+    out = _sharpen(dye)
+    out[wall] = 0.0
+    return np.array(out, dtype=np.float32, copy=True)
 
 
-def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):
-    """Stable-Fluids ink tone relief over arr. amount 0 = identity (aliased).
+def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
+               walls=None):
+    """Dark ink pigment over arr: ``base * (1 - amount * alpha)``.
 
-    The amount-0 path returns the input object unchanged (no copy). The static peak (INK_STILL_STEPS); numeric
-    progress maps to sim steps as int(progress * INK_ANIM_STEPS) so
-    animation frames advance the sim (GIF looping reuses ping-pong).
-    Returns the same kind as the input (PIL Image in -> PIL Image out,
-    else uint8 HxWx3 ndarray).
+    amount 0 = identity (aliased). progress=None renders the still peak
+    (INK_STILL_STEPS); numeric progress maps to int(progress * INK_ANIM_STEPS).
+    walls is an optional solid mask (no photo edges are used by default).
+    Returns the same kind as the input (PIL Image in -> PIL Image out, else
+    uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -287,22 +441,25 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None):
         steps = INK_STILL_STEPS
     else:
         steps = int(float(progress) * INK_ANIM_STEPS)
-    scale = min(1.0, float(INK_SIM_SIDE) / float(max(h, w)))
-    sh = max(1, int(round(h * scale)))
-    sw = max(1, int(round(w * scale)))
-    luma = base.mean(axis=-1)
-    small = np.asarray(Image.fromarray(luma.astype(np.uint8)).resize((sw, sh), Image.BILINEAR),
-                       dtype=np.float32)
-    dye = ink_dye(sh, sw, seed, steps, walls=ink_walls(small))
-    dmin = float(dye.min())
-    span = float(dye.max()) - dmin
-    if span < 1e-6:
-        field = np.zeros((sh, sw), dtype=np.float32)
+    dh, dw = h, w
+    scale = min(1.0, float(INK_DYE_SIDE) / float(max(h, w)))
+    dh = max(1, int(round(h * scale)))
+    dw = max(1, int(round(w * scale)))
+    dye = ink_dye(dh, dw, seed, steps, walls=walls)
+    lo = float(np.percentile(dye, 2.0))
+    hi = float(np.percentile(dye, float(_INK_ALPHA_PCT)))
+    if hi - lo < 1e-6:
+        field = np.zeros((dh, dw), dtype=np.float32)
     else:
-        field = ((dye - dmin) / span).astype(np.float32)
-    if (sh, sw) != (h, w):
-        field = np.asarray(Image.fromarray(field).resize((w, h), Image.BILINEAR), dtype=np.float32)
-    lift = (field - float(field.mean())) * amt
-    out = np.ascontiguousarray(np.clip(base.astype(np.float32) * (1.0 + lift[..., None]), 0.0, 255.0)
+        field = np.clip((dye - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)
+        e0 = float(_INK_ALPHA_E0)
+        e1 = float(_INK_ALPHA_E1)
+        t = np.clip((field - e0) / max(e1 - e0, 1e-6), 0.0, 1.0)
+        field = (t * t * (3.0 - 2.0 * t)).astype(np.float32)
+    if (dh, dw) != (h, w):
+        from PIL import Image as _Image
+        field = _resize_float(field, w, h, _Image.LANCZOS)
+    alpha = np.clip(field * amt, 0.0, 1.0)
+    out = np.ascontiguousarray(np.clip(base.astype(np.float32) * (1.0 - alpha[..., None]), 0.0, 255.0)
                                .astype(np.uint8))
     return Image.fromarray(out) if pil_in else out

@@ -1535,13 +1535,96 @@ def test_ink_odd_canvas_shape():
     assert out.size == (97, 61)
 
 
+def _ink_alpha(dye):
+    """Robust dye -> pigment alpha, matching the engine's percentile intent."""
+    import numpy as _np
+
+    lo = float(_np.percentile(dye, 2.0))
+    hi = float(_np.percentile(dye, 99.5))
+    return _np.clip((dye - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+
+
+def _component_areas(mask):
+    """4-connected component areas (test-only, no scipy)."""
+    import numpy as _np
+
+    seen = _np.zeros(mask.shape, dtype=bool)
+    areas = []
+    h, w = mask.shape
+    ys, xs = _np.nonzero(mask)
+    for y0, x0 in zip(ys.tolist(), xs.tolist()):
+        if seen[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        area = 0
+        while stack:
+            y, x = stack.pop()
+            area += 1
+            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    stack.append((ny, nx))
+        areas.append(area)
+    return sorted(areas, reverse=True)
+
+
+def test_ink_darkens_light_background():
+    import numpy as _np
+
+    from app.liquid_ink import liquid_ink
+
+    base = _tsolid((225, 225, 225), 96, 96)
+    out = _np.asarray(liquid_ink(base, 1.0, progress=None), dtype=_np.float32)
+    assert float(out.mean()) < 225.0 - 5.0
+    assert float(out.min()) < 80.0
+
+
+def test_ink_has_filament_structure():
+    import numpy as _np
+
+    from app.liquid_ink import ink_dye
+
+    alpha = _ink_alpha(ink_dye(160, 160, 0x1CE, 60))
+    gy, gx = _np.gradient(alpha)
+    grad = _np.hypot(gx, gy)
+    assert float(grad.mean()) > 0.02
+    assert float((grad > 0.05).mean()) > 0.08
+
+
+def test_ink_is_not_a_single_blob():
+    from app.liquid_ink import ink_dye
+
+    alpha = _ink_alpha(ink_dye(160, 160, 0x1CE, 60))
+    mask = alpha > 0.5
+    assert 0.08 < float(mask.mean()) < 0.60
+    areas = [a for a in _component_areas(mask) if a >= 8]
+    assert len(areas) >= 4
+    assert float(areas[0]) / float(mask.sum()) < 0.70
+
+
+def test_ink_does_not_derive_walls_from_photo(monkeypatch):
+    import numpy as _np
+
+    import app.liquid_ink as ink
+
+    calls = []
+
+    def spy(luma):
+        calls.append(1)
+        return _np.zeros(_np.asarray(luma).shape, dtype=bool)
+
+    monkeypatch.setattr(ink, "ink_walls", spy)
+    ink.liquid_ink(_timg(48, 40), 1.0, progress=None)
+    assert calls == []
+
+
 def test_ink_field_covers_canvas():
     from app.liquid_ink import ink_dye
 
     dye = ink_dye(224, 224, 0x1CE, 60)
-    span = float(dye.max()) - float(dye.min())
-    field = (dye - float(dye.min())) / span
-    assert float((field > 0.2).mean()) > 0.40
+    field = _ink_alpha(dye)
+    assert 0.08 < float((field > 0.2).mean()) < 0.60
 
 
 def test_ink_preset_roundtrip():
@@ -1561,7 +1644,7 @@ def test_ink_golden_small():
     import hashlib
     from app.liquid_ink import liquid_ink
     out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "43fc95a3f2d06087086417cbfa08bf73f5a8f4a2e3632b61362092eef53870fe"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "22cb74367082eb40b7d70c82334aa5b44748c8860a3887da7fddabd558f8011e"
 
 
 def test_ink_progress_moves():
@@ -1675,6 +1758,14 @@ def test_ink_continuation_is_bitwise_identical():
     ink_dye(64, 64, 5, 30)
     b = ink_dye(64, 64, 5, 60)
     assert a.tobytes() == b.tobytes()
+    # A mid-run resume must not read a snapshot mutated by later injections.
+    # splats=20 schedules an injection at step 21, right after the step-20 one.
+    _reset_state_cache()
+    ink_dye(64, 64, 5, 60, splats=20)
+    c = ink_dye(64, 64, 5, 25, splats=20)
+    _reset_state_cache()
+    want = ink_dye(64, 64, 5, 25, splats=20)
+    assert c.tobytes() == want.tobytes()
 
 
 def test_cache_key_isolated_by_params():
