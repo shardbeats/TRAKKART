@@ -801,3 +801,33 @@ def test_export_progress_reports_still_and_video(monkeypatch, tmp_path):
                    progress=lambda stage, done, total: events.append((stage, done, total)))
     assert ("still", 1, 1) in events
     assert any(stage == "video" and total == 1200 for stage, _d, total in events)
+
+
+def test_list_budget_note_flags_count_and_ram():
+    # The dialog warns before the render: GIF/WebP/APNG build one list at
+    # document size, so over the count/RAM budget they fail honest while
+    # the MP4 still streams. The note must say so up front.
+    from app.ui.export_plan import _list_budget_note
+
+    count_note = _list_budget_note(1200, 3000, 3000)
+    assert "1200f" in count_note and "will fail" in count_note
+    ram_note = _list_budget_note(500, 3000, 3000)
+    assert "List formats" in ram_note and "GB" in ram_note and "will fail" in ram_note
+    assert _list_budget_note(120, 1080, 1080) == ""
+
+
+def test_export_dialog_warns_list_budget_before_render(qt_app, tmp_path):
+    from PIL import Image
+
+    from app.ui.export_dialog import ExportDialog
+    from tests.conftest import close_dialog
+
+    dlg = ExportDialog(Image.new("RGB", (64, 64)), {"ratio": "1:1"},
+                       base="d", out_dir=str(tmp_path), gif_frames=1200)
+    try:
+        dlg.chk_anim.setChecked(True)
+        dlg._refresh_plan()
+        text = dlg.lbl_exists.text()
+        assert "will fail" in text and "MP4 still exports" in text
+    finally:
+        close_dialog(dlg)

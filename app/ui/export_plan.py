@@ -188,6 +188,41 @@ def sync_distro_label(dlg) -> None:
         pass
 
 
+def _is_checked(dlg, name: str) -> bool:
+    """Read a dialog checkbox defensively (missing/disabled never raises)."""
+    chk = getattr(dlg, name, None)
+    try:
+        return bool(chk is not None and chk.isChecked())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _list_budget_note(n_frames: int, w: int, h: int) -> str:
+    """Warn up front when GIF/WebP/APNG can't build their frame list.
+
+    The MP4 streams on its own, so this never blocks the export: it only
+    says what the list formats will do after the (possibly long) stream,
+    instead of failing at the very end.
+    """
+    try:
+        from app.gif import GIF_LIST_MAX, MAX_GIF_PIXELS
+
+        n = int(n_frames)
+        w, h = max(1, int(w)), max(1, int(h))
+    except Exception:  # noqa: BLE001
+        return ""
+    if n > int(GIF_LIST_MAX):
+        return (f"⚠ List formats: {n}f > {GIF_LIST_MAX}f max — "
+                "GIF/WebP/APNG will fail; MP4 still exports.")
+    total = n * w * h
+    if total > int(MAX_GIF_PIXELS):
+        gb = total * 4 / 1_000_000_000
+        return (f"⚠ List formats: ~{gb:.1f}GB for {n}f at {w}×{h} "
+                f"(budget {MAX_GIF_PIXELS // 1_000_000}MP) — "
+                "GIF/WebP/APNG will fail; MP4 still exports.")
+    return ""
+
+
 def refresh_plan(dlg) -> None:
     """Rebuild the plan list, weights, collision and readiness notes."""
     if not getattr(dlg, "_ready", False):
@@ -559,6 +594,25 @@ def refresh_plan(dlg) -> None:
         notes.append(clip_mp4_warn)
     if clip_track_warn:
         notes.append(clip_track_warn)
+    # List formats (GIF/WebP/APNG) build one frame list at document size;
+    # over the count/RAM budget they fail honest after the MP4 streams.
+    # Say it before the render starts (the MP4 itself is independent).
+    list_hint = ""
+    try:
+        mode_l = str(go_d.get("mode", "both"))
+        want_list = (_is_checked(dlg, "chk_anim") or _is_checked(dlg, "chk_webp")
+                     or _is_checked(dlg, "chk_apng"))
+        if want_list and mode_l not in ("dissolve", "morph"):
+            dw, dh = doc_wh(dlg)
+            side = int(go_d.get("size", max(dw, dh)) or max(dw, dh))
+            r = side / max(1, max(dw, dh))
+            list_hint = _list_budget_note(
+                int(go_d.get("frames", 0)),
+                max(1, round(dw * r)), max(1, round(dh * r)))
+    except Exception:  # noqa: BLE001
+        list_hint = ""
+    if list_hint:
+        notes.append(list_hint)
     if mp4_hint:
         notes.append(mp4_hint)
     dlg.lbl_exists.setText("\n".join(notes))

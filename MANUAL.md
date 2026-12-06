@@ -181,7 +181,9 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   shows a weight estimate and warns on heavy files. APNG (`{base}_anim.png`,
   v2.x #8) carries the same frames as the GIF in full color — heavier
   than WebP on dither noise, but the first frame doubles as the still
-  for viewers without APNG support. The animation
+  for viewers without APNG support. If the GIF/WebP/APNG frame list can't
+  fit (count or RAM budget), the dialog says so up front; the MP4 still
+  exports because it streams independently. The animation
   always follows the live MOTION section. The MOTION proxy (Draft 360p /
   Draft 720p / HD 1080p / Full doc, default Draft 360p: pinta el draft
   primero y refina detrás con badge honesto) never changes the export; particle density scales
