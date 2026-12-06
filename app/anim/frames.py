@@ -554,10 +554,14 @@ def _canvas_a(img: Image.Image, preset, side: int) -> Image.Image:
         return small
     from app.canvas import to_canvas
 
+    fx = getattr(preset, "focus_x", 50.0)
+    fy = getattr(preset, "focus_y", 50.0)
     a = to_canvas(small, ratio=str(getattr(preset, "ratio", "1:1") or "1:1"),
                   mode=str(getattr(preset, "crop_mode", "cover") or "cover"),
-                  fx=float(getattr(preset, "focus_x", 50.0) or 50.0),
-                  fy=float(getattr(preset, "focus_y", 50.0) or 50.0),
+                  # Focus 0 is a real edge position: `or 50.0` used to coerce
+                  # it to center, desyncing A from the editor crop box.
+                  fx=50.0 if fx is None else float(fx),
+                  fy=50.0 if fy is None else float(fy),
                   zoom=float(getattr(preset, "crop_zoom", 1.0) or 1.0),
                   canvas_w=int(getattr(preset, "canvas_w", 0) or 0),
                   canvas_h=int(getattr(preset, "canvas_h", 0) or 0))

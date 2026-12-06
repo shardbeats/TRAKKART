@@ -349,22 +349,30 @@ def test_plain_frames_crop_applied_once():
     # Adjust crop used to be applied twice in the plain anim modes: `_canvas_a`
     # framed the still, then the pipeline `to_canvas` framed the framed copy
     # (zoom^2 plus a second focus shift -> tighter, off-center frames than the
-    # editor box). Frames must keep the magnitude + framing of a single crop.
-    src = Image.new("RGB", (800, 1000), (0, 0, 0))
-    # Center of the single crop box for this framing: (141, 0, 471, 471).
-    src.paste((255, 255, 255), (346, 205, 406, 265))
-    p = _preset(ratio="custom", crop_mode="cover", focus_x=43.0, focus_y=0.0,
-                crop_zoom=1.7, canvas_w=3000, canvas_h=3000)
-    frames = gif_frames(src, p, frames=2, mode="phase", max_side=300)
-    assert frames[0].size == (300, 300)  # not side/zoom (double crop)
+    # editor box). `_canvas_a` also coerced focus 0 (a real edge position) to
+    # 50. Frames must match the editor box: one crop, followed exactly.
     import numpy as np
 
-    lum = np.asarray(frames[0].convert("L"), dtype=np.float32)
-    ys, xs = np.mgrid[0:lum.shape[0], 0:lum.shape[1]]
-    mask = lum > 64.0
-    cx = float((xs * mask).sum() / mask.sum())
-    cy = float((ys * mask).sum() / mask.sum())
-    assert abs(cx - 150.0) < 30.0 and abs(cy - 150.0) < 30.0
+    from app.canvas import crop_box_for
+
+    # (source size, fx, fy): focus 0 is the reported case (top/left edge).
+    cases = [((800, 1000), 43.0, 0.0), ((1000, 800), 0.0, 43.0)]
+    for size, fx, fy in cases:
+        src = Image.new("RGB", size, (0, 0, 0))
+        bx, by, bw, bh = crop_box_for(*size, "custom", fx, fy, 1.7, 3000, 3000)
+        mx, my = bx + bw // 2, by + bh // 2
+        src.paste((255, 255, 255), (mx - 30, my - 30, mx + 30, my + 30))
+        p = _preset(ratio="custom", crop_mode="cover", focus_x=fx, focus_y=fy,
+                    crop_zoom=1.7, canvas_w=3000, canvas_h=3000, palette="BW")
+        frames = gif_frames(src, p, frames=2, mode="phase", max_side=300)
+        assert frames[0].size == (300, 300)  # not side/zoom (double crop)
+        lum = np.asarray(frames[0].convert("L"), dtype=np.float32)
+        ys, xs = np.mgrid[0:lum.shape[0], 0:lum.shape[1]]
+        mask = lum > 128.0
+        assert int(mask.sum()) > 200  # the subject actually made it in
+        cx = float((xs * mask).sum() / mask.sum())
+        cy = float((ys * mask).sum() / mask.sum())
+        assert abs(cx - 150.0) < 8.0 and abs(cy - 150.0) < 8.0
 
 
 def test_export_gif_matches_canvas_size(tmp_path):
