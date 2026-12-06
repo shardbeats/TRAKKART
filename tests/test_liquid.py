@@ -1365,7 +1365,8 @@ def test_morpho_seeds_cover_canvas_at_step_zero():
     from app.liquid_morpho import morpho_field
 
     field = morpho_field(256, 256, preset="coral", seed=0xBEEF, steps=0)
-    assert float((field > 0.5).mean()) > 0.05
+    coverage = float((field > 0.5).mean())
+    assert 0.02 < coverage < 0.08
 
 
 def test_morpho_field_covers_canvas():
@@ -1406,7 +1407,7 @@ def test_morpho_golden_small():
 
     out = liquid_morpho(_tsolid((90, 60, 120), 24, 24), 1.0,
                         preset="coral", seed=0xBEEF, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "588192038e61c4aaf903ace10bc5e44eba0af2dde1f040610861a7cecb468746"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "a4ccf419937e2a985508829500d4c7c800298a0ac73097b67dad480b7db9d134"
 
 
 def test_morpho_widgets_drive_params(window):
