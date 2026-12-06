@@ -69,6 +69,33 @@ def make_accordion(host: QVBoxLayout):
     return add_page, holders
 
 
+def collapsible_group(host: QVBoxLayout, title: str, expanded: bool = False) -> QVBoxLayout:
+    """Collapsible sub-group inside a page (closed by default).
+
+    Unlike ``make_accordion`` it never closes sibling pages: it only hides
+    its own content, so Advanced knobs can live inside the LIQUID page.
+    """
+    btn = QPushButton(f"{'▾' if expanded else '▸'} {title}")
+    btn.setObjectName("accordion")
+    btn.setCheckable(True)
+    btn.setChecked(expanded)
+    btn.setCursor(Qt.PointingHandCursor)
+    host.addWidget(btn)
+    content = QWidget()
+    lay = QVBoxLayout(content)
+    lay.setSpacing(8)
+    lay.setContentsMargins(4, 4, 4, 4)
+    content.setVisible(expanded)
+    host.addWidget(content)
+
+    def _on_toggle(on: bool, _btn=btn, _content=content, _title=title) -> None:
+        _btn.setText(f"{'▾' if on else '▸'} {_title}")
+        _content.setVisible(on)
+
+    btn.toggled.connect(_on_toggle)
+    return lay
+
+
 def hlab(parent, text: str) -> QLabel:
     """Section header: quieter than the page button, wraps inside the panel."""
     lab = QLabel(text)

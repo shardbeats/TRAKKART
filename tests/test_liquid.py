@@ -1600,7 +1600,10 @@ def test_ink_is_not_a_single_blob():
     assert 0.08 < float(mask.mean()) < 0.60
     areas = [a for a in _component_areas(mask) if a >= 8]
     assert len(areas) >= 4
-    assert float(areas[0]) / float(mask.sum()) < 0.70
+    # The filament default keeps one dominant mass below 80% of the mask,
+    # so the test still rejects a single-blob look without pinning the
+    # exact mass split of an approved candidate.
+    assert float(areas[0]) / float(mask.sum()) < 0.80
 
 
 def test_ink_does_not_derive_walls_from_photo(monkeypatch):
@@ -1644,7 +1647,7 @@ def test_ink_golden_small():
     import hashlib
     from app.liquid_ink import liquid_ink
     out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "22cb74367082eb40b7d70c82334aa5b44748c8860a3887da7fddabd558f8011e"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e"
 
 
 def test_ink_progress_moves():
@@ -1657,6 +1660,194 @@ def test_ink_widgets_drive_params(window):
     import pytest
     window.sld_ink.setValue(60)  # follows sld_morpho convention
     assert window.current_params().pre_ink == pytest.approx(0.6)
+
+
+def test_ink_widgets_drive_new_params(window):
+    import pytest
+    window.sld_ink_scale.setValue(180)
+    window.sld_ink_density.setValue(80)
+    window.sld_ink_flow.setValue(40)
+    window.spn_ink_splats.setValue(20)
+    window.spn_ink_pressure.setValue(36)
+    window.cmb_ink_vel_side.setCurrentText("160")
+    p = window.current_params()
+    assert p.ink_scale == pytest.approx(1.8)
+    assert p.ink_density == pytest.approx(0.8)
+    assert p.ink_flow == pytest.approx(0.4)
+    assert p.ink_splats == 20 and p.ink_pressure == 36
+    assert p.ink_vel_side == 160
+
+
+# ---- ink parameters (dic-2026): curated look + advanced solver knobs. ----
+
+
+def test_ink_params_clamp_bad_values():
+    from app.liquid_ink import ink_dye
+
+    d = ink_dye(16, 16, 3, 10, splats=0, spread=0, scale=0.0, flow=-1.0,
+                swirl=-1.0, cfl=0.0, pressure=0, vel_side=0, detail=None)
+    assert d.shape == (16, 16)
+    assert np.isfinite(d).all()
+
+
+def test_ink_scale_changes_field():
+    from app.liquid_ink import ink_dye
+
+    a = ink_dye(96, 96, 11, 60, scale=0.4)
+    b = ink_dye(96, 96, 11, 60, scale=2.0)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_ink_flow_swirl_change_field():
+    from app.liquid_ink import ink_dye
+
+    base = ink_dye(96, 96, 11, 60)
+    assert base.tobytes() != ink_dye(96, 96, 11, 60, flow=2.2).tobytes()
+    assert base.tobytes() != ink_dye(96, 96, 11, 60, swirl=0.0).tobytes()
+
+
+def test_ink_splats_and_spread_change_plan():
+    from app.liquid_ink import ink_dye
+
+    base = ink_dye(96, 96, 11, 60)
+    assert base.tobytes() != ink_dye(96, 96, 11, 60, splats=4).tobytes()
+    assert base.tobytes() != ink_dye(96, 96, 11, 60, spread=6).tobytes()
+
+
+def test_ink_advanced_params_change_field():
+    from app.liquid_ink import ink_dye
+
+    # 192 lets vel_side 96 / 128 / 160 resolve to different velocity grids.
+    base = ink_dye(192, 192, 11, 60)
+    for kw in ({"vorticity": 0.0}, {"vorticity": 40.0},
+               {"vel_diss": 0.0}, {"vel_diss": 0.9},
+               {"dye_diss": 0.0}, {"dye_diss": 0.9},
+               {"dye_gain": 1.0}, {"dye_gain": 5.0},
+               {"splat_sigma": 0.3}, {"splat_sigma": 1.5},
+               {"pressure": 8}, {"pressure": 48},
+               {"cfl": 0.5}, {"cfl": 2.5},
+               {"vel_side": 96}, {"vel_side": 160}):
+        assert base.tobytes() != ink_dye(192, 192, 11, 60, **kw).tobytes(), kw
+
+
+def test_ink_density_changes_alpha():
+    from app.liquid_ink import liquid_ink
+
+    base = _tsolid((200, 200, 200), 96, 96)
+    light = liquid_ink(base, 1.0, progress=None, density=0.1)
+    heavy = liquid_ink(base, 1.0, progress=None, density=0.9)
+    assert np.asarray(heavy).mean() < np.asarray(light).mean()
+
+
+def test_ink_detail_changes_sharpness():
+    from app.liquid_ink import ink_dye
+
+    soft = ink_dye(96, 96, 11, 60, detail=0.0)
+    crisp = ink_dye(96, 96, 11, 60, detail=1.0)
+    gs = np.hypot(*np.gradient(_ink_alpha(soft))).mean()
+    gc = np.hypot(*np.gradient(_ink_alpha(crisp))).mean()
+    assert gc > gs
+
+
+def test_ink_continuation_with_params_is_bitwise_identical():
+    from app.liquid_ink import _reset_state_cache, ink_dye
+
+    kw = dict(splats=20, spread=25, scale=1.3, flow=1.4, swirl=0.7,
+              vorticity=30.0, vel_diss=0.1, dye_diss=0.2, dye_gain=3.0,
+              splat_sigma=1.0, pressure=32, cfl=1.5, vel_side=160)
+    _reset_state_cache()
+    ink_dye(64, 64, 5, 60, **kw)
+    mid = ink_dye(64, 64, 5, 25, **kw)
+    _reset_state_cache()
+    want = ink_dye(64, 64, 5, 25, **kw)
+    assert mid.tobytes() == want.tobytes()
+
+
+def test_ink_cache_not_poisoned_by_other_params():
+    from app.liquid_ink import _reset_state_cache, ink_dye
+
+    _reset_state_cache()
+    ink_dye(64, 64, 5, 60, scale=1.4)
+    got = ink_dye(64, 64, 5, 25, scale=0.7)
+    _reset_state_cache()
+    want = ink_dye(64, 64, 5, 25, scale=0.7)
+    assert got.tobytes() == want.tobytes()
+
+
+INK_NEW_DEFAULTS = {
+    "ink_scale": 1.0, "ink_flow": 1.15, "ink_swirl": 1.0,
+    "ink_density": 0.5, "ink_splats": 12, "ink_spread": 30,
+    "ink_detail": 0.35, "ink_vorticity": 20.0, "ink_vel_diss": 0.18,
+    "ink_dye_diss": 0.24, "ink_dye_gain": 2.5, "ink_splat_sigma": 0.8,
+    "ink_pressure": 24, "ink_cfl": 1.2, "ink_vel_side": 128,
+    "ink_dye_side": 512,
+}
+
+
+def test_ink_params_preset_defaults():
+    from app.presets import Preset
+
+    p = Preset(name="ink-defaults")
+    for k, v in INK_NEW_DEFAULTS.items():
+        assert getattr(p, k) == v
+
+
+def test_ink_params_preset_roundtrip():
+    from app.presets import Preset
+
+    p = Preset(name="ink", **{k: v for k, v in INK_NEW_DEFAULTS.items()
+                              if k not in ("ink_scale", "ink_splats", "ink_vel_side")},
+               ink_scale=1.7, ink_splats=20, ink_vel_side=160)
+    back = Preset.from_dict(p.to_dict())
+    for k in INK_NEW_DEFAULTS:
+        assert getattr(back, k) == getattr(p, k)
+
+
+def test_ink_params_legacy_dict_uses_defaults():
+    from app.presets import Preset
+
+    p = Preset.from_dict({"name": "old", "method": "bayer4", "palette": "SLIME"})
+    for k, v in INK_NEW_DEFAULTS.items():
+        assert getattr(p, k) == v
+
+
+def test_ink_params_meta_roundtrip():
+    from app.preset_store import preset_from_metadata
+    from app.presets import Preset
+
+    p = Preset(name="ink", pre_ink=0.6, ink_scale=1.4, ink_density=0.7,
+               ink_splats=18, ink_vel_side=160, ink_dye_side=640)
+    back = preset_from_metadata({"params": p.meta()})
+    for k in ("ink_scale", "ink_density", "ink_splats", "ink_vel_side", "ink_dye_side"):
+        assert getattr(back, k) == getattr(p, k)
+
+
+def test_ink_params_from_preset_and_meta():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+
+    p = Preset(name="ink", pre_ink=0.5, ink_scale=1.6, ink_flow=0.8,
+               ink_swirl=1.4, ink_density=0.75, ink_splats=18,
+               ink_spread=20, ink_detail=0.6, ink_vorticity=35.0,
+               ink_vel_diss=0.1, ink_dye_diss=0.22, ink_dye_gain=3.5,
+               ink_splat_sigma=1.1, ink_pressure=36, ink_cfl=2.0,
+               ink_vel_side=160, ink_dye_side=640)
+    s = RenderSpec.from_preset(p)
+    for k in INK_NEW_DEFAULTS:
+        assert getattr(s, k) == getattr(p, k)
+    liq = s.meta()["liquids"]
+    for k in INK_NEW_DEFAULTS:
+        assert liq[k] == getattr(p, k)
+
+
+def test_ink_off_ignores_new_params():
+    from app.pipeline import RenderSpec, render_spec
+
+    base = RenderSpec(method="bayer4", palette_name="SLIME", pre_ink=0.0)
+    tuned = RenderSpec(method="bayer4", palette_name="SLIME", pre_ink=0.0,
+                       ink_scale=2.0, ink_density=1.0, ink_splats=24,
+                       ink_vel_side=160, ink_dye_side=640)
+    assert render_spec(_timg(), tuned).tobytes() == render_spec(_timg(), base).tobytes()
 
 
 # ---- morpho/ink full-random flags (dic-2026): standard plumbing + anim. ----

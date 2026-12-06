@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -50,18 +51,94 @@ _INK_SPLAT_SWIRL = 2.5  # tangential momentum, same units
 _INK_SPLAT_DYE = 2.5    # dye mass added per splat (gaussian peak)
 _INK_SPLAT_SIGMA = 0.8  # splat radius as a fraction of the blob radius
 _INK_VEL_DISSIPATE = 0.18
-_INK_DYE_DISSIPATE = 0.30
+_INK_DYE_DISSIPATE = 0.24
 _INK_VORTICITY = 20.0
 _INK_CFL = 1.2  # max velocity displacement per step, velocity cells
 _INK_SHARPEN = 0.1
+_INK_DETAIL = 0.35  # neutral Detail value (maps to _INK_SHARPEN)
+_INK_FLOW = 1.15  # neutral Flow value (momentum multiplier)
+_INK_DENSITY = 0.5  # neutral Density value (maps to _INK_ALPHA_E0/E1)
 _INK_ALPHA_PCT = 99.0
 _INK_ALPHA_E0 = 0.30
 _INK_ALPHA_E1 = 0.62
 
+
+@dataclass(frozen=True)
+class InkParams:
+    """Normalized solver knobs for one ink bake (defaults = tuned look)."""
+
+    splats: int = _INK_SPLATS
+    spread: int = _INK_SPLAT_SPAN
+    scale: float = 1.0
+    flow: float = _INK_FLOW
+    swirl: float = 1.0
+    dye_gain: float = _INK_SPLAT_DYE
+    splat_sigma: float = _INK_SPLAT_SIGMA
+    vorticity: float = _INK_VORTICITY
+    vel_diss: float = _INK_VEL_DISSIPATE
+    dye_diss: float = _INK_DYE_DISSIPATE
+    cfl: float = _INK_CFL
+    pressure: int = PRESSURE_ITERS
+    vel_side: int = INK_VEL_SIDE
+
+
+def _as_float(value, default: float) -> float:
+    if value is None:
+        return float(default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _as_int(value, default: int) -> int:
+    if value is None:
+        return int(default)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def _ink_params(*, splats=None, spread=None, scale=1.0, flow=_INK_FLOW, swirl=1.0,
+                dye_gain=None, splat_sigma=None, vorticity=None,
+                vel_diss=None, dye_diss=None, cfl=None, pressure=None,
+                vel_side=None) -> InkParams:
+    """Clamp UI/direct-API values into a hashable InkParams (never raises)."""
+    return InkParams(
+        splats=max(1, _as_int(splats, _INK_SPLATS)),
+        spread=max(1, _as_int(spread, _INK_SPLAT_SPAN)),
+        scale=max(1e-3, _as_float(scale, 1.0)),
+        flow=max(0.0, _as_float(flow, _INK_FLOW)),
+        swirl=max(0.0, _as_float(swirl, 1.0)),
+        dye_gain=max(0.0, _as_float(dye_gain, _INK_SPLAT_DYE)),
+        splat_sigma=max(1e-3, _as_float(splat_sigma, _INK_SPLAT_SIGMA)),
+        vorticity=max(0.0, _as_float(vorticity, _INK_VORTICITY)),
+        vel_diss=max(0.0, _as_float(vel_diss, _INK_VEL_DISSIPATE)),
+        dye_diss=max(0.0, _as_float(dye_diss, _INK_DYE_DISSIPATE)),
+        cfl=max(1e-3, _as_float(cfl, _INK_CFL)),
+        pressure=max(0, _as_int(pressure, PRESSURE_ITERS)),
+        vel_side=max(4, _as_int(vel_side, INK_VEL_SIDE)),
+    )
+
+
+def _detail_sharpen(detail) -> float:
+    """Detail 0..1 -> unsharp gain (0.35 = 0.1; 0 = soft, 1 = crisp)."""
+    d = _INK_DETAIL if detail is None else min(1.0, max(0.0, _as_float(detail, _INK_DETAIL)))
+    return _INK_SHARPEN * (d / _INK_DETAIL)
+
+
+def _alpha_edges(density) -> tuple[float, float]:
+    """Density 0..1 -> alpha smoothstep edges (0.5 = current 0.30/0.62)."""
+    d = _INK_DENSITY if density is None else min(1.0, max(0.0, _as_float(density, _INK_DENSITY)))
+    k = 0.5 - d
+    return _INK_ALPHA_E0 + k * 0.60, _INK_ALPHA_E1 + k * 0.66
+
+
 # Continuation cache: snapshots of (u, v, dye) at stride multiples, per sim
-# key (grid, seed, splat count, wall fingerprint). Advancing from a snapshot
-# is bitwise identical to recomputing from step 0; injection is a pure
-# function of the step index and seed.
+# key (grid, seed, splat count, wall fingerprint, full solver params).
+# Advancing from a snapshot is bitwise identical to recomputing from step 0;
+# injection is a pure function of the step index and seed.
 _STRIDE = 10
 _MAX_SNAPSHOTS = 16
 _MAX_KEYS = 4
@@ -144,9 +221,9 @@ def ink_walls(luma_small) -> np.ndarray:
     return mag > float(np.percentile(mag, 80))
 
 
-def _vel_size(h: int, w: int) -> tuple[int, int]:
+def _vel_size(h: int, w: int, vel_side: int = INK_VEL_SIDE) -> tuple[int, int]:
     """Velocity/pressure grid: coarse target, never finer than the dye grid."""
-    scale = min(1.0, float(INK_VEL_SIDE) / float(max(h, w)))
+    scale = min(1.0, float(vel_side) / float(max(h, w)))
     vh = min(int(h), max(4, int(round(h * scale))))
     vw = min(int(w), max(4, int(round(w * scale))))
     return max(1, vh), max(1, vw)
@@ -239,9 +316,9 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
 
 
 def _splat_specs(dh: int, dw: int, vh: int, vw: int, s: int,
-                 n_splats: int) -> list[tuple]:
-    """Deterministic injection plan: (step, cy, cx, sigma, fx, fy, amount)."""
-    n = max(1, int(n_splats))
+                 params: InkParams) -> list[tuple]:
+    """Deterministic injection plan: (step, cy, cx, sigma, fx, fy, swing, dye)."""
+    n = params.splats
     centers, radii, _phi = sample_blobs(dh, dw, n, s)
     rng = np.random.default_rng((s ^ 0x9E3779B9) % (2 ** 32))
     angles = rng.uniform(0.0, 2.0 * np.pi, size=n)
@@ -253,19 +330,21 @@ def _splat_specs(dh: int, dw: int, vh: int, vw: int, s: int,
     sig_hi = max(2.5, 0.09 * base)
     specs = []
     for i, ((cy, cx), r) in enumerate(zip(centers.tolist(), radii.tolist())):
-        step = int(round(float(i) * float(_INK_SPLAT_SPAN) / float(n)))
-        sigma = float(np.clip(float(r) * float(_INK_SPLAT_SIGMA), sig_lo, sig_hi))
-        amp = float(_INK_SPLAT_FORCE) * unit * float(gains[i])
-        swing = float(_INK_SPLAT_SWIRL) * unit * float(swirls[i]) * float(gains[i])
+        step = int(round(float(i) * float(params.spread) / float(n)))
+        base_sigma = float(np.clip(float(r) * params.splat_sigma, sig_lo, sig_hi))
+        sigma = float(np.clip(base_sigma * params.scale,
+                              sig_lo * min(params.scale, 1.0), 0.30 * base))
+        amp = params.flow * float(_INK_SPLAT_FORCE) * unit * float(gains[i])
+        swing = params.swirl * float(_INK_SPLAT_SWIRL) * unit * float(swirls[i]) * float(gains[i])
         fx = amp * float(np.cos(angles[i]))
         fy = amp * float(np.sin(angles[i]))
-        specs.append((step, float(cy), float(cx), sigma, fx, fy, swing))
+        specs.append((step, float(cy), float(cx), sigma, fx, fy, swing, params.dye_gain))
     return specs
 
 
 def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
     """Add one gaussian dye blob plus directed momentum + tangential swirl."""
-    _step_i, cy, cx, sigma, fx, fy, swing = spec
+    _step_i, cy, cx, sigma, fx, fy, swing, dye_gain = spec
     dh, dw = int(dye.shape[0]), int(dye.shape[1])
     vh, vw = int(u.shape[0]), int(u.shape[1])
 
@@ -277,7 +356,7 @@ def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
         yy = np.arange(y0, y1, dtype=np.float32)[:, None] - cy
         xx = np.arange(x0, x1, dtype=np.float32)[None, :] - cx
         r2 = yy * yy + xx * xx
-        dye[y0:y1, x0:x1] += (float(_INK_SPLAT_DYE)
+        dye[y0:y1, x0:x1] += (float(dye_gain)
                               * np.exp(-r2 / (2.0 * sigma * sigma))).astype(np.float32)
 
     # Velocity window (velocity grid).
@@ -303,7 +382,7 @@ def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
     dye[wall_d] = 0.0
 
 
-def _vorticity(u, v) -> tuple[np.ndarray, np.ndarray]:
+def _vorticity(u, v, params: InkParams) -> tuple[np.ndarray, np.ndarray]:
     """Vorticity-confinement force from the curl magnitude gradient."""
     up = np.pad(u, 1, mode="edge")
     vp = np.pad(v, 1, mode="edge")
@@ -316,24 +395,25 @@ def _vorticity(u, v) -> tuple[np.ndarray, np.ndarray]:
     norm = np.sqrt(fx * fx + fy * fy) + 1e-4
     fx = fx / norm
     fy = fy / norm
-    scale = float(_INK_VORTICITY) * INK_DT
+    scale = float(params.vorticity) * INK_DT
     return (fx * curl * scale).astype(np.float32), (-fy * curl * scale).astype(np.float32)
 
 
 def _step(u, v, dye, wall_v, wall_d,
-          yy_v, xx_v, yy_d, xx_d) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+          yy_v, xx_v, yy_d, xx_d,
+          params: InkParams) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One step: vorticity, projection, velocity + dye advection, walls."""
-    cap = float(_INK_CFL) / INK_DT
-    fu, fv = _vorticity(u, v)
+    cap = float(params.cfl) / INK_DT
+    fu, fv = _vorticity(u, v, params)
     u = np.clip(u + fu, -cap, cap).astype(np.float32)
     v = np.clip(v + fv, -cap, cap).astype(np.float32)
-    u, v = project(u, v, PRESSURE_ITERS, walls=wall_v)
+    u, v = project(u, v, params.pressure, walls=wall_v)
     u = np.clip(u, -cap, cap).astype(np.float32)
     v = np.clip(v, -cap, cap).astype(np.float32)
 
     sy = yy_v - v * INK_DT
     sx = xx_v - u * INK_DT
-    keep_v = 1.0 / (1.0 + _INK_VEL_DISSIPATE * INK_DT)
+    keep_v = 1.0 / (1.0 + float(params.vel_diss) * INK_DT)
     u = (_sample(u, sy, sx) * keep_v).astype(np.float32)
     v = (_sample(v, sy, sx) * keep_v).astype(np.float32)
 
@@ -341,7 +421,7 @@ def _step(u, v, dye, wall_v, wall_d,
     vh, vw = int(u.shape[0]), int(u.shape[1])
     ud = _resize_float(u, dw, dh) * (float(dw) / float(vw))
     vd = _resize_float(v, dw, dh) * (float(dh) / float(vh))
-    keep_d = 1.0 / (1.0 + _INK_DYE_DISSIPATE * INK_DT)
+    keep_d = 1.0 / (1.0 + float(params.dye_diss) * INK_DT)
     dye = (_sample(dye, yy_d - vd * INK_DT, xx_d - ud * INK_DT) * keep_d).astype(np.float32)
 
     u[wall_v] = 0.0
@@ -350,13 +430,13 @@ def _step(u, v, dye, wall_v, wall_d,
     return u, v, dye
 
 
-def _sharpen(dye) -> np.ndarray:
+def _sharpen(dye, gain: float = _INK_SHARPEN) -> np.ndarray:
     """Unsharp the dye once at output: keeps filament edges crisp."""
     f = np.asarray(dye, dtype=np.float32)
     p = np.pad(f, 1, mode="edge")
     blur = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]
             + p[:-2, :-2] + p[:-2, 2:] + p[2:, :-2] + p[2:, 2:]) * 0.125
-    return np.maximum(f + float(_INK_SHARPEN) * (f - blur), 0.0).astype(np.float32)
+    return np.maximum(f + float(gain) * (f - blur), 0.0).astype(np.float32)
 
 
 def _empty_state(dh, dw, vh, vw) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -370,16 +450,21 @@ def _snapshot(state) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return tuple(np.array(a, copy=True) for a in state)
 
 
-def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None) -> np.ndarray:
+def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None, *,
+            spread=None, scale=1.0, flow=_INK_FLOW, swirl=1.0, dye_gain=None,
+            splat_sigma=None, vorticity=None, vel_diss=None, dye_diss=None,
+            cfl=None, pressure=None, vel_side=None, detail=None) -> np.ndarray:
     """Baked dye field (float32 HxW): continuous injection + N stable steps.
 
     Dye lives at (h, w); velocity/pressure live on a coarser grid derived
-    from it. ``splats=None`` uses ``_INK_SPLATS``. Each splat is a
-    gaussian dye blob plus a directed momentum kick with a tangential
-    swirl, injected at its scheduled step (step 0 included). Every step
-    computes curl confinement, projects with 20+ Jacobi iterations and
-    advects velocity and dye semi-Lagrangian with low dissipation. Dye
-    and velocity are zeroed inside wall cells each step.
+    from it and its side is ``vel_side``. ``splats=None`` uses
+    ``_INK_SPLATS``. Each splat is a gaussian dye blob plus a directed
+    momentum kick with a tangential swirl, injected at its scheduled step
+    (step 0 included). Every step computes curl confinement, projects with
+    ``pressure`` Jacobi iterations and advects velocity and dye
+    semi-Lagrangian. Dye and velocity are zeroed inside wall cells each
+    step. ``detail`` only sharpens the final field (it never enters the
+    continuation cache).
     """
     dh, dw = max(1, int(h)), max(1, int(w))
     try:
@@ -387,13 +472,16 @@ def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None) -> np.ndar
     except (TypeError, ValueError):
         n = INK_STILL_STEPS
     s = _coerce_seed(seed)
-    vh, vw = _vel_size(dh, dw)
+    params = _ink_params(splats=splats, spread=spread, scale=scale, flow=flow,
+                         swirl=swirl, dye_gain=dye_gain, splat_sigma=splat_sigma,
+                         vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
+                         cfl=cfl, pressure=pressure, vel_side=vel_side)
+    vh, vw = _vel_size(dh, dw, params.vel_side)
     wall = _coerce_walls(walls, dh, dw)
     wall_v = _coerce_walls(walls, vh, vw)
-    n_splats = _INK_SPLATS if splats is None else max(1, int(splats))
-    key = (dh, dw, vh, vw, s, n_splats, _wall_fingerprint(wall))
+    key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params)
     state, start = _cache_lookup(key, n)
-    specs = _splat_specs(dh, dw, vh, vw, s, n_splats)
+    specs = _splat_specs(dh, dw, vh, vw, s, params)
     if state is None:
         u, v, dye = _empty_state(dh, dw, vh, vw)
         for spec in specs:
@@ -410,25 +498,31 @@ def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None) -> np.ndar
         for spec in specs:
             if spec[0] == step:
                 _inject(u, v, dye, spec, wall_v, wall)
-        u, v, dye = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d)
+        u, v, dye = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d,
+                          params)
         if step % _STRIDE == 0 or step == n:
             pending.append((step, _snapshot((u, v, dye))))
     _cache_store(key, pending)
     # Copy: callers may mutate the result without poisoning the snapshots.
-    out = _sharpen(dye)
+    out = _sharpen(dye, _detail_sharpen(detail))
     out[wall] = 0.0
     return np.array(out, dtype=np.float32, copy=True)
 
 
 def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
-               walls=None):
+               walls=None, *, scale=1.0, flow=_INK_FLOW, swirl=1.0, density=0.5,
+               splats=None, spread=None, detail=_INK_DETAIL, vorticity=None,
+               vel_diss=None, dye_diss=None, dye_gain=None, splat_sigma=None,
+               pressure=None, cfl=None, vel_side=None, dye_side=None):
     """Dark ink pigment over arr: ``base * (1 - amount * alpha)``.
 
     amount 0 = identity (aliased). progress=None renders the still peak
     (INK_STILL_STEPS); numeric progress maps to int(progress * INK_ANIM_STEPS).
     walls is an optional solid mask (no photo edges are used by default).
-    Returns the same kind as the input (PIL Image in -> PIL Image out, else
-    uint8 HxWx3 ndarray).
+    ``density`` moves the alpha curve and ``detail`` the final unsharp; both
+    are output-only (they do not invalidate continuations). ``dye_side`` caps
+    the dye grid resolution. Returns the same kind as the input (PIL Image in
+    -> PIL Image out, else uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -441,19 +535,22 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         steps = INK_STILL_STEPS
     else:
         steps = int(float(progress) * INK_ANIM_STEPS)
-    dh, dw = h, w
-    scale = min(1.0, float(INK_DYE_SIDE) / float(max(h, w)))
-    dh = max(1, int(round(h * scale)))
-    dw = max(1, int(round(w * scale)))
-    dye = ink_dye(dh, dw, seed, steps, walls=walls)
+    side = INK_DYE_SIDE if dye_side is None else max(1, _as_int(dye_side, INK_DYE_SIDE))
+    fit = min(1.0, float(side) / float(max(h, w)))
+    dh = max(1, int(round(h * fit)))
+    dw = max(1, int(round(w * fit)))
+    dye = ink_dye(dh, dw, seed, steps, walls=walls, splats=splats,
+                  spread=spread, scale=scale, flow=flow, swirl=swirl,
+                  dye_gain=dye_gain, splat_sigma=splat_sigma,
+                  vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
+                  cfl=cfl, pressure=pressure, vel_side=vel_side, detail=detail)
     lo = float(np.percentile(dye, 2.0))
     hi = float(np.percentile(dye, float(_INK_ALPHA_PCT)))
     if hi - lo < 1e-6:
         field = np.zeros((dh, dw), dtype=np.float32)
     else:
         field = np.clip((dye - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)
-        e0 = float(_INK_ALPHA_E0)
-        e1 = float(_INK_ALPHA_E1)
+        e0, e1 = _alpha_edges(density)
         t = np.clip((field - e0) / max(e1 - e0, 1e-6), 0.0, 1.0)
         field = (t * t * (3.0 - 2.0 * t)).astype(np.float32)
     if (dh, dw) != (h, w):

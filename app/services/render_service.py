@@ -252,6 +252,23 @@ NON_SIZE_FIELDS: frozenset[str] = frozenset({
     "pre_caustic",      # caustic amount (normalized sim)
     "pre_caustic_scale",  # caustic field scale multiplier
     "pre_morpho_preset",  # morpho preset name
+    # Ink solver knobs: all relative to the capped dye grid (no px units).
+    "ink_scale",       # splat radius multiplier
+    "ink_flow",        # momentum multiplier
+    "ink_swirl",       # tangential swirl multiplier
+    "ink_density",     # alpha curve amount
+    "ink_splats",      # injection count
+    "ink_spread",      # injection window (steps)
+    "ink_detail",      # output unsharp amount
+    "ink_vorticity",   # curl confinement amount
+    "ink_vel_diss",    # velocity dissipation per step
+    "ink_dye_diss",    # dye dissipation per step
+    "ink_dye_gain",    # dye mass per splat
+    "ink_splat_sigma",  # splat radius fraction
+    "ink_pressure",    # Jacobi iteration count
+    "ink_cfl",         # max displacement in velocity cells
+    "ink_vel_side",    # velocity/pressure grid side (capped)
+    "ink_dye_side",    # dye grid side (capped)
     "liquid_progress",  # liquid animation progress
     "liquid_env",       # liquid envelope 0-1
     "liquid_method",    # liquid method name

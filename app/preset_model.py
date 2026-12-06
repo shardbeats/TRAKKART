@@ -67,6 +67,22 @@ class Preset:
     pre_ink: float = 0.0  # LIQUID E5: Stable-Fluids ink lift, 0 = off
     ink_seed: int = 0x1CE  # splat layout (re-rollable)
     ink_random: bool = False  # fresh splat layout per animated frame (opt-in)
+    ink_scale: float = 1.0  # splat radius multiplier 0.25-2.5
+    ink_flow: float = 1.15  # momentum multiplier 0.1-2.5
+    ink_swirl: float = 1.0  # tangential swirl multiplier 0-2.5
+    ink_density: float = 0.5  # alpha curve 0 = light veils, 1 = dense masses
+    ink_splats: int = 12  # injection count 3-24
+    ink_spread: int = 30  # injection window in steps 4-60
+    ink_detail: float = 0.35  # output unsharp 0-1 (0.35 = classic 0.1 gain)
+    ink_vorticity: float = 20.0  # curl confinement 0-60
+    ink_vel_diss: float = 0.18  # velocity dissipation 0-1
+    ink_dye_diss: float = 0.24  # dye dissipation 0-1
+    ink_dye_gain: float = 2.5  # dye mass per splat 0.5-5
+    ink_splat_sigma: float = 0.8  # splat radius fraction 0.3-1.5
+    ink_pressure: int = 24  # Jacobi iterations 8-48
+    ink_cfl: float = 1.2  # max displacement per step 0.5-3
+    ink_vel_side: int = 128  # velocity/pressure grid 96|128|160
+    ink_dye_side: int = 512  # dye grid cap 256|384|512|640
     liquid_method: str = "water"  # LIQUID v2.17: water | water_oil (frozen recipe)
     pre_liquid_flow: str = "sine"  # timeline envelope: sine | linear | pingpong
     liquid_speed: int = 1  # traversals per clip 1-4 (int: joints stay shut)
@@ -393,6 +409,22 @@ class Preset:
             "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
             "ink": float(self.pre_ink),
             "ink_seed": int(getattr(self, "ink_seed", 0x1CE) or 0),
+            "ink_scale": float(getattr(self, "ink_scale", 1.0)),
+            "ink_flow": float(getattr(self, "ink_flow", 1.15)),
+            "ink_swirl": float(getattr(self, "ink_swirl", 1.0)),
+            "ink_density": float(getattr(self, "ink_density", 0.5)),
+            "ink_splats": int(getattr(self, "ink_splats", 12)),
+            "ink_spread": int(getattr(self, "ink_spread", 30)),
+            "ink_detail": float(getattr(self, "ink_detail", 0.35)),
+            "ink_vorticity": float(getattr(self, "ink_vorticity", 20.0)),
+            "ink_vel_diss": float(getattr(self, "ink_vel_diss", 0.18)),
+            "ink_dye_diss": float(getattr(self, "ink_dye_diss", 0.24)),
+            "ink_dye_gain": float(getattr(self, "ink_dye_gain", 2.5)),
+            "ink_splat_sigma": float(getattr(self, "ink_splat_sigma", 0.8)),
+            "ink_pressure": int(getattr(self, "ink_pressure", 24)),
+            "ink_cfl": float(getattr(self, "ink_cfl", 1.2)),
+            "ink_vel_side": int(getattr(self, "ink_vel_side", 128)),
+            "ink_dye_side": int(getattr(self, "ink_dye_side", 512)),
             # Full-random flags (one per engine; the loop keeps them together).
             **{f"{k}_random": bool(getattr(self, f"{k}_random", False))
                for k in ("warp", "goo", "caustic", "morpho", "ink")},

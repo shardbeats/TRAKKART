@@ -90,6 +90,22 @@ class RenderSpec:
     morpho_seed: int = 0xBEEF
     pre_ink: float = 0.0
     ink_seed: int = 0x1CE
+    ink_scale: float = 1.0
+    ink_flow: float = 1.15
+    ink_swirl: float = 1.0
+    ink_density: float = 0.5
+    ink_splats: int = 12
+    ink_spread: int = 30
+    ink_detail: float = 0.35
+    ink_vorticity: float = 20.0
+    ink_vel_diss: float = 0.18
+    ink_dye_diss: float = 0.24
+    ink_dye_gain: float = 2.5
+    ink_splat_sigma: float = 0.8
+    ink_pressure: int = 24
+    ink_cfl: float = 1.2
+    ink_vel_side: int = 128
+    ink_dye_side: int = 512
     liquid_progress: float | None = None
     liquid_env: float | None = None
     liquid_method: str = "water"
@@ -216,6 +232,22 @@ class RenderSpec:
             morpho_seed=int(getattr(preset, "morpho_seed", 0xBEEF) or 0),
             pre_ink=float(getattr(preset, "pre_ink", 0.0) or 0.0),
             ink_seed=int(getattr(preset, "ink_seed", 0x1CE) or 0),
+            ink_scale=float(getattr(preset, "ink_scale", 1.0)),
+            ink_flow=float(getattr(preset, "ink_flow", 1.15)),
+            ink_swirl=float(getattr(preset, "ink_swirl", 1.0)),
+            ink_density=float(getattr(preset, "ink_density", 0.5)),
+            ink_splats=int(getattr(preset, "ink_splats", 12)),
+            ink_spread=int(getattr(preset, "ink_spread", 30)),
+            ink_detail=float(getattr(preset, "ink_detail", 0.35)),
+            ink_vorticity=float(getattr(preset, "ink_vorticity", 20.0)),
+            ink_vel_diss=float(getattr(preset, "ink_vel_diss", 0.18)),
+            ink_dye_diss=float(getattr(preset, "ink_dye_diss", 0.24)),
+            ink_dye_gain=float(getattr(preset, "ink_dye_gain", 2.5)),
+            ink_splat_sigma=float(getattr(preset, "ink_splat_sigma", 0.8)),
+            ink_pressure=int(getattr(preset, "ink_pressure", 24)),
+            ink_cfl=float(getattr(preset, "ink_cfl", 1.2)),
+            ink_vel_side=int(getattr(preset, "ink_vel_side", 128)),
+            ink_dye_side=int(getattr(preset, "ink_dye_side", 512)),
             pre_warp_rise=float(getattr(preset, "pre_warp_rise", 0.0) or 0.0),
             pre_warp_drift=float(
                 1.0 if getattr(preset, "pre_warp_drift", 1.0) is None
@@ -411,6 +443,22 @@ class RenderSpec:
                 "morpho_seed": int(getattr(self, "morpho_seed", 0xBEEF) or 0),
                 "ink": float(getattr(self, "pre_ink", 0.0) or 0.0),
                 "ink_seed": int(getattr(self, "ink_seed", 0x1CE) or 0),
+                "ink_scale": float(getattr(self, "ink_scale", 1.0)),
+                "ink_flow": float(getattr(self, "ink_flow", 1.15)),
+                "ink_swirl": float(getattr(self, "ink_swirl", 1.0)),
+                "ink_density": float(getattr(self, "ink_density", 0.5)),
+                "ink_splats": int(getattr(self, "ink_splats", 12)),
+                "ink_spread": int(getattr(self, "ink_spread", 30)),
+                "ink_detail": float(getattr(self, "ink_detail", 0.35)),
+                "ink_vorticity": float(getattr(self, "ink_vorticity", 20.0)),
+                "ink_vel_diss": float(getattr(self, "ink_vel_diss", 0.18)),
+                "ink_dye_diss": float(getattr(self, "ink_dye_diss", 0.24)),
+                "ink_dye_gain": float(getattr(self, "ink_dye_gain", 2.5)),
+                "ink_splat_sigma": float(getattr(self, "ink_splat_sigma", 0.8)),
+                "ink_pressure": int(getattr(self, "ink_pressure", 24)),
+                "ink_cfl": float(getattr(self, "ink_cfl", 1.2)),
+                "ink_vel_side": int(getattr(self, "ink_vel_side", 128)),
+                "ink_dye_side": int(getattr(self, "ink_dye_side", 512)),
                 "warp_rise": float(getattr(self, "pre_warp_rise", 0.0) or 0.0),
                 "warp_drift": float(1.0 if getattr(self, "pre_warp_drift", 1.0) is None
                                     else getattr(self, "pre_warp_drift", 1.0)),
@@ -454,6 +502,10 @@ BASE_FIELDS: tuple[str, ...] = (
     "pre_caustic", "pre_caustic_scale", "caustic_seed",
     "pre_morpho", "pre_morpho_preset", "morpho_seed",
     "pre_ink", "ink_seed",
+    "ink_scale", "ink_flow", "ink_swirl", "ink_density", "ink_splats",
+    "ink_spread", "ink_detail", "ink_vorticity", "ink_vel_diss",
+    "ink_dye_diss", "ink_dye_gain", "ink_splat_sigma", "ink_pressure",
+    "ink_cfl", "ink_vel_side", "ink_dye_side",
     "pre_warp", "pre_warp_scale", "pre_warp_rise", "pre_warp_drift",
     "pre_warp_twist", "warp_seed", "twist_seed",
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
@@ -594,7 +646,23 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
             amount=float(getattr(s, "pre_ink", 0.0) or 0.0) * _env,
             seed=int(getattr(s, "ink_seed", 0x1CE) or 0),
             progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
+                      else float(s.liquid_progress)),
+            scale=float(getattr(s, "ink_scale", 1.0)),
+            flow=float(getattr(s, "ink_flow", 1.15)),
+            swirl=float(getattr(s, "ink_swirl", 1.0)),
+            density=float(getattr(s, "ink_density", 0.5)),
+            splats=int(getattr(s, "ink_splats", 12)),
+            spread=int(getattr(s, "ink_spread", 30)),
+            detail=float(getattr(s, "ink_detail", 0.35)),
+            vorticity=float(getattr(s, "ink_vorticity", 20.0)),
+            vel_diss=float(getattr(s, "ink_vel_diss", 0.18)),
+            dye_diss=float(getattr(s, "ink_dye_diss", 0.24)),
+            dye_gain=float(getattr(s, "ink_dye_gain", 2.5)),
+            splat_sigma=float(getattr(s, "ink_splat_sigma", 0.8)),
+            pressure=int(getattr(s, "ink_pressure", 24)),
+            cfl=float(getattr(s, "ink_cfl", 1.2)),
+            vel_side=int(getattr(s, "ink_vel_side", 128)),
+            dye_side=int(getattr(s, "ink_dye_side", 512))))
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:
         canvas = apply_pre(canvas, blur=s.pre_blur, sharpen=s.pre_sharpen, hue=s.pre_hue,
                            denoise=s.pre_denoise, smooth=s.pre_smooth)

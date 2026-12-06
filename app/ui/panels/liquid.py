@@ -10,11 +10,13 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout
 
 from app.ui.panels.widgets import (
+    collapsible_group,
     hlab,
     labeled_slider,
     random_checkbox,
     roll_seed,
     seed_row,
+    spin_row,
     tight,
 )
 
@@ -161,6 +163,49 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     win.sld_ink, _ = labeled_slider(win, g, "Ink:", 0, 100, 0,
                                     "Stable-Fluids ink relief 0-1.0 (0 = off)",
                                     div=100.0, unit="×")
+    win.sld_ink_scale, _ = labeled_slider(
+        win, g, "Scale:", 25, 250, 100,
+        "Splat size 0.25-2.5× (small buds vs dense masses)",
+        div=100.0, unit="×")
+    win.sld_ink_flow, _ = labeled_slider(
+        win, g, "Flow:", 10, 250, 115,
+        "Momentum 0.1-2.5× (how far the ink is dragged and stretched)",
+        div=100.0, unit="×")
+    win.sld_ink_swirl, _ = labeled_slider(
+        win, g, "Swirl:", 0, 250, 100,
+        "Tangential curls 0-2.5× (0 = straight bursts, high = volutes)",
+        div=100.0, unit="×")
+    win.sld_ink_density, _ = labeled_slider(
+        win, g, "Density:", 0, 100, 50,
+        "Alpha curve: 0 = light veils with white, 100 = dense black masses",
+        div=100.0)
+    irow = QHBoxLayout()
+    irow.setSpacing(8)
+    for _label, _attr, _lo, _hi, _val, _tip in (
+            ("Splats:", "spn_ink_splats", 3, 24, 12,
+             "Injection count 3-24 (more = more independent blooms)"),
+            ("Spread:", "spn_ink_spread", 4, 60, 30,
+             "Injection window in steps 4-60 (short punch vs continuous flow)")):
+        _lab = QLabel(_label)
+        _lab.setFixedWidth(56)
+        _spn = QSpinBox()
+        _spn.setRange(_lo, _hi)
+        _spn.setValue(_val)
+        _spn.setFixedWidth(56)
+        _spn.setAccessibleName(_label)
+        _spn.setToolTip(_tip)
+        _spn.setAccessibleDescription(_tip)
+        _lab.setBuddy(_spn)
+        _spn.valueChanged.connect(lambda _: win._schedule_refresh())
+        setattr(win, _attr, _spn)
+        irow.addWidget(_lab)
+        irow.addWidget(_spn)
+    irow.addStretch()
+    g.addLayout(irow)
+    win.sld_ink_detail, _ = labeled_slider(
+        win, g, "Detail:", 0, 100, 35,
+        "Filament sharpness 0-1 (0 = soft dye, 1 = crisp tendrils)",
+        div=100.0)
     seed_row(g, win, "spn_ink_seed", "btn_ink_dice", "Seed:", 0x1CE,
              "Deterministic splat layout (same seed = same ink)",
              "Re-roll the splat layout",
@@ -168,3 +213,56 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     random_checkbox(g, win, "chk_ink_random", "Full random (fresh splats every frame)",
                     "Opt-in chaos: each animated frame gets a new splat layout. "
                     "NOT loop-perfect, NOT reproducible (still keeps the seeded peak).")
+    adv = collapsible_group(g, "Advanced", expanded=False)
+    win.sld_ink_vorticity, _ = labeled_slider(
+        win, adv, "Vorticity:", 0, 600, 200,
+        "Curl confinement 0-60 (higher keeps more ripples alive)",
+        div=10.0)
+    win.sld_ink_vel_diss, _ = labeled_slider(
+        win, adv, "Vel. fade:", 0, 100, 18,
+        "Velocity dissipation per step 0-1 (low = longer momentum)",
+        div=100.0)
+    win.sld_ink_dye_diss, _ = labeled_slider(
+        win, adv, "Dye fade:", 0, 100, 24,
+        "Dye dissipation per step 0-1 (low = thin filaments survive)",
+        div=100.0)
+    win.sld_ink_dye_gain, _ = labeled_slider(
+        win, adv, "Dye gain:", 50, 500, 250,
+        "Dye mass added per splat 0.5-5 (higher = darker injection)",
+        div=100.0)
+    win.sld_ink_sigma, _ = labeled_slider(
+        win, adv, "Splat size:", 30, 150, 80,
+        "Base splat radius 0.3-1.5× of the blob radius",
+        div=100.0, unit="×")
+    win.spn_ink_pressure = spin_row(
+        adv, "Pressure:", 8, 48, 24,
+        "Jacobi pressure iterations 8-48 (more = cleaner flow, slower)")
+    win.sld_ink_cfl, _ = labeled_slider(
+        win, adv, "CFL:", 50, 300, 120,
+        "Max displacement per step 0.5-3 in velocity cells (higher = faster)",
+        div=100.0)
+
+    def _side_combo(parent, attr, label, items, default, tip):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        lab = QLabel(label)
+        lab.setMinimumWidth(120)
+        cmb = QComboBox()
+        cmb.addItems(items)
+        cmb.setCurrentText(default)
+        cmb.setToolTip(tip)
+        cmb.setAccessibleName(label)
+        cmb.setAccessibleDescription(tip)
+        lab.setBuddy(cmb)
+        tight(cmb)
+        cmb.currentTextChanged.connect(lambda _: win._schedule_refresh())
+        row.addWidget(lab)
+        row.addWidget(cmb)
+        row.addStretch()
+        parent.addLayout(row)
+        setattr(win, attr, cmb)
+
+    _side_combo(adv, "cmb_ink_vel_side", "Velocity grid:", ["96", "128", "160"], "128",
+                "Velocity/pressure grid resolution (higher = finer flow, slower)")
+    _side_combo(adv, "cmb_ink_dye_side", "Dye grid:", ["256", "384", "512", "640"], "512",
+                "Dye grid cap (higher = finer filaments, slower)")
