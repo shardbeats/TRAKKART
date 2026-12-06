@@ -1468,6 +1468,154 @@ def test_ink_gray_stays_gray():
     assert all(r == gg == b for r, gg, b in out.get_flattened_data())
 
 
+def test_bake_photo_returns_premultiplied_color():
+    import numpy as np
+    from app.liquid_ink import _bake
+    red = np.array([[1.0, 0.0, 0.0]], dtype=np.float32)
+    dye, pig, _, _ = _bake(64, 64, 7, 20, splats=1,
+                           splat_colors=red, ink_color="photo")
+    assert dye.shape == (64, 64)
+    assert pig is not None and pig.shape == (64, 64, 3)
+    on = dye > 1e-6
+    assert on.any()
+    assert float(pig[..., 0][on].min()) > 0.0
+    assert float(np.abs(pig[..., 1:][on]).max()) == 0.0
+
+
+def test_bake_scalar_path_stays_scalar():
+    from app.liquid_ink import _bake
+    dye, pig, oy, ox = _bake(48, 48, 3, 20)
+    assert dye.shape == (48, 48)
+    assert pig is None and oy is None and ox is None
+
+
+def test_bake_photo_continuation_bitwise():
+    import numpy as np
+    from app.liquid_ink import _bake, _reset_state_cache
+    colors = np.array([[1.0, 0.0, 0.0]], dtype=np.float32)
+    _reset_state_cache()
+    _bake(64, 64, 7, 20, splats=1, splat_colors=colors, ink_color="photo")
+    got, _, _, _ = _bake(64, 64, 7, 50, splats=1, splat_colors=colors,
+                         ink_color="photo")
+    _reset_state_cache()
+    want, _, _, _ = _bake(64, 64, 7, 50, splats=1, splat_colors=colors,
+                          ink_color="photo")
+    assert got.tobytes() == want.tobytes()
+
+
+def test_bake_photo_cache_is_isolated_by_color():
+    import numpy as np
+    from app.liquid_ink import _bake, _reset_state_cache
+    red = np.array([[1.0, 0.0, 0.0]], dtype=np.float32)
+    blue = np.array([[0.0, 0.0, 1.0]], dtype=np.float32)
+    _reset_state_cache()
+    _bake(64, 64, 7, 20, splats=1, splat_colors=red, ink_color="photo")
+    got, _, _, _ = _bake(64, 64, 7, 50, splats=1, splat_colors=blue,
+                         ink_color="photo")
+    _reset_state_cache()
+    want, _, _, _ = _bake(64, 64, 7, 50, splats=1, splat_colors=blue,
+                          ink_color="photo")
+    assert got.tobytes() == want.tobytes()
+
+
+def _bicolor(w=64, h=64):
+    from PIL import Image
+    im = Image.new("RGB", (w, h))
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            px[x, y] = (200, 30, 30) if x < w // 2 else (30, 30, 200)
+    return im
+
+
+def test_ink_color_photo_is_lighter_than_black_on_flat():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _tsolid((220, 140, 70), 64, 64)
+    photo = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="photo"), dtype=np.float32)
+    black = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="black"), dtype=np.float32)
+    assert float(photo.mean()) > float(black.mean()) + 5.0
+    assert float(photo[..., 0].mean()) > float(photo[..., 2].mean())
+
+
+def test_ink_color_photo_matches_shadow_on_flat():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _tsolid((220, 140, 70), 64, 64)
+    photo = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="photo"), dtype=np.float32)
+    shadow = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="shadow"), dtype=np.float32)
+    assert float(np.abs(photo - shadow).max()) <= 1.0
+
+
+def test_ink_color_photo_differs_from_shadow_on_split():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _bicolor()
+    photo = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="photo"), dtype=np.float32)
+    shadow = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="shadow"), dtype=np.float32)
+    assert float(np.abs(photo - shadow).mean()) > 0.5
+
+
+def test_ink_color_photo_cache_isolated_by_image():
+    from app.liquid_ink import _reset_state_cache, liquid_ink
+    red = _tsolid((200, 30, 30), 64, 64)
+    blue = _tsolid((30, 30, 200), 64, 64)
+    _reset_state_cache()
+    liquid_ink(red, 1.0, progress=0.2, ink_color="photo")
+    got = liquid_ink(blue, 1.0, progress=0.5, ink_color="photo")
+    _reset_state_cache()
+    want = liquid_ink(blue, 1.0, progress=0.5, ink_color="photo")
+    assert got.tobytes() == want.tobytes()
+
+
+def test_ink_color_neutral_flat_stays_gray():
+    from app.liquid_ink import liquid_ink
+    out = liquid_ink(_tsolid((128, 128, 128), 64, 64), 1.0,
+                     progress=None, ink_color="photo")
+    assert all(r == g == b for r, g, b in out.get_flattened_data())
+
+
+def test_ink_color_amount_zero_identity():
+    from app.liquid_ink import liquid_ink
+    im = _timg()
+    assert liquid_ink(im, 0.0, ink_color="photo") is im
+
+
+def test_ink_color_photo_respects_walls():
+    import numpy as np
+    from app.liquid_ink import liquid_ink
+    src = _timg(96, 96)
+    wall = np.zeros((96, 96), dtype=bool)
+    wall[:, :48] = True
+    out = np.asarray(liquid_ink(src, 1.0, progress=None, ink_color="photo",
+                                walls=wall))
+    assert np.array_equal(out[:, :48], np.asarray(src)[:, :48])
+
+
+def test_ink_color_photo_deform_composes():
+    from app.liquid_ink import liquid_ink
+    src = _timg()
+    still = liquid_ink(src, 1.0, progress=None, ink_color="photo", deform=0.0)
+    moved = liquid_ink(src, 1.0, progress=None, ink_color="photo", deform=0.8)
+    assert still.tobytes() != moved.tobytes()
+
+
+def test_ink_color_unknown_mode_uses_default():
+    from app.liquid_ink import _INK_COLOR_MODE, liquid_ink
+    a = liquid_ink(_timg(), 1.0, progress=None, ink_color="nope")
+    b = liquid_ink(_timg(), 1.0, progress=None, ink_color=_INK_COLOR_MODE)
+    assert a.tobytes() == b.tobytes()
+
+
+def test_ink_color_black_keeps_current_golden():
+    import hashlib
+    from app.liquid_ink import liquid_ink
+    out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE,
+                     progress=None, ink_color="black")
+    assert hashlib.sha256(out.tobytes()).hexdigest() == (
+        "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e")
+
+
 def test_ink_walls_from_edges():
     import numpy as _np
 
@@ -1577,7 +1725,7 @@ def test_ink_darkens_light_background():
     base = _tsolid((225, 225, 225), 96, 96)
     out = _np.asarray(liquid_ink(base, 1.0, progress=None), dtype=_np.float32)
     assert float(out.mean()) < 225.0 - 5.0
-    assert float(out.min()) < 80.0
+    assert float(out.min()) < 150.0
 
 
 def test_ink_has_filament_structure():
@@ -1647,7 +1795,7 @@ def test_ink_golden_small():
     import hashlib
     from app.liquid_ink import liquid_ink
     out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE, progress=None)
-    assert hashlib.sha256(out.tobytes()).hexdigest() == "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e"
+    assert hashlib.sha256(out.tobytes()).hexdigest() == "2a82dc461447a671780e5420832fb98f76d31fa31738dc0745db80910daec1a3"
 
 
 # ---- ink deform (dic-2026): the flow drags the photo itself. ----
@@ -1658,7 +1806,7 @@ def test_ink_deform_zero_matches_current_golden():
     out = liquid_ink(_tsolid((90, 60, 120), 24, 24), 1.0, seed=0x1CE,
                      progress=None, deform=0.0)
     assert hashlib.sha256(out.tobytes()).hexdigest() == (
-        "feec9a4d1395889e6535d080e90d6ce306d1b1f357fd0146cf20bec805399f5e")
+        "2a82dc461447a671780e5420832fb98f76d31fa31738dc0745db80910daec1a3")
 
 
 def test_ink_deform_moves_image():

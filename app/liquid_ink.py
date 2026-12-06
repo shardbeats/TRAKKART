@@ -64,6 +64,10 @@ _INK_ALPHA_E1 = 0.62
 _INK_DEFORM = 0.5        # approved look: clear drag, photo stays legible
 _INK_DEFORM_CAP = 0.15   # max drag as a fraction of the shorter side
 _INK_DEFORM_FADE = 0.08  # border fade so the edge clamp leaves no streaks
+_INK_COLOR_MODE = "photo"  # approved look: splats carry the photo's color
+_INK_COLOR_GAIN = 0.55     # sampled splat color darkened to stay readable
+_INK_COLOR_SAT = 1.15      # mild saturation lift so ink reads as pigment
+_INK_COLOR_WINDOW = 0.04   # color sample radius as a fraction of the short side
 
 
 @dataclass(frozen=True)
@@ -138,8 +142,59 @@ def _alpha_edges(density) -> tuple[float, float]:
     return _INK_ALPHA_E0 + k * 0.60, _INK_ALPHA_E1 + k * 0.66
 
 
-# Continuation cache: snapshots of (u, v, dye) at stride multiples, per sim
-# key (grid, seed, splat count, wall fingerprint, full solver params).
+def _ink_shade(rgb) -> np.ndarray:
+    """Darken and slightly saturate a sampled color so ink stays readable."""
+    c = np.clip(np.asarray(rgb, dtype=np.float32), 0.0, 1.0) * _INK_COLOR_GAIN
+    gray = c.mean(axis=-1, keepdims=True)
+    return np.clip(gray + (c - gray) * _INK_COLOR_SAT, 0.0, 1.0).astype(np.float32)
+
+
+def _color_key(colors) -> bytes:
+    """Stable 8-byte digest of the per-splat colors (cache isolation)."""
+    if colors is None:
+        return b""
+    c = np.clip(np.asarray(colors, dtype=np.float32) * 255.0, 0.0, 255.0)
+    return hashlib.blake2b(c.astype(np.uint8).tobytes(), digest_size=8).digest()
+
+
+def _resize_rgb(rgb, w: int, h: int) -> np.ndarray:
+    """Resample an RGB float field to (h, w) channel by channel."""
+    f = np.asarray(rgb, dtype=np.float32)
+    if f.shape == (h, w, 3):
+        return f
+    from PIL import Image
+    chans = [_resize_float(f[..., c], w, h, Image.LANCZOS) for c in range(3)]
+    return np.stack(chans, axis=-1).astype(np.float32)
+
+
+def _splat_colors(base, dh: int, dw: int, seed, splats) -> np.ndarray:
+    """Sample one shaded RGB per splat from the photo at its origin.
+
+    Relies on the same ``sample_blobs`` centers used by ``_splat_specs`` so
+    colors line up with the injection plan. Each color is the mean of a
+    small window (~4% of the short side) around the center, then passed
+    through ``_ink_shade`` so ink stays readable.
+    """
+    from PIL import Image
+    b = np.asarray(base)
+    if b.dtype != np.uint8:
+        b = np.clip(b, 0, 255).astype(np.uint8)
+    n = max(1, _as_int(splats, _INK_SPLATS))
+    s = _coerce_seed(seed)
+    rgb = np.asarray(Image.fromarray(b).resize((dw, dh), Image.LANCZOS),
+                     dtype=np.float32) / 255.0
+    centers, _, _ = sample_blobs(dh, dw, n, s)
+    rad = max(3, int(round(_INK_COLOR_WINDOW * float(min(dh, dw)))))
+    out = np.empty((n, 3), dtype=np.float32)
+    for i, (cy, cx) in enumerate(centers):
+        y0, y1 = max(0, int(cy) - rad), min(dh, int(cy) + rad + 1)
+        x0, x1 = max(0, int(cx) - rad), min(dw, int(cx) + rad + 1)
+        out[i] = rgb[y0:y1, x0:x1].reshape(-1, 3).mean(axis=0)
+    return _ink_shade(out)
+
+
+# Continuation cache: snapshots of (u, v, field) at stride multiples, per sim
+# key (grid, seed, splat count, wall fingerprint, full solver params, color).
 # Advancing from a snapshot is bitwise identical to recomputing from step 0;
 # injection is a pure function of the step index and seed.
 _STRIDE = 10
@@ -256,6 +311,9 @@ def _sample(field, sy, sx) -> np.ndarray:
     x1 = np.minimum(x0 + 1, w - 1)
     fy = (sy - y0).astype(np.float32)
     fx = (sx - x0).astype(np.float32)
+    if f.ndim == 3:
+        fy = fy[..., None]
+        fx = fx[..., None]
     return (f[y0, x0] * (1.0 - fy) * (1.0 - fx) + f[y0, x1] * (1.0 - fy) * fx
             + f[y1, x0] * fy * (1.0 - fx) + f[y1, x1] * fy * fx).astype(np.float32)
 
@@ -345,10 +403,14 @@ def _splat_specs(dh: int, dw: int, vh: int, vw: int, s: int,
     return specs
 
 
-def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
-    """Add one gaussian dye blob plus directed momentum + tangential swirl."""
+def _inject(u, v, field, spec, wall_v, wall_d, color=None) -> None:
+    """Add one gaussian dye blob plus directed momentum + tangential swirl.
+
+    ``field`` is ``(dh, dw, C)``: channel 0 is dye mass, channels 1..3 are
+    premultiplied RGB when ``color`` is given (photo mode).
+    """
     _step_i, cy, cx, sigma, fx, fy, swing, dye_gain = spec
-    dh, dw = int(dye.shape[0]), int(dye.shape[1])
+    dh, dw = int(field.shape[0]), int(field.shape[1])
     vh, vw = int(u.shape[0]), int(u.shape[1])
 
     # Dye window (dye grid).
@@ -359,8 +421,12 @@ def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
         yy = np.arange(y0, y1, dtype=np.float32)[:, None] - cy
         xx = np.arange(x0, x1, dtype=np.float32)[None, :] - cx
         r2 = yy * yy + xx * xx
-        dye[y0:y1, x0:x1] += (float(dye_gain)
-                              * np.exp(-r2 / (2.0 * sigma * sigma))).astype(np.float32)
+        delta = (float(dye_gain)
+                 * np.exp(-r2 / (2.0 * sigma * sigma))).astype(np.float32)
+        field[y0:y1, x0:x1, 0] += delta
+        if color is not None and field.shape[-1] == 4:
+            field[y0:y1, x0:x1, 1:] += (delta[..., None]
+                                        * np.asarray(color, dtype=np.float32))
 
     # Velocity window (velocity grid).
     sy = float(vh) / float(dh)
@@ -382,7 +448,7 @@ def _inject(u, v, dye, spec, wall_v, wall_d) -> None:
 
     u[wall_v] = 0.0
     v[wall_v] = 0.0
-    dye[wall_d] = 0.0
+    field[wall_d] = 0.0
 
 
 def _vorticity(u, v, params: InkParams) -> tuple[np.ndarray, np.ndarray]:
@@ -402,15 +468,16 @@ def _vorticity(u, v, params: InkParams) -> tuple[np.ndarray, np.ndarray]:
     return (fx * curl * scale).astype(np.float32), (-fy * curl * scale).astype(np.float32)
 
 
-def _step(u, v, dye, wall_v, wall_d,
+def _step(u, v, field, wall_v, wall_d,
           yy_v, xx_v, yy_d, xx_d,
           params: InkParams, Sy=None, Sx=None,
           carry_map: bool = False):
-    """One step: vorticity, projection, velocity + dye advection, walls.
+    """One step: vorticity, projection, velocity + dye/color advection, walls.
 
-    With ``carry_map`` the same semi-Lagrangian sample drags a map of
-    source coordinates (Sy, Sx), so the photo can later be warped by the
-    accumulated flow.
+    ``field`` is ``(dh, dw, C)``; the same semi-Lagrangian sample advects
+    mass and premultiplied color together. With ``carry_map`` it also drags
+    a map of source coordinates (Sy, Sx), so the photo can later be warped
+    by the accumulated flow.
     """
     cap = float(params.cfl) / INK_DT
     fu, fv = _vorticity(u, v, params)
@@ -426,24 +493,24 @@ def _step(u, v, dye, wall_v, wall_d,
     u = (_sample(u, sy, sx) * keep_v).astype(np.float32)
     v = (_sample(v, sy, sx) * keep_v).astype(np.float32)
 
-    dh, dw = int(dye.shape[0]), int(dye.shape[1])
+    dh, dw = int(field.shape[0]), int(field.shape[1])
     vh, vw = int(u.shape[0]), int(u.shape[1])
     ud = _resize_float(u, dw, dh) * (float(dw) / float(vw))
     vd = _resize_float(v, dw, dh) * (float(dh) / float(vh))
     keep_d = 1.0 / (1.0 + float(params.dye_diss) * INK_DT)
     sy_d = yy_d - vd * INK_DT
     sx_d = xx_d - ud * INK_DT
-    dye = (_sample(dye, sy_d, sx_d) * keep_d).astype(np.float32)
+    field = (_sample(field, sy_d, sx_d) * keep_d).astype(np.float32)
     if carry_map:
         Sy = _sample(Sy, sy_d, sx_d).astype(np.float32)
         Sx = _sample(Sx, sy_d, sx_d).astype(np.float32)
 
     u[wall_v] = 0.0
     v[wall_v] = 0.0
-    dye[wall_d] = 0.0
+    field[wall_d] = 0.0
     if carry_map:
-        return u, v, dye, Sy, Sx
-    return u, v, dye
+        return u, v, field, Sy, Sx
+    return u, v, field
 
 
 def _sharpen(dye, gain: float = _INK_SHARPEN) -> np.ndarray:
@@ -455,14 +522,16 @@ def _sharpen(dye, gain: float = _INK_SHARPEN) -> np.ndarray:
     return np.maximum(f + float(gain) * (f - blur), 0.0).astype(np.float32)
 
 
-def _empty_state(dh, dw, vh, vw) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _empty_state(dh, dw, vh, vw, channels=1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Zero velocity plus a zero field with ``channels`` trailing channels."""
+    field = np.zeros((dh, dw, max(1, int(channels))), dtype=np.float32)
     return (np.zeros((vh, vw), dtype=np.float32),
             np.zeros((vh, vw), dtype=np.float32),
-            np.zeros((dh, dw), dtype=np.float32))
+            field)
 
 
-def _snapshot(state) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Immutable copy of (u, v, dye) for the continuation cache."""
+def _snapshot(state) -> tuple[np.ndarray, ...]:
+    """Immutable copy of (u, v, field) for the continuation cache."""
     return tuple(np.array(a, copy=True) for a in state)
 
 
@@ -487,14 +556,19 @@ def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
           carry_map: bool = False, spread=None, scale=1.0, flow=_INK_FLOW,
           swirl=1.0, dye_gain=None, splat_sigma=None, vorticity=None,
           vel_diss=None, dye_diss=None, cfl=None, pressure=None,
-          vel_side=None) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
-    """Raw dye field plus the accumulated flow map, for one bake.
+          vel_side=None, splat_colors=None,
+          ink_color: str = "black") -> tuple[np.ndarray, np.ndarray | None,
+                                             np.ndarray | None, np.ndarray | None]:
+    """Raw dye field, premultiplied color and flow map for one bake.
 
-    Returns ``(dye, off_y, off_x)``. Offsets are ``Sy - yy`` / ``Sx - xx``
-    in dye-grid pixels when ``carry_map``; otherwise both are None. The
-    map uses the same semi-Lagrangian sample as the dye, so pigment and
-    photo follow one trajectory. Sharpening and detail stay out of here:
-    they are output-only and never enter the continuation cache.
+    Returns ``(dye, pig, off_y, off_x)``. ``dye`` is the mass channel
+    ``(dh, dw)``; ``pig`` is ``(dh, dw, 3)`` premultiplied RGB when the bake
+    is colored (``ink_color="photo"``), otherwise None. Offsets are
+    ``Sy - yy`` / ``Sx - xx`` in dye-grid pixels when ``carry_map``;
+    otherwise both are None. The map uses the same semi-Lagrangian sample
+    as the dye, so pigment and photo follow one trajectory. Sharpening and
+    detail stay out of here: they are output-only and never enter the
+    continuation cache.
     """
     dh, dw = max(1, int(h)), max(1, int(w))
     try:
@@ -502,6 +576,11 @@ def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
     except (TypeError, ValueError):
         n = INK_STILL_STEPS
     s = _coerce_seed(seed)
+    mode = ink_color if ink_color in ("photo", "shadow", "black") else "black"
+    colors = splat_colors
+    if mode == "photo" and colors is None:
+        mode = "black"
+    channels = 4 if mode == "photo" else 1
     params = _ink_params(splats=splats, spread=spread, scale=scale, flow=flow,
                          swirl=swirl, dye_gain=dye_gain, splat_sigma=splat_sigma,
                          vorticity=vorticity, vel_diss=vel_diss, dye_diss=dye_diss,
@@ -509,49 +588,54 @@ def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
     vh, vw = _vel_size(dh, dw, params.vel_side)
     wall = _coerce_walls(walls, dh, dw)
     wall_v = _coerce_walls(walls, vh, vw)
-    key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params, bool(carry_map))
+    key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params, bool(carry_map),
+           mode, _color_key(colors) if mode == "photo" else b"")
     yy_d, xx_d = np.mgrid[0:dh, 0:dw].astype(np.float32)
     yy_v, xx_v = np.mgrid[0:vh, 0:vw].astype(np.float32)
     state, start = _cache_lookup(key, n)
     specs = _splat_specs(dh, dw, vh, vw, s, params)
     Sy = Sx = None
     if state is None:
-        u, v, dye = _empty_state(dh, dw, vh, vw)
+        u, v, field = _empty_state(dh, dw, vh, vw, channels)
         if carry_map:
             Sy = yy_d.copy()
             Sx = xx_d.copy()
-        for spec in specs:
+        for i, spec in enumerate(specs):
             if spec[0] == 0:
-                _inject(u, v, dye, spec, wall_v, wall)
+                color = colors[i] if mode == "photo" and colors is not None else None
+                _inject(u, v, field, spec, wall_v, wall, color=color)
         start = 0
-        first = (u, v, dye) if not carry_map else (u, v, dye, Sy, Sx)
+        first = (u, v, field) if not carry_map else (u, v, field, Sy, Sx)
         pending = [(0, _snapshot(first))]
     else:
-        u, v, dye = (np.array(a, copy=True) for a in state[:3])
+        u, v, field = (np.array(a, copy=True) for a in state[:3])
         if carry_map:
             Sy, Sx = (np.array(a, copy=True) for a in state[3:5])
         pending = []
     for step in range(start + 1, n + 1):
-        for spec in specs:
+        for i, spec in enumerate(specs):
             if spec[0] == step:
-                _inject(u, v, dye, spec, wall_v, wall)
-        stepped = _step(u, v, dye, wall_v, wall, yy_v, xx_v, yy_d, xx_d,
+                color = colors[i] if mode == "photo" and colors is not None else None
+                _inject(u, v, field, spec, wall_v, wall, color=color)
+        stepped = _step(u, v, field, wall_v, wall, yy_v, xx_v, yy_d, xx_d,
                         params, Sy=Sy, Sx=Sx, carry_map=carry_map)
         if carry_map:
-            u, v, dye, Sy, Sx = stepped
+            u, v, field, Sy, Sx = stepped
         else:
-            u, v, dye = stepped
+            u, v, field = stepped
         if step % _STRIDE == 0 or step == n:
-            snap = (u, v, dye) if not carry_map else (u, v, dye, Sy, Sx)
+            snap = (u, v, field) if not carry_map else (u, v, field, Sy, Sx)
             pending.append((step, _snapshot(snap)))
     _cache_store(key, pending)
     # Copy: callers may mutate the result without poisoning the snapshots.
-    dye_out = np.array(dye, dtype=np.float32, copy=True)
+    dye_out = np.array(field[..., 0], dtype=np.float32, copy=True)
+    pig_out = (np.array(field[..., 1:], dtype=np.float32, copy=True)
+               if channels == 4 else None)
     if carry_map:
         off_y = np.array(Sy - yy_d, dtype=np.float32, copy=True)
         off_x = np.array(Sx - xx_d, dtype=np.float32, copy=True)
-        return dye_out, off_y, off_x
-    return dye_out, None, None
+        return dye_out, pig_out, off_y, off_x
+    return dye_out, pig_out, None, None
 
 
 def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None, *,
@@ -570,12 +654,12 @@ def ink_dye(h, w, seed, steps, walls=None, splats: int | None = None, *,
     step. ``detail`` only sharpens the final field (it never enters the
     continuation cache).
     """
-    dye, _, _ = _bake(h, w, seed, steps, walls=walls, splats=splats,
-                      spread=spread, scale=scale, flow=flow, swirl=swirl,
-                      dye_gain=dye_gain, splat_sigma=splat_sigma,
-                      vorticity=vorticity, vel_diss=vel_diss,
-                      dye_diss=dye_diss, cfl=cfl, pressure=pressure,
-                      vel_side=vel_side)
+    dye, _, _, _ = _bake(h, w, seed, steps, walls=walls, splats=splats,
+                         spread=spread, scale=scale, flow=flow, swirl=swirl,
+                         dye_gain=dye_gain, splat_sigma=splat_sigma,
+                         vorticity=vorticity, vel_diss=vel_diss,
+                         dye_diss=dye_diss, cfl=cfl, pressure=pressure,
+                         vel_side=vel_side)
     dh, dw = max(1, int(h)), max(1, int(w))
     out = _sharpen(dye, _detail_sharpen(detail))
     out[_coerce_walls(walls, dh, dw)] = 0.0
@@ -587,8 +671,8 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
                splats=None, spread=None, detail=_INK_DETAIL, vorticity=None,
                vel_diss=None, dye_diss=None, dye_gain=None, splat_sigma=None,
                pressure=None, cfl=None, vel_side=None, dye_side=None,
-               deform=_INK_DEFORM):
-    """Dark ink pigment over arr: ``base * (1 - amount * alpha)``.
+               deform=_INK_DEFORM, ink_color=_INK_COLOR_MODE):
+    """Ink pigment over arr: ``base * (1 - amount * alpha * (1 - ink_rgb))``.
 
     amount 0 = identity (aliased). progress=None renders the still peak
     (INK_STILL_STEPS); numeric progress maps to int(progress * INK_ANIM_STEPS).
@@ -596,8 +680,12 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
     ``density`` moves the alpha curve and ``detail`` the final unsharp; both
     are output-only (they do not invalidate continuations). ``dye_side`` caps
     the dye grid resolution. ``deform`` drags the photo with the accumulated
-    flow before pigmenting (0 = pigment only). Returns the same kind as the
-    input (PIL Image in -> PIL Image out, else uint8 HxWx3 ndarray).
+    flow before pigmenting (0 = pigment only). ``ink_color`` picks the
+    pigment model: ``"photo"`` samples each splat from the image and drags
+    that color with the flow, ``"shadow"`` darkens toward the local photo
+    color instead (colored shadow), and ``"black"`` is the legacy pigment.
+    Returns the same kind as the input (PIL Image in -> PIL Image out, else
+    uint8 HxWx3 ndarray).
     """
     if not amount:
         return arr
@@ -606,6 +694,7 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
     base = np.asarray(arr)
     h, w = int(base.shape[0]), int(base.shape[1])
     amt = float(amount)
+    mode = ink_color if ink_color in ("photo", "shadow", "black") else _INK_COLOR_MODE
     if progress is None:
         steps = INK_STILL_STEPS
     else:
@@ -616,13 +705,15 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
     dw = max(1, int(round(w * fit)))
     d = 0.0 if deform is None else max(0.0, min(1.0, _as_float(deform, _INK_DEFORM)))
     carry = d > 0.0
-    dye, off_y, off_x = _bake(dh, dw, seed, steps, walls=walls, splats=splats,
-                              carry_map=carry, spread=spread, scale=scale,
-                              flow=flow, swirl=swirl, dye_gain=dye_gain,
-                              splat_sigma=splat_sigma, vorticity=vorticity,
-                              vel_diss=vel_diss, dye_diss=dye_diss, cfl=cfl,
-                              pressure=pressure, vel_side=vel_side)
-    dye = _sharpen(dye, _detail_sharpen(detail))
+    colors = _splat_colors(base, dh, dw, seed, splats) if mode == "photo" else None
+    raw, pig, off_y, off_x = _bake(dh, dw, seed, steps, walls=walls, splats=splats,
+                                   carry_map=carry, spread=spread, scale=scale,
+                                   flow=flow, swirl=swirl, dye_gain=dye_gain,
+                                   splat_sigma=splat_sigma, vorticity=vorticity,
+                                   vel_diss=vel_diss, dye_diss=dye_diss, cfl=cfl,
+                                   pressure=pressure, vel_side=vel_side,
+                                   splat_colors=colors, ink_color=mode)
+    dye = _sharpen(raw, _detail_sharpen(detail))
     dye[_coerce_walls(walls, dh, dw)] = 0.0
     lo = float(np.percentile(dye, 2.0))
     hi = float(np.percentile(dye, float(_INK_ALPHA_PCT)))
@@ -637,6 +728,16 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         from PIL import Image as _Image
         field = _resize_float(field, w, h, _Image.LANCZOS)
     alpha = np.clip(field * amt, 0.0, 1.0)
+    # Pigment color, sampled from the original photo before any deform remap.
+    if mode == "photo":
+        mass = np.maximum(raw, 1e-6)[..., None]
+        ink_rgb = np.clip(pig / mass, 0.0, 1.0).astype(np.float32)
+        if (dh, dw) != (h, w):
+            ink_rgb = _resize_rgb(ink_rgb, w, h)
+    elif mode == "shadow":
+        ink_rgb = _ink_shade(base.astype(np.float32) / 255.0)
+    else:
+        ink_rgb = np.zeros((h, w, 3), dtype=np.float32)
     if carry:
         orig = base
         oy = _resize_float(off_y, w, h) * (float(h) / float(dh))
@@ -648,6 +749,7 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         base = remap_bilinear(orig, oy * d * edge, ox * d * edge)
         if walls is not None:
             base = np.where(_coerce_walls(walls, h, w)[..., None], orig, base)
-    out = np.ascontiguousarray(np.clip(base.astype(np.float32) * (1.0 - alpha[..., None]), 0.0, 255.0)
-                               .astype(np.uint8))
+    out = np.ascontiguousarray(np.clip(base.astype(np.float32)
+                                       * (1.0 - alpha[..., None] * (1.0 - ink_rgb)),
+                                       0.0, 255.0).astype(np.uint8))
     return Image.fromarray(out) if pil_in else out
