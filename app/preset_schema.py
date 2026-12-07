@@ -150,6 +150,8 @@ FIELDS: tuple[_Field, ...] = (
     _Field("gif_size", "int", ("range", 64, 8000)),
     _Field("gif_pingpong", "bool"),
     _Field("motion_amount", "float", ("range", 0.0, 3.0)),
+    _Field("mod_step", "float", ("range", 0.0, 64.0)),
+    _Field("color_blend", "float", ("range", 0.0, 100.0)),
     # export_size is DERIVED (property = max(canvas_w, canvas_h)): the FIELDS
     # entry keeps validate()/to_dict()/from_dict/fuzz walking it, but it is
     # never stored — the constructor kwarg is migration input only.

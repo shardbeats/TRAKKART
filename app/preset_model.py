@@ -188,6 +188,9 @@ class Preset:
     paste_seed: int = 0x9A57  # paper fiber pattern (re-rollable)
     pal_seed: int = 0  # palette 🎲 seed (replayable generation)
     chaos_seed: int = 0  # Surprise me / Adjust 🎲 seed (replayable)
+    # -- v2.20 CRT modulation + Color blend --
+    mod_step: float = 6.0  # gif `mod` mode: total threshold travel 0-64
+    color_blend: float = 0.0  # 0-100: source chroma over dither luma
 
     # R0: export_size is a DERIVED property (max(canvas_w, canvas_h)), not a
     # stored field. The InitVar above keeps `Preset(..., export_size=X)`
