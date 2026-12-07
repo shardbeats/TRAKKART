@@ -32,12 +32,12 @@ MOD_TARGETS = {
 }
 
 SOURCE_DEFAULTS = {
-    "lfo1": {"kind": "lfo", "shape": "sine", "rate": 1.0, "loop": True,
+    "lfo1": {"kind": "lfo", "shape": "sine", "loops": 1.0,
              "phase": 0.0, "bipolar": True},
-    "lfo2": {"kind": "lfo", "shape": "sine", "rate": 1.0, "loop": True,
+    "lfo2": {"kind": "lfo", "shape": "sine", "loops": 1.0,
              "phase": 0.25, "bipolar": True},
     "env1": {"kind": "env", "loop": True, "bipolar": False,
-             "points": [[0.0, 0.0], [1.0, 1.0]]},
+             "points": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]},
     "env2": {"kind": "env", "loop": True, "bipolar": False,
              "points": [[0.0, 1.0], [0.5, 0.0], [1.0, 1.0]]},
     "macro": {"kind": "macro", "value": 0.5},
@@ -108,8 +108,7 @@ def _norm_source(sid: str, raw) -> dict:
         return {
             "kind": "lfo",
             "shape": shape if shape in LFO_SHAPES else dflt["shape"],
-            "rate": _num(raw.get("rate", dflt["rate"]), dflt["rate"]),
-            "loop": bool(raw.get("loop", dflt["loop"])),
+            "loops": _clamp(raw.get("loops", dflt["loops"]), 1.0, 8.0),
             "phase": _clamp(raw.get("phase", dflt["phase"]), 0.0, 1.0),
             "bipolar": bool(raw.get("bipolar", dflt["bipolar"])),
         }
@@ -132,7 +131,7 @@ def _norm_source(sid: str, raw) -> dict:
     return {
         "kind": "sh",
         "seed": int(_clamp(raw.get("seed", dflt["seed"]), 0, 999999)),
-        "rate": _num(raw.get("rate", dflt["rate"]), dflt["rate"]),
+        "rate": _clamp(raw.get("rate", dflt["rate"]), 0.25, 64.0),
         "bipolar": bool(raw.get("bipolar", dflt["bipolar"])),
     }
 
