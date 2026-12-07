@@ -17,10 +17,23 @@ from app.dnd import is_image_data_url
 from app.safety import MAX_BYTES, TooBigError, check_image, check_path
 
 
+def decode_keep_alpha(fp_or_bytes) -> Image.Image:
+    """Decode keeping alpha only when some pixel is actually transparent.
+
+    Opaque inputs (JPEG, opaque PNG, WebP without alpha) stay RGB so the
+    default path is byte-identical; transparent ones become RGBA.
+    """
+    img = Image.open(fp_or_bytes)
+    img.load()
+    if "A" in img.getbands() and img.getchannel("A").getextrema()[0] < 255:
+        return img.convert("RGBA")
+    return img.convert("RGB")
+
+
 def load_path(path: Path) -> Image.Image:
     """Valida header primero (anti decompression-bomb) y decodifica."""
     check_path(path)
-    img = Image.open(path).convert("RGB")
+    img = decode_keep_alpha(path)
     check_image(img)
     return img
 
@@ -35,7 +48,7 @@ def download_image(url: str, max_bytes: int = MAX_BYTES, timeout: int = 15) -> t
         data = resp.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise TooBigError(f"download exceeds {max_bytes // 1_000_000}MB")
-    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img = decode_keep_alpha(io.BytesIO(data))
     check_image(img)
     return img, len(data)
 
@@ -50,9 +63,9 @@ def decode_data_url(url: str) -> tuple[Image.Image, int]:
     data = base64.b64decode(payload, validate=True)
     if len(data) > MAX_BYTES:
         raise TooBigError(f"image exceeds {MAX_BYTES // 1_000_000}MB")
-    img = Image.open(io.BytesIO(data)).convert("RGB")
+    img = decode_keep_alpha(io.BytesIO(data))
     check_image(img)
     return img, len(data)
 
 
-__all__ = ["load_path", "download_image", "decode_data_url"]
+__all__ = ["load_path", "download_image", "decode_data_url", "decode_keep_alpha"]
