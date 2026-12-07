@@ -172,9 +172,15 @@ def test_mod_mode_shows_step_slider(window, qt_app):
     window.cmb_video_mode.setCurrentText("mod")
     window._sync_anim_ui()
     assert not window.sld_mod_step.isHidden()
+    window.cmb_video_mode.setCurrentText("mod")
+    window._sync_anim_ui()
+    assert not window.sld_liquid_hold.isEnabled()
+    assert "not used by mod" in window.sld_liquid_hold.toolTip().lower()
     window.cmb_video_mode.setCurrentText("mix")
     window._sync_anim_ui()
     assert window.sld_mod_step.isHidden()
+    assert window.sld_liquid_hold.isEnabled()
+    assert "not used by mod" not in window.sld_liquid_hold.toolTip().lower()
 
 
 def test_color_blend_disabled_for_particle_modes(window, qt_app):

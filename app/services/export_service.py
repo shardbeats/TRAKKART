@@ -71,7 +71,9 @@ def _list_budget_over(preset, size, size_eff: int, n_req: int, fps: int,
         if int(n_req) > int(GIF_LIST_MAX):
             return True
         n = max(GIF_MIN_FRAMES, min(int(GIF_LIST_MAX), int(n_req)))
-        hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
+        # `mod` is a pure threshold ramp: gif_frames ignores liquid_hold there.
+        hold_s = 0.0 if mode_v == "mod" else max(
+            0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
         if hold_s > 0.0:
             n += min(int(round(hold_s * fps_v)), max(0, int(GIF_LIST_MAX) - n))
     if bool(pingpong) and n > 2:

@@ -108,9 +108,11 @@ def test_mod_is_deterministic():
 def test_mod_ignores_liquid_hold():
     # `mod` is an n-frame ramp: liquid hold pauses would insert copies of
     # frame 0 and break the monotonic threshold travel.
-    frames = gif_frames(_img(), _preset(mod_step=8.0, liquid_hold=1.0),
-                        frames=4, mode="mod", fps=8)
-    assert len(frames) == 4
+    base = _hashes(gif_frames(_img(), _preset(mod_step=8.0, liquid_hold=0.0),
+                              frames=4, mode="mod", fps=8))
+    held = _hashes(gif_frames(_img(), _preset(mod_step=8.0, liquid_hold=1.0),
+                              frames=4, mode="mod", fps=8))
+    assert len(base) == 4 and base == held
 
 
 MOD_GOLDEN = (
@@ -125,9 +127,27 @@ def test_mod_golden_small():
     assert _hashes(frames) == list(MOD_GOLDEN)
 
 
+def test_export_budget_ignores_mod_holds():
+    from app.services.export_service import _list_budget_over
+
+    p = _preset(liquid_hold=3.0)
+    assert _list_budget_over(p, 1180, 1180, 850, 8, False, "mod") is False
+    assert _list_budget_over(p, 1180, 1180, 850, 8, False, "both") is True
+
+
 def _luma(arr: np.ndarray) -> np.ndarray:
     a = arr.astype(np.float32)
     return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def test_color_blend_clipping_documents_gamut_limit():
+    # Saturated source over mid gray: chroma clips at 255, so the output
+    # luma shifts (Photoshop Color behaves the same). Pinned as a limit.
+    base = Image.new("RGB", (4, 4), (128, 128, 128))
+    src = Image.new("RGB", (4, 4), (255, 0, 0))
+    out = apply_color_blend(base, src, 100.0)
+    assert out.getpixel((0, 0)) == (255, 52, 52)
+    assert abs(float(_luma(np.asarray(out))[0, 0]) - 112.7) < 0.2
 
 
 def test_color_blend_zero_is_identity():

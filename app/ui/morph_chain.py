@@ -33,6 +33,21 @@ def sync_anim_ui(win) -> None:
                 " · not applied to Dissolve/Morph animation")
     except Exception:  # noqa: BLE001
         pass
+    try:
+        hold = getattr(win, "sld_liquid_hold", None)
+        if hold is not None:
+            tip = getattr(win, "_liquid_hold_tip", None)
+            if tip is None:
+                tip = hold.toolTip()
+                win._liquid_hold_tip = tip
+            is_mod = mode == "mod"
+            hold.setEnabled(not is_mod)
+            msg = ("Not used by Mod (pure threshold ramp: no frame holds). "
+                   + tip) if is_mod else tip
+            hold.setToolTip(msg)
+            hold.setAccessibleDescription(msg)
+    except Exception:  # noqa: BLE001
+        pass
     # Frames is a derived readout outside particle modes (n = Length x fps),
     # so it only stays visible where it is an independent input: the
     # dissolve/morph transition budget. FPS is user-editable, so it stays
