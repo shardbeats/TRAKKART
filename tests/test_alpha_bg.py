@@ -212,3 +212,44 @@ def test_old_metadata_gets_bg_defaults():
 
     q = preset_from_metadata({"params": {"method": "bayer4", "palette": "SLIME"}})
     assert q.bg_mode == "off" and q.bg_scale == 100.0
+
+
+def test_runtime_bg_image_reaches_render_kwargs():
+    from app.presets import Preset
+    from app.render_params import preset_to_render_kwargs
+
+    p = Preset(name="rt", bg_mode="image")
+    p.bg_image = Image.new("RGB", (4, 4), (9, 9, 9))
+    p.bg_image_id = 7
+    kwargs = preset_to_render_kwargs(p)
+    assert kwargs["bg_image"] is p.bg_image and kwargs["bg_image_id"] == 7
+
+
+def test_bg_image_not_serialized():
+    from app.presets import Preset
+
+    p = Preset(name="rt2", bg_mode="image")
+    p.bg_image = Image.new("RGB", (4, 4))
+    assert "bg_image" not in p.to_dict()
+
+
+def test_bg_image_id_changes_stage_key():
+    from types import SimpleNamespace
+
+    from app.services.render_service import _stage_key
+
+    img = Image.new("RGB", (16, 16))
+    a = _stage_key(img, 16, SimpleNamespace(bg_image_id=1))
+    b = _stage_key(img, 16, SimpleNamespace(bg_image_id=2))
+    assert a != b
+
+
+def test_preview_downscale_keeps_alpha():
+    from app.services.render_service import downscale_for_preview
+
+    img = Image.new("RGBA", (256, 128), (255, 255, 255, 255))
+    for y in range(128):
+        for x in range(128):
+            img.putpixel((x, y), (255, 255, 255, 0))
+    small, f = downscale_for_preview(img, max_side=64)
+    assert small.mode == "RGBA" and small.size == (64, 32)

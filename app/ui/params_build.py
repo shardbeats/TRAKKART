@@ -871,7 +871,10 @@ def build_params_from_dict(data: dict):
 
 def build_params(win):
     """Preset from widgets. Single source (the UI is the editor)."""
-    return build_params_from_dict(build_params_dict(win))
+    p = build_params_from_dict(build_params_dict(win))
+    p.bg_image = getattr(win, "bg_img", None)
+    p.bg_image_id = int(getattr(win, "bg_seq", 0) or 0)
+    return p
 
 
 def apply_preset(win, name: str) -> None:

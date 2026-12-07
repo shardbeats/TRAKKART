@@ -7,7 +7,8 @@ R0 derived export_size property. Schema pieces come from app.preset_schema.
 from __future__ import annotations
 
 import copy
-from dataclasses import InitVar, asdict, dataclass
+from dataclasses import InitVar, asdict, dataclass, fields
+from typing import ClassVar
 
 from app.adjust import Adjust
 from app.canvas import CUSTOM_RATIO
@@ -17,6 +18,10 @@ from app.dither import alias_note
 
 @dataclass
 class Preset:
+    # Session-only background image: never serialized (not a dataclass field).
+    bg_image: ClassVar[object] = None
+    bg_image_id: ClassVar[int] = 0
+
     name: str = ""
     method: str = "bayer4"
     palette: str = "SLIME"
@@ -498,6 +503,6 @@ class Preset:
         return m
 
 
-assert {f.name for f in FIELDS} == set(Preset.__dataclass_fields__), (
+assert {f.name for f in FIELDS} == {f.name for f in fields(Preset)} | {"export_size"}, (
     "FIELDS out of sync with Preset"
 )

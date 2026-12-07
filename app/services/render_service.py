@@ -347,10 +347,13 @@ def downscale_for_preview(img: Image.Image, max_side: int = PREVIEW_LONG_SIDE) -
     if hit is not None:
         return hit
     f = max_side / long_side
-    small = img.resize(
-        (max(1, round(img.width * f)), max(1, round(img.height * f))),
-        Image.BICUBIC,
-    )
+    size = (max(1, round(img.width * f)), max(1, round(img.height * f)))
+    if img.mode in ("RGBA", "LA"):
+        from app.compose import resize_premultiplied
+
+        small = resize_premultiplied(img, size)
+    else:
+        small = img.resize(size, Image.BICUBIC)
     return _DOWNSCALE_CACHE.put(key, (small, f))
 
 

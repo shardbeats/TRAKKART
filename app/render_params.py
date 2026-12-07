@@ -108,7 +108,10 @@ def preset_to_render_kwargs(preset: Any, phase: int = 0, dpi: int = 300) -> dict
     """
     from app.pipeline import RenderSpec
 
-    return RenderSpec.from_preset(preset, phase=phase, dpi=dpi).as_kwargs()
+    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi)
+    spec.bg_image = getattr(preset, "bg_image", None)
+    spec.bg_image_id = int(getattr(preset, "bg_image_id", 0) or 0)
+    return spec.as_kwargs()
 
 
 __all__ = [
