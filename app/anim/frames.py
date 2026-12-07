@@ -247,7 +247,7 @@ def gif_frames(
     # image shrank wide sources to the short side (square doc from a wide
     # still came out short-side sized instead of canvas sized). Same
     # framing the dissolve/morph path already uses (_canvas_a).
-    small = _canvas_a(img.convert("RGB"), preset, side)
+    small = _canvas_a(img, preset, side)
     # RAM guard (honest, never silent): pre-check at fitted dims, exact
     # post-hold check below counts ping-pong doubling (the transient peak).
     _check_gif_budget(n, small.width, small.height)
@@ -299,7 +299,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     if _small is not None:
         small = _small
     else:
-        small = _canvas_a(img.convert("RGB"), preset, side)
+        small = _canvas_a(img, preset, side)
     try:
         from app.envelopes import frame_values as _env_vals
         from app.envelopes import normalize_envelopes as _norm_env
@@ -573,31 +573,24 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
 
 
 def _canvas_a(img: Image.Image, preset, side: int) -> Image.Image:
-    """A image for dissolve/morph: pipeline canvas when preset, else raw fit.
+    """A image for animation: composed canvas (background included) when preset.
 
-    Honors the IMAGE section framing (ratio/crop/focus/zoom) so A matches
-    the still preview instead of the raw source.
+    Uses the same `compose_canvas` as the still preview: the subject is
+    composited over the configured background *before* dithering, so a
+    transparent cutout animates with its layers instead of falling back to
+    the RGB stored under alpha. Honors the IMAGE section framing
+    (ratio/crop/focus/zoom) so A matches the still preview.
     """
-    small = img.convert("RGB")
     if preset is None:
+        small = img.convert("RGB")
         r = side / max(small.width, small.height)
         if r < 1.0:
             small = small.resize((max(1, round(small.width * r)),
                                   max(1, round(small.height * r))), Image.BICUBIC)
         return small
-    from app.canvas import to_canvas
+    from app.compose import compose_canvas
 
-    fx = getattr(preset, "focus_x", 50.0)
-    fy = getattr(preset, "focus_y", 50.0)
-    a = to_canvas(small, ratio=str(getattr(preset, "ratio", "1:1") or "1:1"),
-                  mode=str(getattr(preset, "crop_mode", "cover") or "cover"),
-                  # Focus 0 is a real edge position: `or 50.0` used to coerce
-                  # it to center, desyncing A from the editor crop box.
-                  fx=50.0 if fx is None else float(fx),
-                  fy=50.0 if fy is None else float(fy),
-                  zoom=float(getattr(preset, "crop_zoom", 1.0) or 1.0),
-                  canvas_w=int(getattr(preset, "canvas_w", 0) or 0),
-                  canvas_h=int(getattr(preset, "canvas_h", 0) or 0))
+    a = compose_canvas(img, preset, getattr(preset, "bg_image", None))
     r = side / max(a.width, a.height)
     if r < 1.0:
         a = a.resize((max(1, round(a.width * r)),
@@ -623,6 +616,8 @@ def _split_chain(img_b) -> tuple[list, list, list]:
     """
     if img_b is None:
         return [], [], []
+    from app.compose import has_alpha
+
     items = list(img_b) if isinstance(img_b, list) else [img_b]
     imgs, crops, reps = [], [], []
     for it in items:
@@ -641,12 +636,31 @@ def _split_chain(img_b) -> tuple[list, list, list]:
             crops.append({})
             reps.append(1)
         try:
-            imgs.append(img.convert("RGB"))
+            # Keep real alpha here: `_chain_bg` decides whether it is
+            # composited over the configured background or flattened to
+            # the legacy RGB path (no preset / opaque source).
+            imgs.append(img if has_alpha(img) else img.convert("RGB"))
         except Exception:  # noqa: BLE001
             if crops:
                 crops.pop()
                 reps.pop()
     return imgs, crops, reps
+
+
+def _chain_bg(others, preset, canvas: Image.Image):
+    """Background for transparent chain slots (None = legacy RGB path).
+
+    The base A is already composited; B/C slots keep their own crop, so
+    they are fitted to A's canvas and then flattened over the same
+    background the still would show.
+    """
+    if preset is None:
+        return None
+    from app.compose import build_background, has_alpha
+
+    if not any(has_alpha(im) for im in others):
+        return None
+    return build_background(canvas.size, preset, getattr(preset, "bg_image", None))
 
 
 def iter_dissolve_frames(img: Image.Image, preset=None, frames: int = 8,
@@ -742,6 +756,9 @@ def iter_morph_frames(img_a: Image.Image, img_b=None, preset=None,
                          None,  # Hold-manda: no Length pad
                          cap=cap if cap else MAX_MP4_FRAMES, loop=loop_v)
     a = _canvas_a(img_a, preset, side)
+    bg = _chain_bg(others, preset, a)
+    if bg is None:
+        others = [im.convert("RGB") for im in others]
     crops = [{}] + other_crops
     legs_n = len(others) + (1 if loop_v else 0)
     reps = list(repeats) if repeats else list(entry_reps)
@@ -754,6 +771,7 @@ def iter_morph_frames(img_a: Image.Image, img_b=None, preset=None,
                                 hold_joint=plan["holds"][1:-1], crops=crops,
                                 loop=loop_v, repeats=reps, stagger=stagger_v, ease=ease_v,
                                 dotsize=dotsize_v, travel=travel_v,
+                                bg=bg,
                                 tint=_dissolve_tint(preset),
                                 trail=_dissolve_trail(preset),
                                 shade=_dissolve_shade(preset),
@@ -875,6 +893,9 @@ def gif_morph_frames(img_a: Image.Image, img_b=None, preset=None,
                          cap=cap if cap else MAX_TOTAL_FRAMES, loop=loop_v)
     _check_gif_budget(plan["total"], side, side)  # approx (long side); exact check in save_gif
     a = _canvas_a(img_a, preset, side)
+    bg = _chain_bg(others, preset, a)
+    if bg is None:
+        others = [im.convert("RGB") for im in others]
     crops = [{}] + other_crops
     legs_n = len(others) + (1 if loop_v else 0)
     reps = list(repeats) if repeats else list(entry_reps)
@@ -887,7 +908,7 @@ def gif_morph_frames(img_a: Image.Image, img_b=None, preset=None,
                              hold_joint=plan["holds"][1:-1],
                              crops=crops, loop=loop_v, repeats=reps,
                              stagger=stagger_v, ease=ease_v, dotsize=dotsize_v,
-                             travel=travel_v, tint=_dissolve_tint(preset),
+                             travel=travel_v, bg=bg, tint=_dissolve_tint(preset),
                              trail=_dissolve_trail(preset),
                              shade=_dissolve_shade(preset),
                              adjust=_dissolve_adjust(preset),

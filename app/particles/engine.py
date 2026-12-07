@@ -25,17 +25,36 @@ from app.particles.travel import (_smootherstep, block_visible,
 
 
 def _fit_cover(im: Image.Image, w: int, h: int, fx: float = 50.0,
-               fy: float = 50.0, zoom: float = 1.0) -> Image.Image:
+               fy: float = 50.0, zoom: float = 1.0,
+               bg: Image.Image | None = None) -> Image.Image:
     """Cover-fit to exact WxH (IMAGE-section semantics, no distortion).
 
     Same crop_cover the pipeline uses (focus 0-100 + zoom >= 1).
+    With `bg` set, a transparent source keeps its alpha through the fit and
+    is composited over that background (so chain slots don't fall back to
+    the RGB hidden under alpha). `bg=None` is the legacy RGB path.
     """
     from app.canvas import CUSTOM_RATIO, crop_cover
 
-    box = crop_cover(im.convert("RGB"), CUSTOM_RATIO, float(fx), float(fy),
+    keep_alpha = False
+    if bg is not None:
+        from app.compose import has_alpha
+
+        keep_alpha = has_alpha(im)
+    src = im if keep_alpha else im.convert("RGB")
+    box = crop_cover(src, CUSTOM_RATIO, float(fx), float(fy),
                      max(1.0, float(zoom)), canvas_w=int(w), canvas_h=int(h))
     if box.size != (int(w), int(h)):
-        box = box.resize((max(1, int(w)), max(1, int(h))), Image.BICUBIC)
+        if box.mode in ("RGBA", "LA"):
+            from app.compose import resize_premultiplied
+
+            box = resize_premultiplied(box, (max(1, int(w)), max(1, int(h))))
+        else:
+            box = box.resize((max(1, int(w)), max(1, int(h))), Image.BICUBIC)
+    if keep_alpha and bg is not None:
+        from app.compose import flatten_over
+
+        box = flatten_over(box, bg)
     return box
 
 
@@ -342,7 +361,8 @@ def _iter_morph_chain_core(imgs: list[Image.Image], method: str = "bayer8",
                            trail: int = 0, shade: bool = False, adjust=None,
                            palette=None, palette_depth: int = 0,
                            path: str = "pour", match: str = "morton",
-                           dot_shape: str = "square"):
+                           dot_shape: str = "square",
+                           bg: Image.Image | None = None):
     """Yield chain frames one by one (streaming: O(1) RAM).
 
     Same pixels as morph_chain_frames(), no list kept alive.
@@ -385,7 +405,7 @@ def _iter_morph_chain_core(imgs: list[Image.Image], method: str = "bayer8",
             zm = max(1.0, float(crop.get("zoom", 1.0)))
         except (TypeError, ValueError):
             fx, fy, zm = 50.0, 50.0, 1.0
-        fitted.append(_fit_cover(im, a.width, a.height, fx, fy, zm))
+        fitted.append(_fit_cover(im, a.width, a.height, fx, fy, zm, bg=bg))
     from app.adjust import apply_adjust
 
     worked = [apply_adjust(im, adjust) for im in fitted]
@@ -631,13 +651,16 @@ def iter_morph_chain(imgs: list[Image.Image], method: str = "bayer8",
                      path: str = "pour", match: str = "morton",
                      dot_shape: str = "square",
                      xfade: float = 0.0, xfade_steps: int = 1,
-                     xfade_cap: int = MAX_TOTAL_FRAMES):
+                     xfade_cap: int = MAX_TOTAL_FRAMES,
+                     bg: Image.Image | None = None):
     """Streaming chain (same pixels as _iter_morph_chain_core).
 
     `xfade` 0..1 + `xfade_steps` insert linear blends per gap
     (numpy-only; 0 = off = legacy bytes). The wrap blend follows the
     chain `loop` flag (closed loop closes smoothly). `xfade_cap`
     bounds blends (inputs never dropped). Default off.
+    With `bg` (opaque RGB at the canvas size) transparent chain slots
+    (B, C, ...) keep their alpha through the fit and flatten over it.
     """
     from app.xfade import normalize_xfade, normalize_xfade_steps, xfade_stream
 
@@ -649,7 +672,7 @@ def iter_morph_chain(imgs: list[Image.Image], method: str = "bayer8",
         stagger=stagger, ease=ease, dotsize=dotsize, travel=travel,
         tint=tint, trail=trail, shade=shade, adjust=adjust,
         palette=palette, palette_depth=palette_depth, path=path,
-        match=match, dot_shape=dot_shape)
+        match=match, dot_shape=dot_shape, bg=bg)
     if normalize_xfade(xfade) <= 0.0 or normalize_xfade_steps(xfade_steps) <= 0:
         yield from core
         return
@@ -675,7 +698,8 @@ def morph_chain_frames(imgs: list[Image.Image], method: str = "bayer8",
                        path: str = "pour", match: str = "morton",
                        dot_shape: str = "square",
                        xfade: float = 0.0, xfade_steps: int = 1,
-                       xfade_cap: int = MAX_TOTAL_FRAMES) -> list[Image.Image]:
+                       xfade_cap: int = MAX_TOTAL_FRAMES,
+                       bg: Image.Image | None = None) -> list[Image.Image]:
     """Chain swap A -> B -> C ... through particle clouds (v1.8 Fase 1).
 
     All images fitted to the same HxW (rest cover-fit to A), dithered with
@@ -708,7 +732,8 @@ def morph_chain_frames(imgs: list[Image.Image], method: str = "bayer8",
                 adjust=adjust, palette=palette,
                 palette_depth=palette_depth, path=path,
                 match=match, dot_shape=dot_shape,
-                xfade=xfade, xfade_steps=xfade_steps, xfade_cap=xfade_cap))
+                xfade=xfade, xfade_steps=xfade_steps, xfade_cap=xfade_cap,
+                bg=bg))
 
 
 __all__ = ["_fit_cover", "_refit_coords", "iter_dissolve", "dissolve_frames",

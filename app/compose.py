@@ -142,15 +142,30 @@ def build_background(size: tuple[int, int], spec, bg_image=None) -> Image.Image:
 
 
 def _canvas_kwargs(spec) -> dict:
+    fx = getattr(spec, "focus_x", 50.0)
+    fy = getattr(spec, "focus_y", 50.0)
+    zoom = getattr(spec, "crop_zoom", 1.0)
     return dict(
         ratio=str(getattr(spec, "ratio", "1:1") or "1:1"),
         mode=str(getattr(spec, "crop_mode", "cover") or "cover"),
-        fx=float(getattr(spec, "focus_x", 50.0)),
-        fy=float(getattr(spec, "focus_y", 50.0)),
-        zoom=float(getattr(spec, "crop_zoom", 1.0)),
+        # None is a legacy "unset" value (old presets); focus 0 is a real edge.
+        fx=50.0 if fx is None else float(fx),
+        fy=50.0 if fy is None else float(fy),
+        zoom=1.0 if zoom is None else float(zoom),
         canvas_w=int(getattr(spec, "canvas_w", 0) or 0),
         canvas_h=int(getattr(spec, "canvas_h", 0) or 0),
     )
+
+
+def flatten_over(img: Image.Image, bg: Image.Image) -> Image.Image:
+    """Composite `img` over an opaque background; opaque inputs pass through."""
+    if not has_alpha(img):
+        return img
+    base = bg if bg.mode == "RGB" else bg.convert("RGB")
+    src = img if img.mode == "RGBA" else img.convert("RGBA")
+    if base.size != src.size:
+        base = base.resize(src.size, Image.BILINEAR)
+    return Image.alpha_composite(base.convert("RGBA"), src).convert("RGB")
 
 
 def compose_canvas(img: Image.Image, spec, bg_image=None) -> Image.Image:
@@ -172,5 +187,6 @@ __all__ = [
     "has_alpha",
     "resize_premultiplied",
     "build_background",
+    "flatten_over",
     "compose_canvas",
 ]

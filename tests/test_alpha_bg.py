@@ -255,6 +255,100 @@ def test_preview_downscale_keeps_alpha():
     assert small.mode == "RGBA" and small.size == (64, 32)
 
 
+def _anim_cutout(hidden_rgb):
+    """Opaque square on a fully transparent field (hidden RGB set on purpose)."""
+    img = Image.new("RGBA", (64, 64), tuple(hidden_rgb) + (0,))
+    img.paste((255, 255, 255, 255), (16, 16, 48, 48))
+    return img
+
+
+def _anim_preset(**kw):
+    from app.presets import Preset
+
+    base = dict(name="anim", ratio="1:1", method="bayer4", gif_size=64,
+                motion_amount=1.0, bg_mode="radial", bg_color="#FF0000",
+                bg_color_b="#FF0000", bg_scale=100.0)
+    base.update(kw)
+    return Preset(**base)
+
+
+def test_compose_none_geometry_uses_defaults():
+    from app.compose import compose_canvas
+
+    spec = _spec(focus_x=None, focus_y=None, crop_zoom=None)
+    out = compose_canvas(Image.new("RGB", (8, 8), (1, 2, 3)), spec)
+    assert out.size == (8, 8)
+
+
+def test_anim_canvas_composes_background_for_alpha():
+    from app.anim.frames import _canvas_a
+
+    a = _canvas_a(_anim_cutout((0, 255, 0)), _anim_preset(), 64)
+    assert a.mode == "RGB"
+    assert a.getpixel((0, 0)) == (255, 0, 0)
+
+    p = _anim_preset(bg_mode="image")
+    p.bg_image = Image.new("RGB", (8, 8), (0, 0, 255))
+    p.bg_image_id = 1
+    b = _canvas_a(_anim_cutout((0, 255, 0)), p, 64)
+    assert b.getpixel((0, 0)) == (0, 0, 255)
+
+
+def test_anim_ignores_hidden_rgb_under_alpha():
+    from app.gif import gif_frames
+
+    p = _anim_preset()
+    for mode in ("crt", "dissolve"):
+        green = gif_frames(_anim_cutout((0, 255, 0)), p, frames=2,
+                           mode=mode, max_side=64)
+        magenta = gif_frames(_anim_cutout((255, 0, 255)), p, frames=2,
+                             mode=mode, max_side=64)
+        assert green[0].tobytes() == magenta[0].tobytes()
+
+
+def test_flatten_over_shows_background_through_cutout():
+    from app.compose import flatten_over
+
+    bg = Image.new("RGB", (8, 8), (255, 0, 0))
+    cut = Image.new("RGBA", (8, 8), (0, 255, 0, 0))
+    cut.paste((255, 255, 255, 255), (2, 2, 6, 6))
+    out = flatten_over(cut, bg)
+    assert out.mode == "RGB"
+    assert out.getpixel((0, 0)) == (255, 0, 0)
+    assert out.getpixel((4, 4)) == (255, 255, 255)
+
+    opaque = Image.new("RGB", (8, 8), (1, 2, 3))
+    assert flatten_over(opaque, bg).tobytes() == opaque.tobytes()
+
+
+def test_anim_morph_chain_ignores_hidden_rgb_under_alpha():
+    from app.gif import gif_frames
+
+    p = _anim_preset()
+    a = Image.new("RGB", (64, 64), (0, 0, 0))
+    green = gif_frames(a, p, frames=6, mode="morph", max_side=64,
+                       img_b=[_anim_cutout((0, 255, 0))])
+    magenta = gif_frames(a, p, frames=6, mode="morph", max_side=64,
+                         img_b=[_anim_cutout((255, 0, 255))])
+    assert [f.tobytes() for f in green] == [f.tobytes() for f in magenta]
+
+
+def test_anim_rgb_canvas_matches_to_canvas():
+    from app.anim.frames import _canvas_a
+    from app.canvas import to_canvas
+
+    img = Image.new("RGB", (100, 60), (10, 20, 30))
+    p = _anim_preset(bg_mode="linear", bg_color_b="#00FF00")
+    a = _canvas_a(img, p, 48)
+    ref = to_canvas(img, ratio="1:1", mode="cover", fx=50.0, fy=50.0,
+                    zoom=1.0)
+    r = 48 / max(ref.size)
+    if r < 1.0:
+        ref = ref.resize((max(1, round(ref.width * r)),
+                          max(1, round(ref.height * r))), Image.BICUBIC)
+    assert a.tobytes() == ref.tobytes()
+
+
 def _trakk_args(**kw):
     base = dict(src=Image.new("RGB", (8, 8), (1, 2, 3)), preset_dict={},
                 preset_name="p", src_name="s")

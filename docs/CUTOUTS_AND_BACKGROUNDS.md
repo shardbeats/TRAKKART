@@ -34,6 +34,13 @@ En la página **IMAGE**, sección **Background**:
 - Si la fuente no tiene alfa aparece el aviso *“Background only shows through a
   transparent PNG”*: el fondo queda tapado por la imagen opaca.
 
+## Animación
+
+Motion (GIF/MP4) y Dissolve/Morph parten de la escena ya compuesta: el canvas
+base aplica el mismo fondo que el still **antes** del dither, así que el fondo
+no desaparece al animar. En una cadena Morph, las imágenes B/C… también
+conservan su alfa: se ajustan a su recorte y se componen sobre ese fondo.
+
 ## Batch
 
 Un lote no puede transportar la imagen de sesión, así que `bg_mode="image"` cae
@@ -45,5 +52,5 @@ a `bg_color` y cada archivo procesado devuelve un aviso
 
 - Una sola capa de fondo (sin capas múltiples).
 - Sin alfa de salida: el resultado se aplana antes de exportar.
-- Los modos Morph/Dissolve trabajan en RGB; el fondo se aplica al still base,
-  no a las partículas.
+- El clip de vídeo se decodifica en RGB (sin alfa): el fondo aplica al still y
+  a Motion, no a los frames del reproductor de clips.
