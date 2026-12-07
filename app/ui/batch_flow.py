@@ -144,6 +144,19 @@ def on_progress(win, done: int, total: int, name: str) -> None:
     win._status(f"Batch {done}/{total} · {fps:.1f} img/s · ETA {eta_str} · {short}")
 
 
+def _batch_warning(results: list[dict]) -> str:
+    """First per-file warning from the run (empty when there is none).
+
+    `bg_mode="image"` cannot carry the session image into a batch, so every
+    rendered file reports the same fallback; the summary shows it once.
+    """
+    for r in results or []:
+        w = str((r or {}).get("warning", "") or "")
+        if w:
+            return w
+    return ""
+
+
 def on_finished(win, results: list[dict]) -> None:
     from PySide6.QtWidgets import QMessageBox
 
@@ -165,8 +178,13 @@ def on_finished(win, results: list[dict]) -> None:
         except Exception as e:  # noqa: BLE001
             zipped = f" · zip failed: {e}"
     win._batch_zip = False
-    win._status(f"Batch done: {ok} ok, {sk} skipped, {er} errors{cancelled}{where}{zipped}")
-    QMessageBox.information(win, "TRAKKART", f"Batch done:\n{ok} ok, {sk} skipped, {er} errors{cancelled}.{where}{zipped}")
+    warn = _batch_warning(results)
+    note = f" · {warn}" if warn else ""
+    win._status(f"Batch done: {ok} ok, {sk} skipped, {er} errors{cancelled}{where}{zipped}{note}")
+    detail = f"Batch done:\n{ok} ok, {sk} skipped, {er} errors{cancelled}.{where}{zipped}"
+    if warn:
+        detail += f"\n\nWarning: {warn}"
+    QMessageBox.information(win, "TRAKKART", detail)
 
 
 def on_error(win, msg: str) -> None:

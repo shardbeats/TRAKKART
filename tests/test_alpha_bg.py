@@ -329,3 +329,47 @@ def test_batch_reads_alpha_and_falls_back_to_color(tmp_path, monkeypatch):
     ok = [r for r in results if r["status"] == "ok"]
     assert ok and ok[0]["warning"].startswith("background image")
     assert any(out.iterdir())
+
+
+def test_batch_summary_reports_background_fallback():
+    from app.ui.batch_flow import _batch_warning
+
+    warn = "background image not available in batch: using bg_color"
+    assert _batch_warning([{"status": "ok", "warning": warn}]) == warn
+    assert _batch_warning([{"status": "ok"}]) == ""
+    assert _batch_warning([]) == ""
+
+
+def test_batch_summary_shows_warning_once(monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from app.ui import batch_flow
+
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information",
+                        lambda *a, **k: shown.append(a[-1]))
+
+    class _Btn:
+        def setEnabled(self, _on):
+            pass
+
+        def hide(self):
+            pass
+
+    class _Win:
+        _batch_cancel = [False]
+        _batch_out = None
+        _batch_zip = False
+        btn_batch = _Btn()
+        btn_cancel = _Btn()
+        progress = _Btn()
+
+        def _status(self, msg):
+            self.status = msg
+
+    win = _Win()
+    warn = "background image not available in batch: using bg_color"
+    results = [{"status": "ok", "warning": warn} for _ in range(3)]
+    batch_flow.on_finished(win, results)
+    assert shown[-1].count("Warning:") == 1
+    assert win.status.count(warn) == 1
