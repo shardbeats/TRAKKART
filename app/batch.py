@@ -94,21 +94,25 @@ def build_extras(img: Image.Image, preset: Preset) -> tuple[str | None, list | N
     return svg, frames
 
 
+def _bg_warning(preset) -> str:
+    """Batch cannot carry a session background image: fall back to color."""
+    if str(getattr(preset, "bg_mode", "off") or "off") == "image":
+        return "background image not available in batch: using bg_color"
+    return ""
+
+
 def _render_one(args: tuple) -> dict:
     """Top-level worker (multiprocess): (path_str, out_str, base, preset_dict)."""
     import json as _json
 
-    from PIL import Image as _Image
-
     from app.exporter import export_with_options as _export_with_options
     from app.presets import Preset as _Preset
-    from app.safety import check_image as _check_image
+    from app.services.image_io import load_path as _load_path
 
     path_str, out_str, base, preset_dict = args
     try:
         p = _Preset.from_dict(_json.loads(preset_dict))
-        img = _Image.open(path_str).convert("RGB")
-        _check_image(img)  # never OOM on a huge file: becomes an error
+        img = _load_path(Path(path_str))
         res = render_single_image(img, p)
         svg, frames = build_extras(img, p)
         opts = options_from_preset(p)
@@ -116,9 +120,13 @@ def _render_one(args: tuple) -> dict:
         paths, _ = _export_with_options(res, out_str, opts, meta=p.meta(),
                                         vector_svg=svg, gif_frames=frames,
                                         gif_fps=int(getattr(p, "gif_fps", 8)))
-        return {"file": Path(path_str).name, "status": "ok",
-                "outputs": [str(x) for x in paths.values()],
-                "seeds": (p.meta().get("seeds", {}) or {})}
+        out = {"file": Path(path_str).name, "status": "ok",
+               "outputs": [str(x) for x in paths.values()],
+               "seeds": (p.meta().get("seeds", {}) or {})}
+        warn = _bg_warning(p)
+        if warn:
+            out["warning"] = warn
+        return out
     except Exception as e:  # noqa: BLE001
         return {"file": Path(path_str).name, "status": "error", "error": str(e)}
 
@@ -236,9 +244,10 @@ def batch_process(
             import json as _json2
 
             from app.presets import Preset as _Preset2
+            from app.services.image_io import load_path as _load_path
 
             per = _Preset2.from_dict(_json2.loads(preset_json))
-            img = Image.open(f).convert("RGB")
+            img = _load_path(f)
             res = render_single_image(img, per)
             svg, frames = build_extras(img, per)
             opts = options_from_preset(per)
@@ -246,7 +255,12 @@ def batch_process(
             paths, _ = export_with_options(res, dst, opts, meta=per.meta(),
                                            vector_svg=svg, gif_frames=frames,
                                            gif_fps=int(getattr(per, "gif_fps", 8)))
-            results.append({"file": f.name, "status": "ok", "outputs": [str(p) for p in paths.values()]})
+            row = {"file": f.name, "status": "ok",
+                   "outputs": [str(p) for p in paths.values()]}
+            warn = _bg_warning(per)
+            if warn:
+                row["warning"] = warn
+            results.append(row)
             _log(base, results[-1], per.meta())
         except Exception as e:  # noqa: BLE001
             results.append({"file": f.name, "status": "error", "error": str(e)})

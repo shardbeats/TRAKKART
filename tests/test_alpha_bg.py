@@ -312,3 +312,20 @@ def test_project_missing_background_file_warns(tmp_path):
     back = trakk.load_project(p)
     assert back["bg_img"] is None
     assert any("background" in w.lower() for w in back["warnings"])
+
+
+def test_batch_reads_alpha_and_falls_back_to_color(tmp_path, monkeypatch):
+    from app.batch import batch_process
+    from app.presets import Preset
+
+    src = tmp_path / "in"
+    out = tmp_path / "out"
+    src.mkdir()
+    img = Image.new("RGBA", (16, 16), (255, 0, 0, 255))
+    img.putpixel((0, 0), (0, 0, 0, 0))
+    img.save(src / "cut.png")
+    p = Preset(name="bg", bg_mode="image", bg_color="#000000", gif_export=False)
+    results = batch_process(src, out, p, jobs=1)
+    ok = [r for r in results if r["status"] == "ok"]
+    assert ok and ok[0]["warning"].startswith("background image")
+    assert any(out.iterdir())

@@ -766,7 +766,10 @@ def render(img: Image.Image, **kwargs) -> Image.Image:
 
 def render_preset(img: Image.Image, preset, phase: int = 0, dpi: int = 300) -> Image.Image:
     """Shortcut: render_spec(img, RenderSpec.from_preset(preset, phase, dpi))."""
-    return render_spec(img, RenderSpec.from_preset(preset, phase=phase, dpi=dpi))
+    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi)
+    spec.bg_image = getattr(preset, "bg_image", None)
+    spec.bg_image_id = int(getattr(preset, "bg_image_id", 0) or 0)
+    return render_spec(img, spec)
 
 
 def meta_dict(

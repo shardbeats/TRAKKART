@@ -549,6 +549,7 @@ class _ParamsWin:
                 "sld_ink_cfl", "sld_glow", "sld_grain", "sld_grain_shadows",
                 "sld_detail", "sld_vig",
                 "sld_motion", "sld_mod_step", "sld_color_blend",
+                "sld_bg_angle", "sld_bg_scale",
                 "sld_duo_mid", "sld_split", "sld_fade",
                 "sld_dust", "sld_chroma", "sld_mosh", "sld_mosh_size",
                 "sld_jpeg", "sld_postblur", "sld_drift", "sld_drift_speed",
