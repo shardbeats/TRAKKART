@@ -222,6 +222,13 @@ NON_SIZE_FIELDS: frozenset[str] = frozenset({
     "duotone_light",    # duotone hex color
     "duotone_mid",      # duotone midpoint percent
     "color_blend",      # source-chroma tint percent (0-100)
+    "bg_mode",          # background mode name
+    "bg_color",         # background hex color
+    "bg_color_b",       # gradient end hex color
+    "bg_angle",         # linear gradient angle in degrees
+    "bg_scale",         # radial radius percent
+    "bg_image",         # session background image (runtime only)
+    "bg_image_id",      # background image revision counter
     "split_tone",       # split-tone amount percent
     "fade",             # fade amount percent
     "gradient_stops",   # gradient color-stop list

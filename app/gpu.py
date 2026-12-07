@@ -277,7 +277,7 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     from dataclasses import fields as _dc_fields
 
     from app.adjust import apply_adjust
-    from app.canvas import to_canvas
+    from app.compose import compose_canvas
     from app.drift import apply_drift_loop
     from app.grade import gradient_map
     from app.grade import posterize as _grade_posterize
@@ -297,13 +297,7 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     else:
         small, f = downscale_for_preview(img, max_side=max_side or PREVIEW_LONG_SIDE)
         k = compensate_preview_params(dict(kwargs), f)
-    canvas = to_canvas(small, ratio=str(k.get("ratio", "1:1")),
-                       mode=str(k.get("crop_mode", "cover")),
-                       fx=float(k.get("focus_x", 50.0)),
-                       fy=float(k.get("focus_y", 50.0)),
-                       zoom=float(k.get("crop_zoom", 1.0)),
-                       canvas_w=int(k.get("canvas_w", 0) or 0),
-                       canvas_h=int(k.get("canvas_h", 0) or 0))
+    canvas = compose_canvas(small, spec, getattr(spec, "bg_image", None))
     if str(k.get("drift_pattern", "off") or "off") != "off" \
             and float(k.get("drift_amount", 0.0) or 0.0) > 0:
         if k.get("drift_progress") is not None:

@@ -172,3 +172,43 @@ def test_resize_premultiplied_has_no_dark_halo():
     small = resize_premultiplied(img, (16, 16))
     edge = [small.getpixel((x, 8)) for x in range(6, 10)]
     assert all(p[3] < 250 or min(p[:3]) > 200 for p in edge)
+
+
+def test_bg_fields_reach_render_spec():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+
+    spec = RenderSpec.from_preset(Preset(name="s", bg_mode="linear", bg_color="#010203",
+                                         bg_color_b="#040506", bg_angle=45.0, bg_scale=75.0))
+    assert (spec.bg_mode, spec.bg_color, spec.bg_color_b, spec.bg_angle, spec.bg_scale) == (
+        "linear", "#010203", "#040506", 45.0, 75.0)
+    assert spec.bg_image is None and spec.bg_image_id == 0
+
+
+def test_bg_fields_are_base_and_non_size():
+    from app.pipeline import BASE_FIELDS
+    from app.services.render_service import NON_SIZE_FIELDS
+
+    for field in ("bg_mode", "bg_color", "bg_color_b", "bg_angle",
+                  "bg_scale", "bg_image", "bg_image_id"):
+        assert field in NON_SIZE_FIELDS
+    for field in ("bg_mode", "bg_color", "bg_color_b", "bg_angle",
+                  "bg_scale", "bg_image_id"):
+        assert field in BASE_FIELDS
+
+
+def test_background_metadata_roundtrip():
+    from app.presets import Preset, preset_from_metadata
+
+    p = Preset(name="m", bg_mode="radial", bg_color="#101010",
+               bg_color_b="#F0F0F0", bg_angle=12.5, bg_scale=80.0)
+    q = preset_from_metadata({"params": p.meta()})
+    assert (q.bg_mode, q.bg_color, q.bg_color_b, q.bg_angle, q.bg_scale) == (
+        "radial", "#101010", "#F0F0F0", 12.5, 80.0)
+
+
+def test_old_metadata_gets_bg_defaults():
+    from app.presets import preset_from_metadata
+
+    q = preset_from_metadata({"params": {"method": "bayer4", "palette": "SLIME"}})
+    assert q.bg_mode == "off" and q.bg_scale == 100.0

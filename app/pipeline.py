@@ -11,7 +11,6 @@ from PIL import Image
 import numpy as np
 
 from app.adjust import Adjust
-from app.canvas import to_canvas
 from app.dither import apply_method, predither_grain_active
 from app.fx import (
     apply_color_blend,
@@ -141,6 +140,13 @@ class RenderSpec:
     gradient_stops: list | None = None
     glow_threshold: int = 0
     color_blend: float = 0.0
+    bg_mode: str = "off"
+    bg_color: str = "#000000"
+    bg_color_b: str = "#FFFFFF"
+    bg_angle: float = 0.0
+    bg_scale: float = 100.0
+    bg_image: Image.Image | None = None
+    bg_image_id: int = 0
     halftone: int = 0
     halftone_shape: str = "dots"
     dust: float = 0.0
@@ -341,6 +347,11 @@ class RenderSpec:
             paste_blend=str(getattr(preset, "paste_blend", "overlay") or "overlay"),
             paste_seed=int(getattr(preset, "paste_seed", 0x9A57) or 0),
             color_blend=float(getattr(preset, "color_blend", 0.0) or 0.0),
+            bg_mode=str(getattr(preset, "bg_mode", "off") or "off"),
+            bg_color=str(getattr(preset, "bg_color", "#000000") or "#000000"),
+            bg_color_b=str(getattr(preset, "bg_color_b", "#FFFFFF") or "#FFFFFF"),
+            bg_angle=float(getattr(preset, "bg_angle", 0.0) or 0.0),
+            bg_scale=float(getattr(preset, "bg_scale", 100.0) or 100.0),
         )
 
     def as_kwargs(self) -> dict:
@@ -414,6 +425,13 @@ class RenderSpec:
                 "gradient_map": [list(s) for s in (getattr(self, "gradient_stops", None) or [])],
                 "glow_threshold": int(getattr(self, "glow_threshold", 0) or 0),
                 "color_blend": float(getattr(self, "color_blend", 0.0) or 0.0),
+            },
+            "background": {
+                "mode": str(getattr(self, "bg_mode", "off") or "off"),
+                "color": str(getattr(self, "bg_color", "#000000") or "#000000"),
+                "color_b": str(getattr(self, "bg_color_b", "#FFFFFF") or "#FFFFFF"),
+                "angle": float(getattr(self, "bg_angle", 0.0) or 0.0),
+                "scale": float(getattr(self, "bg_scale", 100.0) or 100.0),
             },
             "texture": {
                 "halftone": int(getattr(self, "halftone", 0) or 0),
@@ -518,6 +536,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
     "pre_blur", "pre_sharpen", "pre_hue", "pre_denoise", "pre_smooth",
     "duotone_dark", "duotone_light", "duotone_mid", "posterize", "color_blend",
+    "bg_mode", "bg_color", "bg_color_b", "bg_angle", "bg_scale", "bg_image_id",
     "palette_name", "custom_palette", "palette_depth",
     "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
     "pixel_size", "adjust", "phase", "motif", "ascii", "stencil", "riso", "warp", "replace_color",
@@ -546,8 +565,9 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     era la primera mitad de `render_spec`, sin cambios de lógica.
     """
     s = spec
-    canvas = to_canvas(img, ratio=s.ratio, mode=s.crop_mode, fx=s.focus_x, fy=s.focus_y,
-                       zoom=s.crop_zoom, canvas_w=s.canvas_w, canvas_h=s.canvas_h)
+    from app.compose import compose_canvas
+
+    canvas = compose_canvas(img, s, getattr(s, "bg_image", None))
     if str(getattr(s, "drift_pattern", "off") or "off") != "off" \
             and float(getattr(s, "drift_amount", 0.0) or 0.0) > 0:
         from app.drift import apply_drift_loop
@@ -802,6 +822,11 @@ def meta_dict(
     stencil: dict | None = None,
     riso: dict | None = None,
     warp: dict | None = None,
+    bg_mode: str = "off",
+    bg_color: str = "#000000",
+    bg_color_b: str = "#FFFFFF",
+    bg_angle: float = 0.0,
+    bg_scale: float = 100.0,
 ) -> dict:
     """Compat (positional signature intact for tests): spec + gif/vector extras."""
     spec = RenderSpec(
@@ -822,6 +847,8 @@ def meta_dict(
         phase=phase, ascii=ascii, glitch_chroma=glitch_chroma,
         glitch_slice_bands=glitch_slice_bands, glitch_slice_max=glitch_slice_max,
         color_blend=color_blend,
+        bg_mode=bg_mode, bg_color=bg_color, bg_color_b=bg_color_b,
+        bg_angle=bg_angle, bg_scale=bg_scale,
     )
     m = spec.meta()
     m["gif"] = {"export": bool(gif_export), "frames": int(gif_frames),

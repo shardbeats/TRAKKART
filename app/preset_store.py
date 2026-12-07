@@ -234,6 +234,7 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
     gif = _get(params, "gif", {}) or {}
     export = _get(params, "export", {}) or _get(data, "export", {}) or {}
     grade = _get(params, "grade", {}) or {}
+    background = _get(params, "background", {}) or {}
     texture = _get(params, "texture", {}) or {}
     fx = _get(params, "fx", {}) or {}
     dissolve = _get(params, "dissolve", {}) or {}
@@ -345,6 +346,11 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
         "gif_pingpong": bool(_get(gif, "pingpong", False)),
         "mod_step": _get(gif, "mod_step", 6.0),
         "motion_amount": _get(gif, "motion_amount", 1.0),
+        "bg_mode": str(_get(background, "mode", "off") or "off"),
+        "bg_color": str(_get(background, "color", "#000000") or "#000000"),
+        "bg_color_b": str(_get(background, "color_b", "#FFFFFF") or "#FFFFFF"),
+        "bg_angle": float(_get(background, "angle", 0.0) or 0.0),
+        "bg_scale": float(_get(background, "scale", 100.0) or 100.0),
         "dissolve_amount": _get(dissolve, "amount", 1.0),
         "dissolve_seed": _get(dissolve, "seed", 53596),
         "dissolve_mode": str(_get(dissolve, "mode", "wind") or "wind"),
