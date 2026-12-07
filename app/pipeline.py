@@ -14,6 +14,7 @@ from app.adjust import Adjust
 from app.canvas import to_canvas
 from app.dither import apply_method, predither_grain_active
 from app.fx import (
+    apply_color_blend,
     apply_pre,
     normalize_custom_palette,
     replace_white,
@@ -139,6 +140,7 @@ class RenderSpec:
     fade: float = 0.0
     gradient_stops: list | None = None
     glow_threshold: int = 0
+    color_blend: float = 0.0
     halftone: int = 0
     halftone_shape: str = "dots"
     dust: float = 0.0
@@ -338,6 +340,7 @@ class RenderSpec:
             paste_opacity=float(getattr(preset, "paste_opacity", 0.0) or 0.0),
             paste_blend=str(getattr(preset, "paste_blend", "overlay") or "overlay"),
             paste_seed=int(getattr(preset, "paste_seed", 0x9A57) or 0),
+            color_blend=float(getattr(preset, "color_blend", 0.0) or 0.0),
         )
 
     def as_kwargs(self) -> dict:
@@ -513,7 +516,7 @@ BASE_FIELDS: tuple[str, ...] = (
     "pre_warp_twist", "warp_seed", "twist_seed",
     "liquid_method", "liquid_env", "liquid_progress", "mix_seed",
     "pre_blur", "pre_sharpen", "pre_hue", "pre_denoise", "pre_smooth",
-    "duotone_dark", "duotone_light", "duotone_mid", "posterize",
+    "duotone_dark", "duotone_light", "duotone_mid", "posterize", "color_blend",
     "palette_name", "custom_palette", "palette_depth",
     "method", "threshold", "serpentine", "linear_light", "rosette", "cmyk_lpi", "dpi",
     "pixel_size", "adjust", "phase", "motif", "ascii", "stencil", "riso", "warp", "replace_color",
@@ -710,6 +713,8 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     )
     if s.replace_color:
         dithered = replace_white(dithered, color=s.replace_color)
+    if float(getattr(s, "color_blend", 0.0) or 0.0) > 0:
+        dithered = apply_color_blend(dithered, canvas, float(s.color_blend))
     return dithered
 
 

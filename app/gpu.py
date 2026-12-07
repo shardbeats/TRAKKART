@@ -120,6 +120,8 @@ def supports(p) -> bool:
         return False  # liquids run pre-dither on CPU; preview falls back
     if str(_get(p, "liquid_method", "water") or "water") != "water":
         return False  # Water+Oil relief is CPU-only too
+    if float(_get(p, "color_blend", 0.0) or 0.0) > 0:
+        return False  # Color blend is CPU-only (preview parity)
     return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
 
 

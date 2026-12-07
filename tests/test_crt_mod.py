@@ -6,8 +6,11 @@ import numpy as np
 from PIL import Image
 
 from app.anim.frames import GIF_MODE_INFO, mod_threshold
+from app.fx import apply_color_blend
 from app.gif import GIF_MODES, gif_frames, mode_desc, mode_label
+from app.pipeline import BASE_FIELDS, RenderSpec, render
 from app.presets import Preset
+from app.services.render_service import NON_SIZE_FIELDS
 
 
 def test_new_fields_roundtrip_through_dict():
@@ -108,3 +111,57 @@ MOD_GOLDEN = "ca7f1a6dbb939a4a7f1992cdf4abb4e9d845195dcb20b9ff40da3259da05fa49"
 def test_mod_golden_small():
     frames = gif_frames(_img(), _preset(), frames=3, mode="mod")
     assert _hashes(frames)[0] == MOD_GOLDEN
+
+
+def _luma(arr: np.ndarray) -> np.ndarray:
+    a = arr.astype(np.float32)
+    return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
+
+
+def test_color_blend_zero_is_identity():
+    base = _img()
+    src = Image.new("RGB", base.size, (255, 0, 0))
+    assert apply_color_blend(base, src, 0.0) is base
+    assert render(base, method="bayer4", palette_name="SLIME", color_blend=0.0).tobytes() == \
+        render(base, method="bayer4", palette_name="SLIME").tobytes()
+
+
+def test_color_blend_preserves_luma():
+    # Mid gray base + source whose offsets stay inside 0-255 (no clip):
+    # the Rec.601 luma of the output must equal the base luma.
+    base = Image.new("RGB", (32, 32), (100, 100, 100))
+    src = Image.new("RGB", (32, 32), (180, 20, 60))
+    out = apply_color_blend(base, src, 100.0)
+    assert np.max(np.abs(_luma(np.asarray(out)) - _luma(np.asarray(base)))) <= 1.0
+
+
+def test_color_blend_gray_source_keeps_gray_base():
+    base = Image.new("RGB", (32, 32), (128, 128, 128))
+    src = Image.new("RGB", (32, 32), (90, 90, 90))
+    out = apply_color_blend(base, src, 100.0)
+    assert np.asarray(out).tolist() == np.asarray(base).tolist()
+
+
+def test_color_blend_half_mixes_exactly():
+    base = Image.new("RGB", (1, 1), (100, 150, 200))
+    src = Image.new("RGB", (1, 1), (255, 0, 0))
+    out = np.asarray(apply_color_blend(base, src, 50.0)).astype(int)[0, 0]
+    yb = 0.299 * 100 + 0.587 * 150 + 0.114 * 200
+    ys = 0.299 * 255
+    tinted = np.clip(np.array([yb, yb, yb]) + np.array([255 - ys, -ys, -ys]), 0, 255)
+    expected = np.clip(np.array([100, 150, 200]) * 0.5 + tinted * 0.5, 0, 255)
+    assert np.max(np.abs(out - expected)) <= 1.5
+
+
+def test_color_blend_accepts_l_and_mismatched_source():
+    base = _img(32)
+    src = Image.new("L", (16, 16), 128)
+    out = apply_color_blend(base, src, 100.0)
+    assert out.size == base.size and out.mode == "RGB"
+
+
+def test_color_blend_plumbing():
+    assert "color_blend" in BASE_FIELDS
+    assert "color_blend" in NON_SIZE_FIELDS
+    spec = RenderSpec.from_preset(Preset(name="x", color_blend=25.0))
+    assert spec.color_blend == 25.0

@@ -231,6 +231,32 @@ def replace_white(img: Image.Image, color: str = "") -> Image.Image:
     return Image.fromarray(out)
 
 
+def apply_color_blend(base: Image.Image, source: Image.Image,
+                      opacity: float) -> Image.Image:
+    """Photoshop Color blend: source chroma + base (dither) luma.
+
+    Rec.601 luma, float32 numpy. opacity is 0-100; 0 returns `base`
+    untouched (fast path, no numpy). `source` is converted to RGB and
+    resized only when its size differs.
+    """
+    try:
+        op = max(0.0, min(100.0, float(opacity))) / 100.0
+    except (TypeError, ValueError):
+        return base
+    if op <= 0.0:
+        return base
+    b = np.asarray(base.convert("RGB"), dtype=np.float32)
+    s = source.convert("RGB")
+    if s.size != base.size:
+        s = s.resize(base.size, Image.BILINEAR)
+    s = np.asarray(s, dtype=np.float32)
+    yb = b[..., 0] * 0.299 + b[..., 1] * 0.587 + b[..., 2] * 0.114
+    ys = s[..., 0] * 0.299 + s[..., 1] * 0.587 + s[..., 2] * 0.114
+    tinted = np.clip(yb[..., None] + (s - ys[..., None]), 0.0, 255.0)
+    out = b * (1.0 - op) + tinted * op
+    return Image.fromarray(np.rint(np.clip(out, 0.0, 255.0)).astype(np.uint8))
+
+
 def normalize_custom_palette(raw: list | None) -> list[tuple[int, int, int]] | None:
     """Validate custom palette [[r,g,b],...] (2-16 colors) or return None."""
     if not raw:
