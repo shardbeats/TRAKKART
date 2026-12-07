@@ -39,7 +39,9 @@ def save_project(path: str | Path, *, src: Image.Image,
                  preset_dict: dict, preset_name: str = "",
                  src_name: str = "", envelopes: dict | None = None,
                  morph: list | None = None,
-                 clip_ref: dict | None = None) -> Path:
+                 clip_ref: dict | None = None,
+                 background: Image.Image | None = None,
+                 background_name: str = "") -> Path:
     """Write a `.trakk` bundle. Returns the path. Raises on I/O errors."""
     out = Path(path)
     if out.suffix.lower() != ".trakk":
@@ -64,6 +66,8 @@ def save_project(path: str | Path, *, src: Image.Image,
         "envelopes": dict(envelopes or {}),
         "morph": meta,
         "clip": dict(clip_ref) if clip_ref else None,
+        "background": ({"file": "background.png", "name": str(background_name or "")}
+                       if background is not None else None),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -78,6 +82,10 @@ def save_project(path: str | Path, *, src: Image.Image,
             mb = io.BytesIO()
             img.save(mb, format="PNG")
             z.writestr(f"morph_{i}.png", mb.getvalue())
+        if background is not None:
+            bb = io.BytesIO()
+            background.convert("RGB").save(bb, format="PNG")
+            z.writestr("background.png", bb.getvalue())
     return out
 
 
@@ -101,8 +109,10 @@ def load_project(path: str | Path) -> dict:
                 f"(format={doc.get('format') if isinstance(doc, dict) else '?'}, "
                 f"want {FORMAT_VERSION})")
         warnings: list[str] = []
+        from app.services.image_io import decode_keep_alpha
+
         try:
-            src = Image.open(io.BytesIO(zf.read(SOURCE_PNG))).convert("RGB")
+            src = decode_keep_alpha(io.BytesIO(zf.read(SOURCE_PNG)))
             src.load()
         except KeyError as e:
             raise ValueError(f"{src_path} has no {SOURCE_PNG}") from e
@@ -127,6 +137,20 @@ def load_project(path: str | Path) -> dict:
         if clip_ref is not None and not isinstance(clip_ref, dict):
             warnings.append("clip ref malformed: dropped")
             clip_ref = None
+        bg_img = None
+        bg_name = ""
+        bg_ref = doc.get("background")
+        if isinstance(bg_ref, dict) and bg_ref.get("file"):
+            fname = str(bg_ref.get("file"))
+            bg_name = str(bg_ref.get("name") or "")
+            try:
+                bg_img = decode_keep_alpha(io.BytesIO(zf.read(fname))).convert("RGB")
+                bg_img.load()
+            except (KeyError, OSError, ValueError):
+                warnings.append(f"background '{bg_name or fname}' missing: skipped")
+                bg_img = None
+        elif bg_ref is not None:
+            warnings.append("background ref malformed: dropped")
     return {
         "src": src,
         "preset_dict": dict(doc.get("preset") or {}),
@@ -135,6 +159,8 @@ def load_project(path: str | Path) -> dict:
         "envelopes": dict(doc.get("envelopes") or {}),
         "morph": morph,
         "clip_ref": clip_ref,
+        "bg_img": bg_img,
+        "bg_name": bg_name,
         "warnings": warnings,
         "app_version": str(doc.get("app") or "?"),
     }

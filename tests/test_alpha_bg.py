@@ -253,3 +253,62 @@ def test_preview_downscale_keeps_alpha():
             img.putpixel((x, y), (255, 255, 255, 0))
     small, f = downscale_for_preview(img, max_side=64)
     assert small.mode == "RGBA" and small.size == (64, 32)
+
+
+def _trakk_args(**kw):
+    base = dict(src=Image.new("RGB", (8, 8), (1, 2, 3)), preset_dict={},
+                preset_name="p", src_name="s")
+    base.update(kw)
+    return base
+
+
+def test_project_roundtrip_keeps_background(tmp_path):
+    from app import trakk
+
+    p = trakk.save_project(tmp_path / "b.trakk", background=Image.new("RGB", (6, 6), (9, 8, 7)),
+                           background_name="room.png", **_trakk_args())
+    back = trakk.load_project(p)
+    assert back["bg_name"] == "room.png"
+    assert back["bg_img"].getpixel((0, 0)) == (9, 8, 7)
+    assert not back["warnings"]
+
+
+def test_project_roundtrip_keeps_source_alpha(tmp_path):
+    from app import trakk
+
+    src = Image.new("RGBA", (8, 8), (1, 2, 3, 255))
+    src.putpixel((0, 0), (0, 0, 0, 0))
+    p = trakk.save_project(tmp_path / "a.trakk", **_trakk_args(src=src))
+    back = trakk.load_project(p)
+    assert back["src"].mode == "RGBA"
+    assert back["src"].getpixel((0, 0))[3] == 0
+
+
+def test_old_project_without_background_loads(tmp_path):
+    from app import trakk
+
+    p = trakk.save_project(tmp_path / "old.trakk", **_trakk_args())
+    back = trakk.load_project(p)
+    assert back["bg_img"] is None and back["bg_name"] == ""
+    assert not back["warnings"]
+
+
+def test_project_missing_background_file_warns(tmp_path):
+    import json
+    import zipfile
+
+    from app import trakk
+
+    p = trakk.save_project(tmp_path / "m.trakk", **_trakk_args())
+    with zipfile.ZipFile(p) as z:
+        doc = json.loads(z.read(trakk.PROJECT_JSON))
+        files = {n: z.read(n) for n in z.namelist()}
+    doc["background"] = {"file": "background.png", "name": "gone.png"}
+    with zipfile.ZipFile(p, "w") as z:
+        for name, data in files.items():
+            if name != trakk.PROJECT_JSON:
+                z.writestr(name, data)
+        z.writestr(trakk.PROJECT_JSON, json.dumps(doc))
+    back = trakk.load_project(p)
+    assert back["bg_img"] is None
+    assert any("background" in w.lower() for w in back["warnings"])

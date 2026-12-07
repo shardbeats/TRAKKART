@@ -265,7 +265,9 @@ def _project_snapshot(win) -> dict:
         envelopes=_env.read_envelopes(win),
         morph=[{k: m.get(k) for k in ("img", "name", "fx", "fy", "zoom", "repeat")}
                for m in (getattr(win, "morph_list", []) or [])],
-        clip_ref=_clip_ref_for_save(win))
+        clip_ref=_clip_ref_for_save(win),
+        background=getattr(win, "bg_img", None),
+        background_name=getattr(win, "bg_name", ""))
 
 
 def apply_project_dict(win, back: dict) -> list[str]:
@@ -283,6 +285,9 @@ def apply_project_dict(win, back: dict) -> list[str]:
         win._recipe_undo.clear()
         win.src = back["src"]
         win.src_name = back["src_name"]
+        win.bg_img = back.get("bg_img")
+        win.bg_name = back.get("bg_name", "")
+        win.bg_seq = int(getattr(win, "bg_seq", 0) or 0) + 1
         win._apply_preset_obj(Preset.from_dict(back["preset_dict"]),
                               name=back["preset_name"] or None)
         _write_envelopes(win, back["envelopes"])
