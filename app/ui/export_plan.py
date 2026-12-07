@@ -200,9 +200,9 @@ def _is_checked(dlg, name: str) -> bool:
 def _list_budget_note(n_frames: int, w: int, h: int) -> str:
     """Warn up front when GIF/WebP/APNG can't build their frame list.
 
-    The MP4 streams on its own, so this never blocks the export: it only
-    says what the list formats will do after the (possibly long) stream,
-    instead of failing at the very end.
+    The MP4 streams on its own and the export skips those formats, so
+    this never blocks the export: it says what will be omitted before the
+    (possibly long) render starts, instead of failing at the very end.
     """
     try:
         from app.gif import GIF_LIST_MAX, MAX_GIF_PIXELS
@@ -213,13 +213,13 @@ def _list_budget_note(n_frames: int, w: int, h: int) -> str:
         return ""
     if n > int(GIF_LIST_MAX):
         return (f"⚠ List formats: {n}f > {GIF_LIST_MAX}f max — "
-                "GIF/WebP/APNG will fail; MP4 still exports.")
+                "GIF/WebP/APNG will be skipped; MP4 still exports.")
     total = n * w * h
     if total > int(MAX_GIF_PIXELS):
         gb = total * 4 / 1_000_000_000
         return (f"⚠ List formats: ~{gb:.1f}GB for {n}f at {w}×{h} "
                 f"(budget {MAX_GIF_PIXELS // 1_000_000}MP) — "
-                "GIF/WebP/APNG will fail; MP4 still exports.")
+                "GIF/WebP/APNG will be skipped; MP4 still exports.")
     return ""
 
 

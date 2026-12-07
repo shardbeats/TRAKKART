@@ -74,10 +74,10 @@ class ExportWorker(WorkerBase):
 
     Snapshots (src copy, preset, morph_src copies) are taken by the
     caller; the worker never touches live widgets. Emits paths dict
-    on success (skipped included as empty paths + skipped flag).
+    on success plus the skipped-key list (budget/exists).
     """
 
-    finished_ok = Signal(object, object)  # paths dict, skipped flag
+    finished_ok = Signal(object, object)  # paths dict, skipped keys
     error = Signal(str)
     progress = Signal(str, int, int)  # stage ("still"/"video"), done, total
 
@@ -153,7 +153,7 @@ class ExportWorker(WorkerBase):
             sp404=self.sp404, envelopes=self.envelopes,
             progress=_progress,
         )
-        self.finished_ok.emit(dict(paths), bool(skipped))
+        self.finished_ok.emit(dict(paths), list(skipped))
 
     def _report_error(self, exc: Exception) -> None:
         from app.log import report_error

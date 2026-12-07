@@ -93,17 +93,52 @@ def resolve_collision(win, out_dir, options, want_mp4: bool = False,
     return None
 
 
-def show_exported(win, out_dir, names: list[str]) -> None:
+_SKIP_LABELS = {
+    "image": "image", "thumb_1080p": "1080p thumb", "vector": "SVG",
+    "anim": "GIF", "webp": "WebP", "apng": "APNG", "video": "MP4",
+    "tiff": "TIFF", "sp404": "SP-404",
+}
+
+
+def skipped_note(skipped) -> str:
+    """Human names of the outputs the export did not write ('' if none).
+
+    `skipped` is `export_full`'s key list ("anim", "webp", ...). The old
+    bool is tolerated (it only reaches here on the exists/skip path).
+    """
+    if not skipped:
+        return ""
+    if not isinstance(skipped, (list, tuple, set)):
+        return "some outputs"
+    labels: list[str] = []
+    for key in skipped:
+        k = str(key)
+        if k.startswith("social_"):
+            label = "social " + k.split("_", 1)[1]
+        elif k.startswith("sep_"):
+            label = "separation " + k.split("_", 1)[1]
+        else:
+            label = _SKIP_LABELS.get(k, k)
+        if label not in labels:
+            labels.append(label)
+    return ", ".join(labels)
+
+
+def show_exported(win, out_dir, names: list[str], note: str = "") -> None:
     """Exported dialog with a 'Show in folder' action (module-level for tests).
 
-    Tests stub this (like QMessageBox.information) so no modal ever blocks CI.
+    `note` names the parts skipped (budget/exists) so the result is honest
+    without a second modal. Tests stub this like QMessageBox.information.
     """
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
     from PySide6.QtWidgets import QMessageBox
 
+    text = "Exported:\n" + "\n".join(names)
+    if note:
+        text += f"\n\nSkipped: {note}"
     msg = QMessageBox(QMessageBox.Icon.Information, "TRAKKART",
-                      "Exported:\n" + "\n".join(names),
+                      text,
                       QMessageBox.StandardButton.Close, win)
     show_btn = msg.addButton("Show in folder", QMessageBox.ButtonRole.ActionRole)
     msg.exec()
@@ -187,7 +222,7 @@ def _reset_export_progress(win) -> None:
         pass
 
 
-def on_export_done(win, paths: dict, skipped: bool, base: str, out_dir) -> None:
+def on_export_done(win, paths: dict, skipped, base: str, out_dir) -> None:
     """Export worker success slot (GUI thread): dialogs + status + cleanup."""
     from pathlib import Path
 
@@ -206,8 +241,11 @@ def on_export_done(win, paths: dict, skipped: bool, base: str, out_dir) -> None:
             f"Skipped: {base} already exists (policy: skip).")
         win._status(f"Export skipped (exists): {base}")
         return
-    _ef.show_exported(win, Path(out_dir).resolve(), [p.name for p in paths.values()])
-    win._status(f"Exported to {Path(out_dir).resolve()}")
+    note = skipped_note(skipped)
+    _ef.show_exported(win, Path(out_dir).resolve(),
+                      [p.name for p in paths.values()], note)
+    tail = f" (skipped: {note})" if note else ""
+    win._status(f"Exported to {Path(out_dir).resolve()}{tail}")
 
 
 def on_export_error(win, msg: str) -> None:

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from PIL import Image
 
 from app.exporter import ExportOptions, ExportSelection, export_with_options
+from app.export_estimate import _main_dims
 from app.services.render_service import render_full
 
 if TYPE_CHECKING:
@@ -25,6 +26,57 @@ def _morph_chain_for_export(morph_src) -> list:
     if isinstance(morph_src, list):
         return [m for m in morph_src if m is not None]
     return [morph_src]
+
+
+def _list_budget_over(preset, size, size_eff: int, n_req: int, fps: int,
+                      pingpong: bool, mode: str, morph_src=None) -> bool:
+    """True when GIF/WebP/APNG cannot build their frame list in RAM.
+
+    The writer fits the list to the document dims before saving
+    (`_fit_anim_to_doc`), so an upscaled list is the real peak: the
+    estimate must use those dims, never only the size the frames happen
+    to render at (a small source used to pass the engine guard and then
+    blow up at save time). Checked before `gif_frames` allocates
+    anything, so an over-budget export can skip the list formats and
+    still ship the still + MP4 instead of failing with E0001 after the
+    whole render.
+    """
+    from app.gif import (GIF_LIST_MAX, GIF_MIN_FRAMES, MAX_GIF_PIXELS,
+                         MAX_TOTAL_FRAMES, plan_dissolve)
+
+    doc_size = int(size if size is not None else getattr(preset, "export_size", 3000))
+    try:
+        dw, dh = _main_dims(preset.meta(), doc_size)
+    except Exception:  # noqa: BLE001
+        dw = dh = max(1, int(size_eff))
+    scale = int(size_eff) / max(1, max(dw, dh))
+    lw = max(int(dw), max(1, round(dw * scale)))
+    lh = max(int(dh), max(1, round(dh * scale)))
+    try:
+        fps_v = max(1, int(fps))
+    except (TypeError, ValueError):
+        fps_v = 8
+    mode_v = str(mode or "both")
+    if mode_v in ("dissolve", "morph"):
+        chain = _morph_chain_for_export(morph_src)
+        segs = max(1, len(chain)) if chain else 1
+        loop = bool(getattr(preset, "dissolve_loop", False)) if (
+            mode_v == "morph" and chain) else False
+        plan = plan_dissolve(
+            int(n_req), segs, fps_v,
+            float(getattr(preset, "dissolve_hold", 0.0) or 0.0),
+            None, cap=MAX_TOTAL_FRAMES, loop=loop)
+        n = int(plan["total"])
+    else:
+        if int(n_req) > int(GIF_LIST_MAX):
+            return True
+        n = max(GIF_MIN_FRAMES, min(int(GIF_LIST_MAX), int(n_req)))
+        hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
+        if hold_s > 0.0:
+            n += min(int(round(hold_s * fps_v)), max(0, int(GIF_LIST_MAX) - n))
+    if bool(pingpong) and n > 2:
+        n = n * 2 - 2  # ping-pong transient peak (mirror of gif_frames)
+    return n * lw * lh > int(MAX_GIF_PIXELS)
 
 
 def export_full(
@@ -79,6 +131,9 @@ def export_full(
     APNG is written as `{base}_anim.png` with the same frames (full
     color like WebP, heavier on dither noise; first frame doubles as
     the still for viewers without APNG). Dialog-only like MP4/WebP.
+    GIF/WebP/APNG share one frame list at document size; when it would
+    exceed the RAM budget (count or pixels) those formats are skipped
+    and reported in `skipped` — the still and the MP4 still ship.
     TIFF is written as an extra `{base}.tif` (full-doc RGB, LZW + DPI
     tags) for stores/print. Dialog-only like MP4/WebP.
     Social pack writes `{base}_social_{yt,916,11}` (1280x720 + 1080x1920
@@ -128,6 +183,7 @@ def export_full(
     mp4_stream_info: dict | None = None
     mp4_plain_stream = False
     gif_over = False
+    list_skipped: list[str] = []
     mp4_size_eff = str(mp4_size) if mp4_size not in (None, "") else "1080p"
     # Target MP4 dims are resolved before the frames: the plain stream
     # renders at its output size (see `mp4_side`), not at the doc.
@@ -151,19 +207,29 @@ def export_full(
         from app.gif import GIF_LIST_MAX, MAX_GIF_PIXELS
         from app.gif import gif_frames as _gif_frames  # alias: no shadowing of the parameter
 
-        # Independence: the MP4 never depends on the GIF list. Over the
-        # GIF list cap (count or RAM budget) the MP4 streams its frames
-        # while list formats fail honest below — neither blocks the other.
-        # (SP-404 never needs the list: it frames `res`.)
+        # Over the list budget (count or RAM) the GIF/WebP/APNG list is
+        # impossible: skip those formats before allocating it. The still
+        # and the MP4 keep their own routes (the MP4 streams), instead of
+        # rendering everything and failing at save time with E0001.
+        if (want_gif or want_webp or want_apng) and _list_budget_over(
+                preset, size, size_eff, n_req, fps, pp_eff, mode_eff, morph_src):
+            list_skipped = [k for k, on in (("anim", want_gif),
+                                            ("webp", want_webp),
+                                            ("apng", want_apng)) if on]
+            want_gif = want_webp = want_apng = False
+            list_formats = False
+            list_side = mp4_side
+
         mp4_only = bool(want_mp4) and not (want_gif or want_webp or want_apng or want_sp404)
         plain_over = str(mode_eff) not in ("dissolve", "morph") and (
             int(n_req) > int(GIF_LIST_MAX)
+            or bool(list_skipped)
             or (mp4_only and int(n_req) * int(size_eff) * int(size_eff) > int(MAX_GIF_PIXELS)))
         if plain_over:
             mp4_plain_stream = bool(want_mp4)
             gif_over = bool(want_gif or want_webp or want_apng)
             frames = None
-        elif want_gif or want_webp or want_apng or want_mp4:
+        elif (want_gif or want_webp or want_apng or want_mp4) and not list_skipped:
             # GIF (and short MP4s) keep the capped list path (<=GIF_LIST_MAX,
             # ping-pong intact). Long particle MP4s stream below without it.
             frames = _gif_frames(
@@ -188,7 +254,7 @@ def export_full(
             # Hold-manda: no Length target (derived total = trans + holds).
             plan_mp4 = plan_dissolve(n_req, segs, int(fps), hold,
                                      None, cap=MAX_MP4_FRAMES, loop=loop_eff)
-            if int(plan_mp4["total"]) > int(MAX_TOTAL_FRAMES):
+            if int(plan_mp4["total"]) > int(MAX_TOTAL_FRAMES) or list_skipped:
                 # Long clip: GIF keeps its capped list; MP4 streams the full
                 # clip forward-only (ping-pong a 3600f list = 7k frames in
                 # RAM, so it is intentionally off here).
@@ -216,6 +282,8 @@ def export_full(
         res, out_dir, options, meta=preset.meta(),
         vector_svg=svg, gif_frames=frames if want_gif else None, gif_fps=fps,
     )
+    if list_skipped:
+        skipped = [*list_skipped, *skipped]
     if want_mp4 and (frames or mp4_stream_info or mp4_plain_stream):
         from app.exporter import MP4_SUFFIX, mp4_name as _mp4_name
 

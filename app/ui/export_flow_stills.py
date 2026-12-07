@@ -52,6 +52,7 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
 
     from app.services.export_service import export_full
     from app.ui import export_flow as _ef
+    from app.ui.export_flow_done import skipped_note
     from app.video_io import VideoBackendMissing
 
     preset = win.current_params()
@@ -104,9 +105,11 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
             f"Skipped: {base} already exists (policy: skip).")
         win._status(f"Export skipped (exists): {base}")
         return
+    note = skipped_note(skipped)
     _ef.show_exported(win, Path(out_dir).resolve(),
-                      [p.name for p in paths.values()] + list(clip_names))
-    win._status(f"Exported to {Path(out_dir).resolve()}")
+                      [p.name for p in paths.values()] + list(clip_names), note)
+    tail = f" (skipped: {note})" if note else ""
+    win._status(f"Exported to {Path(out_dir).resolve()}{tail}")
 
 
 def _on_export_progress(win, stage: str, done: int, total: int) -> None:

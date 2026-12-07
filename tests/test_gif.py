@@ -125,8 +125,8 @@ def test_iter_plain_stream_keeps_hold_over_gif_cap():
     assert len(got) > 901
 
 
-def test_combined_gif_mp4_over_cap_streams_mp4_and_fails_gif(tmp_path):
-    # Independencia real: el MP4 sale streameado y el GIF falla honesto.
+def test_combined_gif_mp4_over_cap_skips_gif_and_streams_mp4(tmp_path):
+    # Independencia real: el MP4 sale streameado y el GIF se omite (no error).
     import pytest
     from app.video_io import has_video
 
@@ -143,11 +143,58 @@ def test_combined_gif_mp4_over_cap_streams_mp4_and_fails_gif(tmp_path):
                     gif_export=True, gif_frames=6, ratio="1:1", export_size=64)
     sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
                           anim=True, metadata=False)
-    with pytest.raises(ValueError, match="[Gg][Ii][Ff]"):
-        export_full(src, preset, tmp_path / "o3", base="cmb",
-                    selection=sel, mp4=True, gif_frames=1200,
-                    gif_mode="both", gif_size=64, mp4_size="Canvas")
-    assert (tmp_path / "o3" / "cmb_vid.mp4").is_file()
+    paths, skipped = export_full(src, preset, tmp_path / "o3", base="cmb",
+                                 selection=sel, mp4=True, gif_frames=1200,
+                                 gif_mode="both", gif_size=64, mp4_size="Canvas")
+    assert "anim" in skipped and "video" in paths
+    assert paths["video"].is_file()
+
+
+def test_list_ram_budget_skips_lists_keeps_mp4(monkeypatch, tmp_path):
+    # E0001: 526f a 3000² piden ~19GB. Se omiten GIF/WebP/APNG antes de
+    # construir la lista (el estirado a dims de documento es el pico real)
+    # y el MP4 sigue saliendo por streaming, sin MemoryError.
+    from PIL import Image
+
+    from app.exporter import ExportSelection
+    from app.presets import Preset
+    from app.services import export_service as es
+
+    monkeypatch.setattr("app.gif.MAX_GIF_PIXELS", 1000)
+    monkeypatch.setattr(
+        "app.gif.gif_frames",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("list built")))
+
+    captured = {}
+
+    def fake_export(img, out_dir, options, **kw):
+        captured.update(kw)
+        assert kw.get("gif_frames") is None
+        return {}, []
+
+    def fake_write(it, path, fps=24, quality=8):
+        written["n"] = sum(1 for _ in it)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"mp4")
+        return path, written["n"]
+
+    written = {}
+    monkeypatch.setattr(es, "render_full",
+                        lambda src, preset, dpi=300: Image.new("RGB", (64, 64)))
+    monkeypatch.setattr(es, "export_with_options", fake_export)
+    monkeypatch.setattr("app.video_io.write_mp4_iter", fake_write)
+
+    preset = Preset(name="t", method="bayer4", palette="SLIME",
+                    ratio="1:1", export_size=64, liquid_hold=0.0)
+    sel = ExportSelection(image=False, thumb_1080p=False, vector=False,
+                          anim=True, metadata=False)
+    paths, skipped = es.export_full(
+        Image.new("RGB", (64, 64)), preset, tmp_path / "ram", base="ram",
+        selection=sel, mp4=True, gif_frames=6, gif_mode="both",
+        gif_size=64, mp4_size="Canvas", webp=True, apng=True)
+    assert set(skipped) == {"anim", "webp", "apng"}
+    assert paths["video"].is_file() and written["n"] == 6
+    assert captured.get("gif_frames") is None
 
 
 def test_pingpong_guard_counts_doubled_total(monkeypatch):
@@ -805,14 +852,14 @@ def test_export_progress_reports_still_and_video(monkeypatch, tmp_path):
 
 def test_list_budget_note_flags_count_and_ram():
     # The dialog warns before the render: GIF/WebP/APNG build one list at
-    # document size, so over the count/RAM budget they fail honest while
+    # document size, so over the count/RAM budget they are skipped while
     # the MP4 still streams. The note must say so up front.
     from app.ui.export_plan import _list_budget_note
 
     count_note = _list_budget_note(1200, 3000, 3000)
-    assert "1200f" in count_note and "will fail" in count_note
+    assert "1200f" in count_note and "will be skipped" in count_note
     ram_note = _list_budget_note(500, 3000, 3000)
-    assert "List formats" in ram_note and "GB" in ram_note and "will fail" in ram_note
+    assert "List formats" in ram_note and "GB" in ram_note and "will be skipped" in ram_note
     assert _list_budget_note(120, 1080, 1080) == ""
 
 
@@ -828,6 +875,6 @@ def test_export_dialog_warns_list_budget_before_render(qt_app, tmp_path):
         dlg.chk_anim.setChecked(True)
         dlg._refresh_plan()
         text = dlg.lbl_exists.text()
-        assert "will fail" in text and "MP4 still exports" in text
+        assert "will be skipped" in text and "MP4 still exports" in text
     finally:
         close_dialog(dlg)
