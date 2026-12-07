@@ -133,3 +133,116 @@ def test_targets_and_sources_are_closed_sets():
             assert field_ranges[target][0] == "range"
             assert (float(field_ranges[target][1]),
                     float(field_ranges[target][2])) == (float(lo), float(hi))
+
+
+def test_lfo_shapes_close_the_loop():
+    from app.modulation import eval_source
+
+    for shape in ("sine", "triangle", "saw", "square"):
+        cfg = {"kind": "lfo", "shape": shape, "loops": 3,
+               "phase": 0.0, "bipolar": True}
+        assert eval_source(cfg, 0.0, 0.0) == eval_source(cfg, 1.0, 1.0)
+
+
+def test_lfo_bipolar_and_unipolar():
+    from app.modulation import eval_source
+
+    uni = {"kind": "lfo", "shape": "sine", "loops": 1,
+           "phase": 0.0, "bipolar": False}
+    assert eval_source(uni, 0.0, 0.0) == 0.5
+    assert eval_source(dict(uni, bipolar=True), 0.0, 0.0) == 0.0
+
+
+def test_envelope_loop_and_one_shot_time():
+    from app.modulation import eval_source
+
+    loop = {"kind": "env", "loop": True, "bipolar": False,
+            "points": [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]}
+    assert eval_source(loop, 0.25, 0.25) == 0.5
+    one = {"kind": "env", "loop": False, "bipolar": False,
+           "points": [[0.0, 0.0], [1.0, 1.0]]}
+    assert eval_source(one, 0.0, 0.25) == 0.25
+    assert eval_source(one, 0.9, 1.0) == 1.0
+
+
+def test_sh_is_deterministic_per_step():
+    from app.modulation import eval_source
+
+    cfg = {"kind": "sh", "seed": 7, "rate": 4, "bipolar": True}
+    assert eval_source(cfg, 0.1, 0.0) == eval_source(cfg, 0.2, 0.0)
+    assert eval_source(cfg, 0.1, 0.0) != eval_source(cfg, 0.4, 0.0)
+
+
+def test_routes_sum_curve_and_clamp():
+    from app.modulation import resolve_modulation
+
+    mod = {"sources": {"macro": {"value": 0.5},
+                       "lfo1": {"kind": "lfo", "shape": "sine", "loops": 1,
+                                "phase": 0.0, "bipolar": False}},
+           "routes": [
+               {"source": "macro", "target": "grain", "depth": 50},
+               {"source": "lfo1", "target": "grain", "depth": 50}]}
+    assert resolve_modulation(mod, {"grain": 0.0})["grain"] == 50.0
+
+    exp = {"sources": {"macro": {"value": 0.25}},
+           "routes": [{"source": "macro", "target": "grain",
+                       "depth": 100, "curve": "exp"}]}
+    assert resolve_modulation(exp, {"grain": 0.0})["grain"] == 6.25
+
+    neg = {"sources": {"macro": {"value": 1.0}},
+           "routes": [{"source": "macro", "target": "grain", "depth": -30}]}
+    assert resolve_modulation(neg, {"grain": 50.0})["grain"] == 20.0
+
+
+def test_empty_matrix_returns_no_overrides():
+    from app.modulation import resolve_modulation
+
+    assert resolve_modulation({}, {"grain": 40.0}) == {}
+    assert resolve_modulation(None, {"grain": 40.0}) == {}
+
+
+def test_kwargs_apply_keeps_adjust_immutable():
+    from app.adjust import Adjust
+    from app.modulation import apply_modulation_to_kwargs
+
+    kw = {"grain": 0.0, "adjust": Adjust(brightness=1.0)}
+    mod = {"sources": {"macro": {"value": 1.0}},
+           "routes": [{"source": "macro", "target": "brightness",
+                       "depth": 50}]}
+    out = apply_modulation_to_kwargs(kw, mod)
+    assert out["adjust"].brightness == 2.5
+    assert kw["adjust"].brightness == 1.0
+
+
+def test_spec_apply_keeps_caller_adjust_immutable():
+    from app.adjust import Adjust
+    from app.modulation import apply_modulation_to_spec
+    from app.pipeline import RenderSpec
+
+    spec = RenderSpec(adjust=Adjust(brightness=1.0))
+    before = spec.adjust
+    mod = {"sources": {"macro": {"value": 1.0}},
+           "routes": [{"source": "macro", "target": "brightness",
+                       "depth": 50}]}
+    apply_modulation_to_spec(spec, mod)
+    assert spec.adjust.brightness == 2.5
+    assert before.brightness == 1.0
+    assert spec.adjust is not before
+
+
+def test_resolve_preset_noop_and_copy_does_not_mutate():
+    from app.modulation import resolve_preset
+    from app.preset_model import Preset
+
+    empty = Preset(name="t", grain=10.0)
+    assert resolve_preset(empty, 0.0, 0.0) is empty
+
+    p = Preset(name="t", grain=0.0, brightness=1.0)
+    p.mod = {"sources": {"macro": {"value": 1.0}},
+             "routes": [{"source": "macro", "target": "grain", "depth": 50}]}
+    out = resolve_preset(p, 0.0, 0.0)
+    assert out is not p
+    assert out.grain == 50.0
+    assert p.grain == 0.0
+    assert out.mod is None
+    assert p.mod is not None
