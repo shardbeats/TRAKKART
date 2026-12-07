@@ -280,7 +280,8 @@ def test_modes_differ_and_invalid_falls_back():
     )
     fallback = gif_frames(_img(), _preset(), frames=2, mode="nope")
     assert len(fallback) == 2
-    assert set(GIF_MODES) == {"phase", "hue", "both", "glitch", "mix", "crt", "dissolve", "morph"}
+    assert set(GIF_MODES) == {"phase", "hue", "both", "glitch", "mix", "crt",
+                              "dissolve", "morph", "mod"}
 
 
 def test_glitch_and_mix_animate_ed_static():

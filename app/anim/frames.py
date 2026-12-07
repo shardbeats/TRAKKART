@@ -38,6 +38,9 @@ GIF_MODE_INFO: dict[str, tuple[str, str]] = {
                  "Dither dots burst into particles and reassemble. Loop-perfect."),
     "morph": ("Morph A->B",
               "Disperse A, reassemble B through one particle cloud. Needs a second image."),
+    "mod": ("CRT modulation",
+            "One dither knob steps across the clip; everything else holds still. "
+            "Pair it with glow and a Color tint."),
 }
 
 
@@ -261,6 +264,13 @@ def gif_frames(
     return out
 
 
+def mod_threshold(base: float, step: float, amount: float, i: int, n: int) -> float:
+    """Frame `i` of a `mod` clip: total `step` travel across n frames, clamped."""
+    span = max(1, int(n) - 1)
+    delta = float(step) * float(amount) * (float(i) / float(span))
+    return min(255.0, max(0.0, float(base) + delta))
+
+
 def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
                       envelopes=None, hold_cap: int | None = None,
@@ -320,10 +330,12 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     base_dust = float(getattr(preset, "dust", 0.0) or 0.0)
     base_amt = min(3.0, max(0.0, float(getattr(preset, "motion_amount", 1.0) or 0.0)))
     base_drift_amt = float(getattr(preset, "drift_amount", 0.0) or 0.0)
+    base_mod_step = float(getattr(preset, "mod_step", 6.0) or 0.0)
     want_phase = mode in ("phase", "both", "glitch", "mix", "crt")
     want_hue = mode in ("hue", "both", "mix")
     want_glitch = mode in ("glitch", "mix")
     want_crt = mode == "crt"
+    want_mod = mode == "mod"
     base_scan = 0
     if want_crt:
         base_scan = normalize_scanlines(int(getattr(preset, "scanlines", 0) or 0))
@@ -404,7 +416,11 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         return Image.fromarray(_np.clip(arr * lift[..., None], 0, 255).astype(_np.uint8))
 
     def _one(i: int):
-        if _env_on:
+        if want_mod:
+            amt = base_amt
+            drift_amt = base_drift_amt
+            grain_base = float(base_grain or 0.0)
+        elif _env_on:
             _fb = {"motion_amount": base_amt, "drift_amount": base_drift_amt,
                    "grain": float(base_grain or 0.0)}
             _v = _env_vals(_env, float(i) / float(n), _fb)
@@ -418,19 +434,26 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         kwargs = dict(base_kwargs)
         kwargs["drift_amount"] = drift_amt
         kwargs["phase"] = march_offset(march_method, i, n, amt) if want_phase else 0
-        kwargs["drift_progress"] = float(i) / float(n)
-        kwargs["liquid_progress"] = _liquid_frac(
-            float(i) / float(n), flow=liquid_flow_v, speed=liquid_speed_v)
-        for _flag, _seed_attr in _rand_flags:
-            if _seed_attr == "warp_seed" and _warp_calm:
-                kwargs["twist_seed"] = _random.randint(0, 999999)
-            else:
-                kwargs[_seed_attr] = _random.randint(0, 999999)
-        if _hold_s <= 0.0:
-            kwargs["liquid_env"] = 1.0
+        if want_mod:
+            kwargs["threshold"] = mod_threshold(
+                float(preset.threshold), base_mod_step, amt, i, n)
+            kwargs["drift_progress"] = None
+            kwargs["liquid_progress"] = None
+            kwargs["liquid_env"] = None
         else:
-            _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
-            kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
+            kwargs["drift_progress"] = float(i) / float(n)
+            kwargs["liquid_progress"] = _liquid_frac(
+                float(i) / float(n), flow=liquid_flow_v, speed=liquid_speed_v)
+            for _flag, _seed_attr in _rand_flags:
+                if _seed_attr == "warp_seed" and _warp_calm:
+                    kwargs["twist_seed"] = _random.randint(0, 999999)
+                else:
+                    kwargs[_seed_attr] = _random.randint(0, 999999)
+            if _hold_s <= 0.0:
+                kwargs["liquid_env"] = 1.0
+            else:
+                _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
+                kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
         if want_hue:
             kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
         frame = render(small, **kwargs)
@@ -481,6 +504,14 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                     frame = _wave_fn(frame, amplitude=amp_w,
                                      seed=wave_seed_v,
                                      progress=progress)
+        if want_mod:
+            if base_grain > 0 and amt > 0:
+                frame = _grain_fn(frame, amount=float(base_grain) * amt,
+                                  seed=grain_seed_v)
+            if base_dust > 0 and amt > 0:
+                frame = _dust_fn(frame, amount=float(base_dust) * amt,
+                                 seed=dust_seed_v)
+            return frame
         if mode == "mix":
             if grain_base > 0:
                 g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
