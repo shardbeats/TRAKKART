@@ -152,6 +152,11 @@ FIELDS: tuple[_Field, ...] = (
     _Field("motion_amount", "float", ("range", 0.0, 3.0)),
     _Field("mod_step", "float", ("range", 0.0, 64.0)),
     _Field("color_blend", "float", ("range", 0.0, 100.0)),
+    _Field("bg_mode", "str", ("oneof", ("off", "linear", "radial", "image"))),
+    _Field("bg_color", "str", ("hex",)),
+    _Field("bg_color_b", "str", ("hex",)),
+    _Field("bg_angle", "float", ("range", 0.0, 360.0)),
+    _Field("bg_scale", "float", ("range", 25.0, 200.0)),
     # export_size is DERIVED (property = max(canvas_w, canvas_h)): the FIELDS
     # entry keeps validate()/to_dict()/from_dict/fuzz walking it, but it is
     # never stored — the constructor kwarg is migration input only.

@@ -47,3 +47,28 @@ def test_data_url_keeps_alpha():
     url = "data:image/png;base64," + base64.b64encode(_png_bytes(img)).decode()
     out, n = decode_data_url(url)
     assert n > 0 and out.mode == "RGBA"
+
+
+def test_bg_fields_roundtrip():
+    from app.presets import Preset
+
+    p = Preset(name="bg", bg_mode="radial", bg_color="#112233",
+               bg_color_b="#445566", bg_angle=90.0, bg_scale=50.0)
+    q = Preset.from_dict(p.to_dict())
+    assert (q.bg_mode, q.bg_color, q.bg_color_b, q.bg_angle, q.bg_scale) == (
+        "radial", "#112233", "#445566", 90.0, 50.0)
+
+
+def test_old_dict_gets_bg_defaults():
+    from app.presets import Preset
+
+    q = Preset.from_dict({"method": "bayer4", "palette": "SLIME"})
+    assert q.bg_mode == "off" and q.bg_color == "#000000"
+    assert q.bg_color_b == "#FFFFFF" and q.bg_angle == 0.0 and q.bg_scale == 100.0
+
+
+def test_invalid_bg_mode_falls_back_off():
+    from app.presets import Preset
+
+    q = Preset.from_dict({"method": "bayer4", "palette": "SLIME", "bg_mode": "bogus"})
+    assert q.bg_mode == "off"

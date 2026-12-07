@@ -191,6 +191,12 @@ class Preset:
     # -- v2.20 CRT modulation + Color blend --
     mod_step: float = 6.0  # gif `mod` mode: total threshold travel 0-64
     color_blend: float = 0.0  # 0-100: source chroma over dither luma
+    # -- v2.21 backgrounds (alpha delivery) --
+    bg_mode: str = "off"        # off | linear | radial | image
+    bg_color: str = "#000000"   # background (and linear/radial start)
+    bg_color_b: str = "#FFFFFF"  # linear/radial end
+    bg_angle: float = 0.0       # linear direction, 0 = left -> right
+    bg_scale: float = 100.0     # radial radius 25-200 (100 = corner)
 
     # R0: export_size is a DERIVED property (max(canvas_w, canvas_h)), not a
     # stored field. The InitVar above keeps `Preset(..., export_size=X)`
@@ -281,6 +287,8 @@ class Preset:
         }
         raw_method = data.get("method", _field_default("method"))
         kwargs["method"] = normalize_method(kwargs["method"])
+        if kwargs.get("bg_mode") not in ("off", "linear", "radial", "image"):
+            kwargs["bg_mode"] = "off"
         p = Preset(**kwargs)
         # Transient (not a field): the UI apply path shows it once so an
         # old recipe naming an alias reports "shiaufan is now stucki".
