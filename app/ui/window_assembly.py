@@ -457,6 +457,10 @@ def close_event(win, event) -> None:
     except Exception:  # noqa: BLE001
         pass
     try:
+        win._refine_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         win._video_timer.stop()
     except Exception:  # noqa: BLE001
         pass
@@ -481,12 +485,15 @@ def close_event(win, event) -> None:
         pass
     workers = [win._preview_worker, win._batch_worker,
                win._video_worker, getattr(win, "_export_worker", None),
-               getattr(win, "_clip_worker", None)]
+               getattr(win, "_clip_worker", None),
+               getattr(win, "_refine_worker", None)]
     try:
         from app.ui import thread_safe as _ts
     except Exception:  # noqa: BLE001
         _ts = None
     win._preview_pending = False
+    win._preview_is_proxy = False
+    win._refine_worker = None
     for worker in workers:
         if worker is None:
             continue

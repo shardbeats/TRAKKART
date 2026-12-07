@@ -114,6 +114,12 @@ class MainWindow(QMainWindow):
         self._preview_worker = None
         self._preview_token = 0
         self._preview_pending = False
+        # -- progressive preview: proxy first, doc refine after idle --
+        self._preview_is_proxy: bool = False
+        self._refine_worker = None
+        self._refine_t0: float = 0.0
+        self._refine_gen: int = 0
+        self._refine_gen_started: int = -1
         # -- compare: hold-to-compare (single canvas, no ORIGINAL panel) --
         self._comparing: bool = False
         # -- safe areas 9:16 (R12, display-only chrome guides) --
@@ -177,6 +183,12 @@ class MainWindow(QMainWindow):
         self._preview_timer.setSingleShot(True)
         self._preview_timer.setInterval(350)  # live default; modes retime it
         self._preview_timer.timeout.connect(self.refresh)
+        from app.ui.preview_controller import REFINE_IDLE_MS
+
+        self._refine_timer = QTimer(self)
+        self._refine_timer.setSingleShot(True)
+        self._refine_timer.setInterval(REFINE_IDLE_MS)
+        self._refine_timer.timeout.connect(self._start_refine)
         self._video_timer = QTimer(self)
         self._video_timer.timeout.connect(self._next_video_frame)
         self._video_timer.setInterval(125)  # 8fps default
@@ -622,6 +634,26 @@ class MainWindow(QMainWindow):
         from app.ui import preview_controller as _pc
 
         _pc.on_error(self, msg, token)
+
+    def _start_refine(self) -> None:
+        from app.ui import preview_controller as _pc
+
+        _pc.start_refine(self)
+
+    def _on_refine_done(self, qimg, pil_img, token: int) -> None:
+        from app.ui import preview_controller as _pc
+
+        _pc.on_refine_done(self, qimg, pil_img, token)
+
+    def _on_refine_error(self, msg: str, token: int) -> None:
+        from app.ui import preview_controller as _pc
+
+        _pc.on_refine_error(self, msg, token)
+
+    def _on_refine_worker_finished(self) -> None:
+        from app.ui import preview_controller as _pc
+
+        _pc.on_refine_worker_finished(self)
 
     def _valid_slice_bands(self) -> int:
         from app.ui import params_controller as _par

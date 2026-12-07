@@ -8,6 +8,11 @@ API on the window (`_show_preview`, `_start_preview_async`,
 
 from __future__ import annotations
 
+#: Idle time after the last change before the proxy refines to document size.
+#: Long enough that slider drags never pay a doc render, short enough to feel
+#: automatic.
+REFINE_IDLE_MS = 500
+
 
 def preview_max_side(win) -> int:
     """Adaptive proxy long side: 640 floor, viewport-sized, 1600 cap.
@@ -64,11 +69,161 @@ def document_target(win, preset) -> tuple[int, int] | None:
     return None
 
 
+def stop_refine(win) -> None:
+    """Cancel the pending idle refine and invalidate any running one.
+
+    Bumping the generation means a late document render (old parameters)
+    can never overwrite the fresher proxy the user is about to see.
+    """
+    try:
+        win._refine_gen = int(getattr(win, "_refine_gen", 0)) + 1
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win._refine_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def schedule_refine(win) -> None:
+    """Arm the idle refine when a proxy is on screen and `live` allows it.
+
+    Never starts a document render inline: the timer defers it until the
+    user stops interacting, so slider drags keep paying only the proxy.
+    """
+    if not getattr(win, "_preview_is_proxy", False):
+        return
+    if getattr(win, "_full_preview", False):
+        return
+    if getattr(win, "src", None) is None:
+        return
+    from app.viewport import normalize_mode
+
+    if normalize_mode(getattr(win, "viewport_mode", "live")) != "live":
+        return
+    try:
+        win._refine_timer.start(REFINE_IDLE_MS)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _busy(win) -> bool:
+    """True while any other worker/background job owns the canvas."""
+    for attr in ("_preview_worker", "_batch_worker", "_video_worker",
+                 "_export_worker", "_clip_worker", "_watch_worker"):
+        if getattr(win, attr, None) is not None:
+            return True
+    return False
+
+
+def start_refine(win) -> None:
+    """Idle timeout: render the same still at document size, silently.
+
+    The proxy stays on screen until the document render lands. It runs in
+    its own worker slot so a parameter change can paint a fresh proxy
+    without waiting for (or cancelling) the refine.
+    """
+    import time
+
+    if getattr(win, "src", None) is None:
+        return
+    if not getattr(win, "_preview_is_proxy", False):
+        return
+    if getattr(win, "_full_preview", False):
+        return
+    if getattr(win, "_video_on", False):
+        return
+    from app.viewport import normalize_mode
+
+    if normalize_mode(getattr(win, "viewport_mode", "live")) != "live":
+        return
+    from app.ui.thread_safe import is_running
+
+    if _busy(win) or is_running(getattr(win, "_refine_worker", None)):
+        return
+    from app.ui.preview_worker import PreviewWorker
+
+    preset = win.current_params()
+    target = document_target(win, preset)
+    win._refine_t0 = time.perf_counter()
+    win._refine_gen_started = int(getattr(win, "_refine_gen", 0))
+    win._refine_worker = PreviewWorker(
+        win.src.copy(), win._render_kwargs(), win._preview_token,
+        full=True, target=target, max_side=preview_max_side(win),
+        silent=True,
+    )
+    win._refine_worker.finished_ok.connect(win._on_refine_done)
+    win._refine_worker.finished_err.connect(win._on_refine_error)
+    win._refine_worker.finished.connect(win._on_refine_worker_finished)
+    win._refine_worker.start()
+    win._status("Refining preview to document size…")
+
+
+def _refine_stale(win, token: int) -> bool:
+    """Token or generation mismatch: a newer request already owns the canvas."""
+    if token != win._preview_token:
+        return True
+    started = getattr(win, "_refine_gen_started", -1)
+    if started is None or int(started) < 0:
+        return False  # no refine captured a generation (direct call/tests)
+    gen = int(getattr(win, "_refine_gen", 0))
+    return gen != int(started)
+
+
+def on_refine_done(win, qimg, pil_img, token: int) -> None:
+    """Document render landed: swap it in without touching zoom/pan."""
+    import time
+
+    if _refine_stale(win, token):
+        return
+    if pil_img is None or getattr(win, "src", None) is None:
+        return
+    win.result = pil_img
+    win._preview_is_proxy = False
+    show(win, win.src, pil_img)
+    t0 = float(getattr(win, "_refine_t0", 0.0) or 0.0)
+    ms = (time.perf_counter() - t0) * 1000.0 if t0 else 0.0
+    win._status(f"Preview ready · doc · {ms:.0f}ms")
+
+
+def on_refine_error(win, msg: str, token: int) -> None:
+    """Refine failed: keep the (valid) proxy, log it, never offer retry."""
+    if _refine_stale(win, token):
+        return
+    try:
+        from app.log import report_error
+
+        report_error("preview refine", RuntimeError(msg))
+    except Exception:  # noqa: BLE001
+        pass
+    win._preview_is_proxy = True
+    try:
+        win.btn_preview_retry.hide()
+    except Exception:  # noqa: BLE001
+        pass
+    win._status(
+        f"Refine failed · keeping the {preview_max_side(win)}px proxy")
+
+
+def on_refine_worker_finished(win) -> None:
+    """Release the refine worker; re-arm if the proxy is still on screen."""
+    from app.ui.thread_safe import retire
+
+    w = getattr(win, "_refine_worker", None)
+    win._refine_worker = None
+    win._refine_gen_started = -1
+    retire(w)
+    if getattr(win, "_preview_is_proxy", False):
+        schedule_refine(win)
+
+
 def render_still(win) -> None:
     """One still render: proxy, Full viewport, or 100% full/doc preview.
 
     Sync when cheap, background thread when heavy. The worker gets the same
-    adaptive proxy size, so sync and async previews agree.
+    adaptive proxy size, so sync and async previews agree. Every render
+    bumps the token (a running refine becomes stale) and only a proxy marks
+    the canvas as refinable.
     """
     import time
 
@@ -77,6 +232,7 @@ def render_still(win) -> None:
     from app.services.render_service import should_render_async
     from app.viewport import is_heavy_preset, normalize_mode
 
+    stop_refine(win)
     preset = win.current_params()
     full_preview = bool(getattr(win, "_full_preview", False))
     full = normalize_mode(getattr(win, "viewport_mode", "live")) == "full"
@@ -85,6 +241,7 @@ def render_still(win) -> None:
     large = max(win.src.size) > side
     heavy = should_render_async(win.src) or (large and is_heavy_preset(preset))
     target = document_target(win, preset) if full_preview else None
+    win._preview_is_proxy = not (full_preview or full)
     if heavy:
         start_async(win, full=full_preview, target=target, max_side=side)
         return
@@ -107,6 +264,8 @@ def render_still(win) -> None:
     ms = (time.perf_counter() - t0) * 1000.0
     show(win, win.src, win.result)
     win._status(f"Preview ready · {label} · {ms:.0f}ms")
+    if win._preview_is_proxy:
+        schedule_refine(win)
 
 
 def _restore_cursor(win) -> None:
@@ -198,6 +357,8 @@ def on_done(win, qimg, pil_img, token: int) -> None:
             win.btn_preview_retry.hide()
     except Exception:  # noqa: BLE001
         pass
+    if getattr(win, "_preview_is_proxy", False):
+        schedule_refine(win)
     w = win._preview_worker
     win._preview_worker = None
     if w is not None:
@@ -271,11 +432,17 @@ def cancel(win) -> None:
     """
     from app.ui.thread_safe import retire
 
+    stop_refine(win)
     try:
         win._preview_token = int(getattr(win, "_preview_token", 0)) + 1
         win._preview_pending = False
-        w = getattr(win, "_preview_worker", None)
+        window_worker = getattr(win, "_preview_worker", None)
         win._preview_worker = None
-        retire(w)
+        retire(window_worker)
+        refine_worker = getattr(win, "_refine_worker", None)
+        win._refine_worker = None
+        win._refine_gen_started = -1
+        retire(refine_worker)
+        win._preview_is_proxy = False
     except Exception:  # noqa: BLE001
         pass

@@ -13,6 +13,9 @@ def schedule_refresh(win) -> None:
     """Viewport-aware re-render: full = now, live = debounced, still = F5 only."""
     from app.viewport import normalize_mode, resolve_interval
 
+    from app.ui.preview_controller import stop_refine
+
+    stop_refine(win)  # any interaction invalidates the idle document refine
     mode = normalize_mode(getattr(win, "viewport_mode", "live"))
     if mode == "still":
         try:
@@ -66,6 +69,9 @@ def set_viewport_mode(win, mode: str) -> None:
     """Switch the viewport mode, refresh action states/labels, re-render."""
     from app.viewport import mode_label, normalize_mode
 
+    from app.ui.preview_controller import stop_refine
+
+    stop_refine(win)
     win._full_preview = False
     win.viewport_mode = normalize_mode(mode)
     for m in ("full", "live", "still"):
@@ -84,6 +90,9 @@ def set_viewport_mode(win, mode: str) -> None:
 
 def refresh(win) -> None:
     """Re-render the current source (clip frame, async video, or still)."""
+    from app.ui.preview_controller import stop_refine
+
+    stop_refine(win)  # an explicit refresh supersedes the idle refine
     try:
         win._note_recipe()
     except Exception:  # noqa: BLE001

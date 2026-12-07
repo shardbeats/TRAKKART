@@ -51,7 +51,7 @@ class PreviewWorker(WorkerBase):
 
     def __init__(self, src: Image.Image, params: dict, token: int, parent=None,
                  *, full: bool = False, target: tuple[int, int] | None = None,
-                 max_side: int = PREVIEW_LONG_SIDE) -> None:
+                 max_side: int = PREVIEW_LONG_SIDE, silent: bool = False) -> None:
         super().__init__(parent)
         self.src = src
         self.params = dict(params)
@@ -59,6 +59,7 @@ class PreviewWorker(WorkerBase):
         self.full = bool(full)
         self.target = target
         self.max_side = int(max_side)
+        self.silent = bool(silent)
 
     def work(self) -> None:
         from app.ui.qt_image import pil_to_qimage_cached
@@ -95,6 +96,11 @@ class PreviewWorker(WorkerBase):
         self.finished_ok.emit(pil_to_qimage_cached(rgb), rgb.copy(), self.token)
 
     def _report_error(self, exc: Exception) -> None:
+        if self.silent:
+            # The refine slot reports on the GUI side: an error must never
+            # surface the retry UI, the proxy on screen is still valid.
+            self.finished_err.emit(str(exc) or type(exc).__name__, self.token)
+            return
         from app.log import report_error
 
         rid = report_error("still preview", exc,
