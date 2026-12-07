@@ -105,12 +105,24 @@ def test_mod_is_deterministic():
     assert a == b
 
 
-MOD_GOLDEN = "ca7f1a6dbb939a4a7f1992cdf4abb4e9d845195dcb20b9ff40da3259da05fa49"
+def test_mod_ignores_liquid_hold():
+    # `mod` is an n-frame ramp: liquid hold pauses would insert copies of
+    # frame 0 and break the monotonic threshold travel.
+    frames = gif_frames(_img(), _preset(mod_step=8.0, liquid_hold=1.0),
+                        frames=4, mode="mod", fps=8)
+    assert len(frames) == 4
+
+
+MOD_GOLDEN = (
+    "ca7f1a6dbb939a4a7f1992cdf4abb4e9d845195dcb20b9ff40da3259da05fa49",
+    "85f37c69ce32bcfcaa49c99aba9c4af7a6093ce6d4c9de90f99323aecf0ccb72",
+    "096638844f7dfe1092fc6e6e0760576292b79f17320cee85a2cd0b71d4d3ce6f",
+)
 
 
 def test_mod_golden_small():
     frames = gif_frames(_img(), _preset(), frames=3, mode="mod")
-    assert _hashes(frames)[0] == MOD_GOLDEN
+    assert _hashes(frames) == list(MOD_GOLDEN)
 
 
 def _luma(arr: np.ndarray) -> np.ndarray:
@@ -158,6 +170,13 @@ def test_color_blend_accepts_l_and_mismatched_source():
     src = Image.new("L", (16, 16), 128)
     out = apply_color_blend(base, src, 100.0)
     assert out.size == base.size and out.mode == "RGB"
+
+
+def test_color_blend_ignores_non_finite_opacity():
+    base = _img()
+    src = Image.new("RGB", base.size, (255, 0, 0))
+    assert apply_color_blend(base, src, float("nan")) is base
+    assert apply_color_blend(base, src, float("inf")) is base
 
 
 def test_color_blend_plumbing():

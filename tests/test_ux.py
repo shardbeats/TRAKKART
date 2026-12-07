@@ -177,6 +177,17 @@ def test_mod_mode_shows_step_slider(window, qt_app):
     assert window.sld_mod_step.isHidden()
 
 
+def test_color_blend_disabled_for_particle_modes(window, qt_app):
+    for mode in ("mix", "mod"):
+        window.cmb_video_mode.setCurrentText(mode)
+        window._sync_anim_ui()
+        assert window.sld_color_blend.isEnabled()
+    for mode in ("dissolve", "morph"):
+        window.cmb_video_mode.setCurrentText(mode)
+        window._sync_anim_ui()
+        assert not window.sld_color_blend.isEnabled()
+
+
 def test_morph_live_pick_enables_video(window, tmp_path, monkeypatch):
     from PIL import Image
     from PySide6.QtWidgets import QFileDialog

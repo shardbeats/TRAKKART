@@ -23,6 +23,16 @@ def sync_anim_ui(win) -> None:
             w.setVisible(mode == "mod")
     except Exception:  # noqa: BLE001
         pass
+    try:
+        blend = getattr(win, "sld_color_blend", None)
+        if blend is not None:
+            particle = mode in ("dissolve", "morph")
+            blend.setEnabled(not particle)
+            blend.setToolTip(
+                "Tint the dither with the source hue/sat (Color blend); 0 = off"
+                " · not applied to Dissolve/Morph animation")
+    except Exception:  # noqa: BLE001
+        pass
     # Frames is a derived readout outside particle modes (n = Length x fps),
     # so it only stays visible where it is an independent input: the
     # dissolve/morph transition budget. FPS is user-editable, so it stays

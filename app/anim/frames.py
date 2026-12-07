@@ -356,6 +356,8 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     if _spd not in (1, 2, 3, 4):
         _spd = 1
     _hold_s = max(0.0, min(3.0, float(getattr(preset, "liquid_hold", 0.0) or 0.0)))
+    if want_mod:
+        _hold_s = 0.0  # `mod` is a pure n-frame ramp: no liquid hold copies
 
     # Call-invariant prefix: everything not depending on `i` is
     # resolved once here; `_one` only applies what varies per frame

@@ -5,6 +5,8 @@ Hue rotation uses an optional numba kernel (same bytes as numpy).
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -237,12 +239,16 @@ def apply_color_blend(base: Image.Image, source: Image.Image,
 
     Rec.601 luma, float32 numpy. opacity is 0-100; 0 returns `base`
     untouched (fast path, no numpy). `source` is converted to RGB and
-    resized only when its size differs.
+    resized only when its size differs. Luma is preserved except where
+    clipping to 0-255 truncates the source chroma (same as Photoshop).
     """
     try:
-        op = max(0.0, min(100.0, float(opacity))) / 100.0
+        raw = float(opacity)
     except (TypeError, ValueError):
         return base
+    if not math.isfinite(raw):
+        return base
+    op = max(0.0, min(100.0, raw)) / 100.0
     if op <= 0.0:
         return base
     b = np.asarray(base.convert("RGB"), dtype=np.float32)
