@@ -72,3 +72,103 @@ def test_invalid_bg_mode_falls_back_off():
 
     q = Preset.from_dict({"method": "bayer4", "palette": "SLIME", "bg_mode": "bogus"})
     assert q.bg_mode == "off"
+
+
+def _spec(**kw):
+    from types import SimpleNamespace
+
+    base = dict(bg_mode="off", bg_color="#000000", bg_color_b="#FFFFFF",
+                bg_angle=0.0, bg_scale=100.0, bg_image_id=0,
+                ratio="1:1", crop_mode="cover", focus_x=50.0, focus_y=50.0,
+                crop_zoom=1.0, canvas_w=0, canvas_h=0)
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def test_has_alpha_detects_transparency():
+    from app.compose import has_alpha
+
+    opaque = Image.new("RGBA", (4, 4), (1, 2, 3, 255))
+    clear = Image.new("RGBA", (4, 4), (1, 2, 3, 0))
+    assert not has_alpha(opaque)
+    assert has_alpha(clear)
+    assert not has_alpha(Image.new("RGB", (4, 4)))
+
+
+def test_linear_gradient_left_to_right():
+    from app.compose import build_background
+
+    bg = build_background((64, 8), _spec(bg_mode="linear",
+                                         bg_color="#000000", bg_color_b="#FFFFFF"))
+    assert bg.getpixel((0, 4))[0] <= 4
+    assert bg.getpixel((63, 4))[0] >= 251
+
+
+def test_linear_90_is_top_to_bottom():
+    from app.compose import build_background
+
+    bg = build_background((8, 64), _spec(bg_mode="linear", bg_angle=90.0,
+                                         bg_color="#000000", bg_color_b="#FFFFFF"))
+    assert bg.getpixel((4, 0))[0] <= 4
+    assert bg.getpixel((4, 63))[0] >= 251
+
+
+def test_radial_center_and_corner_scale():
+    from app.compose import build_background
+
+    bg = build_background((65, 65), _spec(bg_mode="radial",
+                                          bg_color="#000000", bg_color_b="#FFFFFF"))
+    assert bg.getpixel((32, 32))[0] <= 4
+    assert bg.getpixel((0, 0))[0] >= 251
+    tight = build_background((65, 65), _spec(bg_mode="radial", bg_scale=25.0))
+    assert tight.getpixel((32, 32))[0] <= 4
+    assert tight.getpixel((0, 0))[0] > bg.getpixel((0, 0))[0] - 1
+
+
+def test_image_background_covers_and_falls_back():
+    from app.compose import build_background
+
+    wide = Image.new("RGB", (80, 20), (255, 0, 0))
+    bg = build_background((40, 40), _spec(bg_mode="image", bg_color="#00FF00"), wide)
+    assert bg.size == (40, 40) and bg.getpixel((20, 20)) == (255, 0, 0)
+    fallback = build_background((4, 4), _spec(bg_mode="image", bg_color="#00FF00"), None)
+    assert fallback.getpixel((0, 0)) == (0, 255, 0)
+
+
+def test_compose_opaque_is_identity():
+    from app.canvas import to_canvas
+    from app.compose import compose_canvas
+
+    img = Image.new("RGB", (37, 23), (12, 34, 56))
+    a = compose_canvas(img, _spec())
+    b = to_canvas(img, ratio="1:1")
+    assert a.tobytes() == b.tobytes()
+
+
+def test_compose_off_fills_transparency_with_bg_color():
+    from app.compose import compose_canvas
+
+    img = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+    out = compose_canvas(img, _spec(bg_color="#FF0000"))
+    assert out.mode == "RGB" and out.getpixel((4, 4)) == (255, 0, 0)
+
+
+def test_contain_bars_use_background():
+    from app.compose import compose_canvas
+
+    img = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
+    out = compose_canvas(img, _spec(crop_mode="contain", bg_color="#0000FF"))
+    assert out.getpixel((0, 0)) == (0, 0, 255)
+    assert out.getpixel((out.width // 2, out.height // 2))[0] > 200
+
+
+def test_resize_premultiplied_has_no_dark_halo():
+    from app.compose import resize_premultiplied
+
+    img = Image.new("RGBA", (64, 64), (255, 255, 255, 255))
+    for y in range(64):
+        for x in range(32):
+            img.putpixel((x, y), (255, 255, 255, 0))
+    small = resize_premultiplied(img, (16, 16))
+    edge = [small.getpixel((x, 8)) for x in range(6, 10)]
+    assert all(p[3] < 250 or min(p[:3]) > 200 for p in edge)
