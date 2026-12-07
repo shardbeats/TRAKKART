@@ -43,6 +43,10 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.src: Image.Image | None = None
         self.src_name: str = "trakkart_cover"
+        # Session-only background image (never serialized in the preset).
+        self.bg_img: Image.Image | None = None
+        self.bg_name: str = ""
+        self.bg_seq: int = 0
         self.result: Image.Image | None = None
         self.history = ImageHistory()
         # -- recipe undo (light param stack, cap 50; image undo is separate) --
@@ -645,6 +649,32 @@ class MainWindow(QMainWindow):
         from app.ui import color_actions as _ca
 
         _ca.set_brand_color(self, hex_color)
+
+    # -- background (body in background_flow / color_actions) --
+    def choose_background(self) -> None:
+        from app.ui import background_flow as _bg
+
+        _bg.choose_background(self)
+
+    def clear_background(self) -> None:
+        from app.ui import background_flow as _bg
+
+        _bg.clear_background(self)
+
+    def _sync_bg_ui(self) -> None:
+        from app.ui import background_flow as _bg
+
+        _bg.sync_bg_ui(self)
+
+    def pick_bg_color(self, which: str) -> None:
+        from app.ui import color_actions as _ca
+
+        _ca.pick_bg_color(self, which)
+
+    def set_bg_color(self, which: str, hex_color: str) -> None:
+        from app.ui import color_actions as _ca
+
+        _ca.set_bg_color(self, which, hex_color)
 
     def pick_duotone_color(self, which: str) -> None:
         from app.ui import color_actions as _ca

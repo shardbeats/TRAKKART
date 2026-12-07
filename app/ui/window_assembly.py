@@ -139,6 +139,7 @@ def setup_control_panel(win, panel) -> None:
 
     image = add_page("IMAGE")
     P.build_image_section(win, image)
+    P.build_background_section(win, image)
     P.build_canvas_section(win, image, ratio_names(), CROP_MODES)
 
     dither = add_page("DITHER")

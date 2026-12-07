@@ -57,9 +57,79 @@ def build_image_section(win, g: QVBoxLayout) -> None:
              lambda: roll_seed(win, "spn_chaos_seed", "Chaos"))
 
 
+def build_background_section(win, g: QVBoxLayout) -> None:
+    """Background composer: mode, colors, gradient controls, session image."""
+    from app.ui.background_flow import sync_bg_ui
+
+    hlab(g, "Background:")
+    win.cmb_bg_mode = QComboBox()
+    win.cmb_bg_mode.setAccessibleName("Background mode")
+    win.cmb_bg_mode.setAccessibleDescription(
+        "Composite the source over a generated or image background")
+    for label, key in (("Off", "off"), ("Linear", "linear"),
+                       ("Radial", "radial"), ("Image", "image")):
+        win.cmb_bg_mode.addItem(label, key)
+    tight(win.cmb_bg_mode)
+    win.cmb_bg_mode.currentIndexChanged.connect(lambda _: sync_bg_ui(win))
+    win.cmb_bg_mode.currentIndexChanged.connect(lambda _: win._schedule_refresh())
+    g.addWidget(win.cmb_bg_mode)
+
+    win.bg_color = "#000000"
+    win.bg_color_b = "#FFFFFF"
+    color_row = QHBoxLayout()
+    color_row.addWidget(QLabel("Color:"))
+    win.btn_bg_color = QPushButton("Color...")
+    win.btn_bg_color.setToolTip("Background start color")
+    win.btn_bg_color.clicked.connect(lambda: win.pick_bg_color("color"))
+    color_row.addWidget(win.btn_bg_color)
+    win.lbl_bg_color = QLabel(win.bg_color)
+    win.lbl_bg_color.setMinimumWidth(80)
+    color_row.addWidget(win.lbl_bg_color, 1)
+    g.addLayout(color_row)
+
+    color_b_row = QHBoxLayout()
+    color_b_row.addWidget(QLabel("End:"))
+    win.btn_bg_color_b = QPushButton("Color...")
+    win.btn_bg_color_b.setToolTip("Gradient end color (linear/radial)")
+    win.btn_bg_color_b.clicked.connect(lambda: win.pick_bg_color("color_b"))
+    color_b_row.addWidget(win.btn_bg_color_b)
+    win.lbl_bg_color_b = QLabel(win.bg_color_b)
+    win.lbl_bg_color_b.setMinimumWidth(80)
+    color_b_row.addWidget(win.lbl_bg_color_b, 1)
+    g.addLayout(color_b_row)
+
+    win.sld_bg_angle, _ = labeled_slider(
+        win, g, "Angle:", 0, 360, 0, "Linear gradient angle (0 = left -> right)")
+    win.sld_bg_scale, _ = labeled_slider(
+        win, g, "Scale:", 25, 200, 100, "Radial radius (100 = canvas corner)", unit="%")
+
+    img_row = QHBoxLayout()
+    win.btn_bg_image = QPushButton("Choose image...")
+    win.btn_bg_image.setToolTip("Session background image (cover)")
+    win.btn_bg_image.clicked.connect(win.choose_background)
+    img_row.addWidget(win.btn_bg_image)
+    win.btn_bg_clear = QPushButton("Clear")
+    win.btn_bg_clear.setToolTip("Remove the session background image")
+    win.btn_bg_clear.clicked.connect(win.clear_background)
+    img_row.addWidget(win.btn_bg_clear)
+    g.addLayout(img_row)
+    win.lbl_bg_image = QLabel("(none)")
+    win.lbl_bg_image.setWordWrap(True)
+    win.lbl_bg_image.setObjectName("subtitleLabel")
+    g.addWidget(win.lbl_bg_image)
+    win.lbl_bg_hint = QLabel("")
+    win.lbl_bg_hint.setWordWrap(True)
+    win.lbl_bg_hint.setObjectName("subtitleLabel")
+    g.addWidget(win.lbl_bg_hint)
+
+    win._bg_angle_widgets = [win.sld_bg_angle]
+    win._bg_scale_widgets = [win.sld_bg_scale]
+    win._bg_image_widgets = [win.btn_bg_image, win.btn_bg_clear, win.lbl_bg_image]
+    sync_bg_ui(win)
+
+
 def build_preset_section(win, g: QVBoxLayout) -> None:
     row = QHBoxLayout()
-    row.addWidget(QLabel("Preset:"))
     win.cmb_preset = QComboBox()
     win.cmb_preset.setAccessibleName("Preset")
     win.cmb_preset.setAccessibleDescription("Named recipe: method, palette and strengths")

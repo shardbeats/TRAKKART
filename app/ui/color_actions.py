@@ -27,6 +27,37 @@ def set_brand_color(win, hex_color: str) -> None:
     win.refresh()
 
 
+def pick_bg_color(win, which: str) -> None:
+    from PySide6.QtWidgets import QColorDialog
+
+    color = QColorDialog.getColor()
+    if not color.isValid():
+        return
+    set_bg_color(win, which, color.name().upper())
+
+
+def set_bg_color(win, which: str, hex_color: str) -> None:
+    from app.fx import parse_hex
+
+    if not hex_color or parse_hex(hex_color) is None:
+        win._status("Invalid background color (use #RRGGBB)")
+        return
+    hex_color = hex_color.upper()
+    if which == "color_b":
+        win.bg_color_b = hex_color
+        try:
+            win.lbl_bg_color_b.setText(hex_color)
+        except Exception:  # noqa: BLE001
+            pass
+    else:
+        win.bg_color = hex_color
+        try:
+            win.lbl_bg_color.setText(hex_color)
+        except Exception:  # noqa: BLE001
+            pass
+    win.refresh()
+
+
 def pick_duotone_color(win, which: str) -> None:
     from PySide6.QtWidgets import QColorDialog
 

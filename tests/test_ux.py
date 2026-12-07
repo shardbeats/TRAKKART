@@ -615,3 +615,43 @@ def test_crop_dialog_safe_flag(window, qt_app):
         assert dlg2.view.show_safe is False
     finally:
         dlg2.deleteLater()
+
+
+def test_background_section_modes_toggle(window, qt_app):
+    ids = [window.cmb_bg_mode.itemData(i) for i in range(window.cmb_bg_mode.count())]
+    assert ids == ["off", "linear", "radial", "image"]
+    window.cmb_bg_mode.setCurrentIndex(1)  # linear
+    assert window.sld_bg_angle.isEnabled()
+    assert not window.sld_bg_scale.isEnabled()
+    window.cmb_bg_mode.setCurrentIndex(2)  # radial
+    assert window.sld_bg_scale.isEnabled()
+    assert not window.sld_bg_angle.isEnabled()
+    window.cmb_bg_mode.setCurrentIndex(1)
+    window._schedule_refresh = lambda *a, **k: None
+    window.refresh = lambda *a, **k: None
+    assert window.current_params().bg_mode == "linear"
+
+
+def test_choose_background_sets_session_state(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    p = tmp_path / "bg.png"
+    Image.new("RGB", (10, 10), (5, 6, 7)).save(p)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        lambda *a, **k: (str(p), "Images (*.png *.jpg)"))
+    window._schedule_refresh = lambda *a, **k: None
+    before = window.bg_seq
+    window.choose_background()
+    assert window.bg_img is not None and window.bg_name == "bg.png"
+    assert window.bg_seq > before
+    assert window.current_params().bg_image is window.bg_img
+
+
+def test_clear_background_resets_session_state(window):
+    window.bg_img = Image.new("RGB", (4, 4))
+    window.bg_name = "x.png"
+    window.bg_seq = 3
+    window._schedule_refresh = lambda *a, **k: None
+    window.clear_background()
+    assert window.bg_img is None and window.bg_name == ""
+    assert window.bg_seq == 4

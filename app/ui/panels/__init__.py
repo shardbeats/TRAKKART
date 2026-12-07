@@ -6,6 +6,7 @@ Same public names: `from app.ui import panels as P` keeps working.
 from __future__ import annotations
 
 from app.ui.panels.document import (
+    build_background_section,
     build_canvas_section,
     build_color_section,
     build_image_section,
@@ -50,6 +51,7 @@ __all__ = [
     "mini_slider",
     "spin_row",
     "build_image_section",
+    "build_background_section",
     "build_preset_section",
     "build_method_section",
     "build_pixel_section",

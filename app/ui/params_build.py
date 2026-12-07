@@ -581,6 +581,43 @@ def set_ratio_label(win, value: str) -> None:
         win.cmb_ratio.blockSignals(False)
 
 
+def _bg_mode_get(win):
+    try:
+        return str(win.cmb_bg_mode.currentData() or "off")
+    except Exception:  # noqa: BLE001
+        return "off"
+
+
+def _bg_mode_set(win, v):
+    try:
+        cmb = win.cmb_bg_mode
+        idx = cmb.findData(str(v or "off"))
+        cmb.blockSignals(True)
+        cmb.setCurrentIndex(idx if idx >= 0 else 0)
+        cmb.blockSignals(False)
+    except Exception:  # noqa: BLE001
+        return
+    from app.ui.background_flow import sync_bg_ui
+
+    sync_bg_ui(win)
+
+
+def _bg_color_get(win):
+    return str(getattr(win, "bg_color", "#000000") or "#000000")
+
+
+def _bg_color_set(win, v):
+    win.set_bg_color("color", str(v or "#000000"))
+
+
+def _bg_color_b_get(win):
+    return str(getattr(win, "bg_color_b", "#FFFFFF") or "#FFFFFF")
+
+
+def _bg_color_b_set(win, v):
+    win.set_bg_color("color_b", str(v or "#FFFFFF"))
+
+
 BINDINGS: tuple = (
     ("method",) + _combo("cmb_method"),
     ("serpentine", _serp_get, _serp_set),
@@ -666,6 +703,11 @@ BINDINGS: tuple = (
     ("motion_amount",) + _slider("sld_motion", 100.0),
     ("mod_step",) + _slider("sld_mod_step"),
     ("color_blend",) + _slider("sld_color_blend"),
+    ("bg_mode", _bg_mode_get, _bg_mode_set),
+    ("bg_color", _bg_color_get, _bg_color_set),
+    ("bg_color_b", _bg_color_b_get, _bg_color_b_set),
+    ("bg_angle",) + _slider("sld_bg_angle"),
+    ("bg_scale",) + _slider("sld_bg_scale"),
     ("duotone_mid", _duo_mid_get, _duo_mid_set),
     ("posterize",) + _spin("spn_poster"),
     ("split_tone",) + _slider("sld_split"),
