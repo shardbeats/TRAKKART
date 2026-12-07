@@ -197,6 +197,21 @@ def test_vector_preset_roundtrip(window, isolated_presets, monkeypatch):
     assert window.current_params().vector_export is True
 
 
+def test_crt_mod_preset_roundtrip(window, isolated_presets, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    from app.presets import load_preset
+
+    window.sld_mod_step.setValue(12)
+    window.sld_color_blend.setValue(70)
+    p = window.current_params()
+    assert p.mod_step == 12.0 and p.color_blend == 70.0
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("WithMod", True))
+    window.save_current_preset()
+    back = load_preset("WithMod", isolated_presets)
+    assert back.mod_step == 12.0 and back.color_blend == 70.0
+
+
 def test_gif_preset_roundtrip(window, isolated_presets, monkeypatch):
     from PySide6.QtWidgets import QInputDialog
 

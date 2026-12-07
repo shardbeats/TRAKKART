@@ -664,6 +664,8 @@ BINDINGS: tuple = (
     ("gif_fps",) + _anim_combo("cmb_video_fps", 2, 60, 8),
     ("gif_pingpong", _pingpong_get, _pingpong_set),
     ("motion_amount",) + _slider("sld_motion", 100.0),
+    ("mod_step",) + _slider("sld_mod_step"),
+    ("color_blend",) + _slider("sld_color_blend"),
     ("duotone_mid", _duo_mid_get, _duo_mid_set),
     ("posterize",) + _spin("spn_poster"),
     ("split_tone",) + _slider("sld_split"),

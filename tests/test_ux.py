@@ -165,6 +165,18 @@ def test_anim_compat_hint(window, qt_app):
     assert abs(window.sld_motion.value() / 100.0 - 1.0) < 1e-9
 
 
+def test_mod_mode_shows_step_slider(window, qt_app):
+    modes = [window.cmb_video_mode.itemText(i)
+             for i in range(window.cmb_video_mode.count())]
+    assert "mod" in modes
+    window.cmb_video_mode.setCurrentText("mod")
+    window._sync_anim_ui()
+    assert not window.sld_mod_step.isHidden()
+    window.cmb_video_mode.setCurrentText("mix")
+    window._sync_anim_ui()
+    assert window.sld_mod_step.isHidden()
+
+
 def test_morph_live_pick_enables_video(window, tmp_path, monkeypatch):
     from PIL import Image
     from PySide6.QtWidgets import QFileDialog

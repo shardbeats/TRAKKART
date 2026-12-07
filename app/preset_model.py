@@ -330,6 +330,8 @@ class Preset:
             gif_fps=int(getattr(self, "gif_fps", 8)),
             gif_size=int(getattr(self, "gif_size", 1200)),
             gif_pingpong=bool(getattr(self, "gif_pingpong", False)),
+            mod_step=float(getattr(self, "mod_step", 6.0) or 0.0),
+            color_blend=float(getattr(self, "color_blend", 0.0) or 0.0),
             serpentine=bool(self.serpentine),
             linear_light=bool(self.linear_light),
             rosette=str(getattr(self, "rosette", "standard") or "standard"),
@@ -361,6 +363,7 @@ class Preset:
             "fade": float(self.fade),
             "gradient_map": [list(s) for s in (self.gradient_stops or [])],
             "glow_threshold": int(self.glow_threshold),
+            "color_blend": float(getattr(self, "color_blend", 0.0) or 0.0),
         }
         m["texture"] = {
             "halftone": int(self.halftone),

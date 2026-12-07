@@ -18,6 +18,11 @@ def sync_anim_ui(win) -> None:
         method = win.cmb_method.currentText()
     except Exception:  # noqa: BLE001
         return
+    try:
+        for w in getattr(win, "_mod_step_widgets", ()):
+            w.setVisible(mode == "mod")
+    except Exception:  # noqa: BLE001
+        pass
     # Frames is a derived readout outside particle modes (n = Length x fps),
     # so it only stays visible where it is an independent input: the
     # dissolve/morph transition budget. FPS is user-editable, so it stays

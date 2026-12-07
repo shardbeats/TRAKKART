@@ -413,6 +413,7 @@ class RenderSpec:
                 "fade": float(getattr(self, "fade", 0.0) or 0.0),
                 "gradient_map": [list(s) for s in (getattr(self, "gradient_stops", None) or [])],
                 "glow_threshold": int(getattr(self, "glow_threshold", 0) or 0),
+                "color_blend": float(getattr(self, "color_blend", 0.0) or 0.0),
             },
             "texture": {
                 "halftone": int(getattr(self, "halftone", 0) or 0),
@@ -785,6 +786,8 @@ def meta_dict(
     gif_fps: int = 8,
     gif_size: int = 480,
     gif_pingpong: bool = False,
+    mod_step: float = 6.0,
+    color_blend: float = 0.0,
     ascii: dict | None = None,
     serpentine: bool = False,
     linear_light: bool = False,
@@ -818,10 +821,12 @@ def meta_dict(
         replace_color=replace_color, custom_palette=custom_palette,
         phase=phase, ascii=ascii, glitch_chroma=glitch_chroma,
         glitch_slice_bands=glitch_slice_bands, glitch_slice_max=glitch_slice_max,
+        color_blend=color_blend,
     )
     m = spec.meta()
-    m["gif"] = {"export": bool(gif_export), "frames": int(gif_frames), "mode": gif_mode,
-                "fps": int(gif_fps), "size": int(gif_size), "pingpong": bool(gif_pingpong)}
+    m["gif"] = {"export": bool(gif_export), "frames": int(gif_frames),
+                "mode": gif_mode, "fps": int(gif_fps), "size": int(gif_size),
+                "pingpong": bool(gif_pingpong), "mod_step": float(mod_step)}
     m["vector_export"] = bool(vector_export)
     m["vector_cell"] = int(vector_cell)
     return m

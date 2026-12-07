@@ -69,6 +69,10 @@ def build_tint_section(win, g: QVBoxLayout) -> None:
     brand_row.addWidget(win.lbl_brand, 1)
     win.brand_color = ""
     g.addLayout(brand_row)
+    win.sld_color_blend, _ = labeled_slider(
+        win, g, "Color blend:", 0, 100, 0,
+        "Tint the dither with the source hue/sat (Color blend); 0 = off",
+        unit="%")
 
 
 def build_grade_section(win, g: QVBoxLayout) -> None:

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QVBoxLayout,
 )
-from app.ui.panels.widgets import tight, labeled_slider
+from app.ui.panels.widgets import tight, labeled_slider, mini_slider
 
 
 def sync_photo_hint(win) -> None:
@@ -111,6 +111,22 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     g.addWidget(win.lbl_photo_hint)
     win._sync_photo_hint = lambda: sync_photo_hint(win)
     win.sld_motion, _ = labeled_slider(win, g, "Motion:", 0, 300, 100, "Animation intensity: 0 = freeze · 100 = classic · up to 300", div=100.0, unit="×")
+    mod_row = QHBoxLayout()
+    win.lbl_mod_step = QLabel("Mod step:")
+    win.lbl_mod_step.setMinimumWidth(120)
+    win.sld_mod_step, win.lbl_mod_step_value = mini_slider(
+        win, 0, 64, 6,
+        "Mod mode: total threshold travel across the clip (0 = freeze)",
+        label="Mod step")
+    win.lbl_mod_step.setBuddy(win.sld_mod_step)
+    mod_row.addWidget(win.lbl_mod_step)
+    mod_row.addWidget(win.sld_mod_step, 1)
+    mod_row.addWidget(win.lbl_mod_step_value)
+    g.addLayout(mod_row)
+    win._mod_step_widgets = (win.lbl_mod_step, win.sld_mod_step,
+                             win.lbl_mod_step_value)
+    for w in win._mod_step_widgets:
+        w.setVisible(False)  # default mode is "mix"; sync_anim_ui shows them on "mod"
     win.lbl_compat = QLabel("")
     win.lbl_compat.setWordWrap(True)
     win.lbl_compat.setObjectName("subtitleLabel")

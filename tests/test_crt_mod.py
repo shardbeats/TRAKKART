@@ -9,7 +9,7 @@ from app.anim.frames import GIF_MODE_INFO, mod_threshold
 from app.fx import apply_color_blend
 from app.gif import GIF_MODES, gif_frames, mode_desc, mode_label
 from app.pipeline import BASE_FIELDS, RenderSpec, render
-from app.presets import Preset
+from app.presets import Preset, preset_from_metadata
 from app.services.render_service import NON_SIZE_FIELDS
 
 
@@ -165,3 +165,16 @@ def test_color_blend_plumbing():
     assert "color_blend" in NON_SIZE_FIELDS
     spec = RenderSpec.from_preset(Preset(name="x", color_blend=25.0))
     assert spec.color_blend == 25.0
+
+
+def test_metadata_roundtrip_keeps_new_fields():
+    p = Preset(name="meta", mod_step=9.0, color_blend=55.0)
+    q = preset_from_metadata({"params": p.meta()})
+    assert q.mod_step == 9.0
+    assert q.color_blend == 55.0
+
+
+def test_metadata_without_new_keys_uses_defaults():
+    q = preset_from_metadata({"params": {"method": "bayer4", "palette": "SLIME"}})
+    assert q.mod_step == 6.0
+    assert q.color_blend == 0.0
