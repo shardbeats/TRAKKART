@@ -42,6 +42,8 @@ def test_liquid_side_controls_have_explicit_names(window):
     assert window.cmb_morpho_preset.accessibleName() == "Morpho preset"
     assert window.cmb_liquid_flow.accessibleDescription() != ""
     assert window.spn_liquid_speed.accessibleDescription() != ""
+    assert window.spn_goo_blobs.accessibleDescription() != ""
+    assert window.cmb_morpho_preset.accessibleDescription() != ""
 
 
 def test_liquid_side_rows_use_grid_spacing(window):
@@ -51,6 +53,8 @@ def test_liquid_side_rows_use_grid_spacing(window):
         row = _row_of(box, getattr(window, attr))
         assert row is not None, attr
         assert row.spacing() == 8, attr
+        assert row.count() == 3, attr  # [label | control | stretch]
+        assert row.itemAt(2).spacerItem() is not None, attr
 
 
 def _value_label(box, slider):
