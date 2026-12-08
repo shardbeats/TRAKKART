@@ -105,7 +105,7 @@ app/pasteup.py           :: paper overlay (post-dither stack FX)
 app/motif.py             :: custom pattern builder (4 bands)
 app/ascii.py             :: ASCII engine (charset ramp, phase-animable)
 app/cmyk.py              :: CMYK halftone (print ink)
-app/pipeline.py          :: RenderSpec + render_spec/render + meta_dict (no text since v0.14)
+app/pipeline.py          :: RenderSpec + render_spec/render + meta_dict (no text since v0.14); liquids via app.liquids, preamble via dither._prepared
 app/render_params.py     :: shared normalizers (delegates to RenderSpec.from_preset)
 app/modulation.py          :: preset modulation matrix (pure: normalize sources/routes, eval LFO/env/macro/S&H at t/u, resolve+apply to RenderSpec/kwargs; 28 targets, schema 4)
 app/palettes.py          :: original palettes

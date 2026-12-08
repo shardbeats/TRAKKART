@@ -81,6 +81,25 @@ def _nearest_palette(lum_or_rgb: np.ndarray, palette: list[tuple]) -> np.ndarray
     return nearest_palette(lum_or_rgb, palette)
 
 
+def _prepared(
+    img: Image.Image,
+    pixel_size: int = 1,
+    adjust: Adjust | dict | None = None,
+) -> Image.Image:
+    """Shared adjust-then-downscale preamble (CPU order, NEAREST).
+
+    Adjust runs on the full canvas before the pixel downscale: swapping
+    the order changes bytes (up to 2 LSB on random images), so the GPU
+    chain uses this too instead of downscale-then-adjust.
+    """
+    base = apply_adjust(img.convert("RGB"), adjust)
+    if pixel_size > 1:
+        sw = max(1, base.width // pixel_size)
+        sh = max(1, base.height // pixel_size)
+        base = base.resize((sw, sh), Image.NEAREST)
+    return base
+
+
 def ordered(
     img: Image.Image,
     palette: list[tuple] | None = None,
@@ -94,11 +113,7 @@ def ordered(
     warp: str | None = None,
 ) -> Image.Image:
     """Generic ordered dither. phase rotates the matrix (for animation)."""
-    base = apply_adjust(img.convert("RGB"), adjust)
-    if pixel_size > 1:
-        sw = max(1, base.width // pixel_size)
-        sh = max(1, base.height // pixel_size)
-        base = base.resize((sw, sh), Image.NEAREST)
+    base = _prepared(img, pixel_size, adjust)
 
     arr = np.array(base, dtype=np.float32)
     h, w = arr.shape[:2]
@@ -147,11 +162,7 @@ def error_diffusion(
     """Generic error diffusion (floyd/atkinson/burkes/sierra/jjn/stucki/stevenson + more)."""
     if kernel not in COEFFS:
         kernel = "floyd"
-    base = apply_adjust(img.convert("RGB"), adjust)
-    if pixel_size > 1:
-        sw = max(1, base.width // pixel_size)
-        sh = max(1, base.height // pixel_size)
-        base = base.resize((sw, sh), Image.NEAREST)
+    base = _prepared(img, pixel_size, adjust)
     res = run_kernel(base, kernel, palette, float(threshold), backend=backend,
                      serpentine=serpentine)
     if pixel_size > 1:
@@ -169,11 +180,7 @@ def hilbert_diffusion(
     """Hilbert-ordered error diffusion (Riemersma-style, no sweep streaks)."""
     from app.kernels import diffuse_hilbert
 
-    base = apply_adjust(img.convert("RGB"), adjust)
-    if pixel_size > 1:
-        sw = max(1, base.width // pixel_size)
-        sh = max(1, base.height // pixel_size)
-        base = base.resize((sw, sh), Image.NEAREST)
+    base = _prepared(img, pixel_size, adjust)
     if palette is None:
         lum = np.array(base.convert("L"), dtype=np.float32)
         out = diffuse_hilbert(lum, None, threshold=float(threshold))
@@ -209,11 +216,7 @@ def edges_dither(
     """Edge-detect + bayer overlay (special): dithered contours over base."""
     from PIL import ImageFilter
 
-    base = apply_adjust(img.convert("RGB"), adjust)
-    if pixel_size > 1:
-        sw = max(1, base.width // pixel_size)
-        sh = max(1, base.height // pixel_size)
-        base = base.resize((sw, sh), Image.NEAREST)
+    base = _prepared(img, pixel_size, adjust)
     edge = base.convert("L").filter(ImageFilter.FIND_EDGES)
     edge_arr = np.asarray(edge, dtype=np.float32)
     lum = np.array(base.convert("L"), dtype=np.float32)
