@@ -46,7 +46,8 @@ bytes idénticos. La forma canónica es:
 Rangos y defaults:
 
 - LFO: `shape` en `sine|triangle|saw|square`; `loops` 1..8; `phase`
-  0..1; `bipolar` bool.
+  0..1; `bipolar` bool. Valores fraccionarios de `loops` están
+  permitidos, pero solo los enteros cierran el loop perfectamente.
 - Envelope: 2..32 puntos `[[t, v], ...]` con `t` 0..1 y `v` 0..1,
   ordenados por `t`; `loop` bool. Con `loop=true` el último valor se
   iguala al primero (cierre exacto).

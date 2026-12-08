@@ -506,6 +506,8 @@ def mark_modulated(win) -> None:
                         except Exception:  # noqa: BLE001
                             pass
                     try:
+                        if w.property("origTip") is None:
+                            w.setProperty("origTip", w.toolTip())
                         parts = []
                         for r in grouped[target]:
                             parts.append(f"{r.get('source')} -> "
@@ -517,6 +519,13 @@ def mark_modulated(win) -> None:
                 elif badge is not None:
                     try:
                         badge.setVisible(False)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        orig = w.property("origTip")
+                        if orig is not None:
+                            w.setToolTip(str(orig))
+                            w.setProperty("origTip", None)
                     except Exception:  # noqa: BLE001
                         pass
             except Exception:  # noqa: BLE001
@@ -703,7 +712,7 @@ def build_mod_section(win, layout) -> None:
     sh_row.addWidget(spn_seed)
     sh_row.addWidget(QLabel("Rate:"))
     spn_rate = QDoubleSpinBox()
-    spn_rate.setRange(0.25, 64.0)
+    spn_rate.setRange(1.0, 32.0)
     spn_rate.setDecimals(2)
     spn_rate.setSingleStep(1.0)
     spn_rate.setValue(8.0)

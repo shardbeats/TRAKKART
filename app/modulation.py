@@ -134,7 +134,7 @@ def _norm_source(sid: str, raw) -> dict:
     return {
         "kind": "sh",
         "seed": int(_clamp(raw.get("seed", dflt["seed"]), 0, 999999)),
-        "rate": _clamp(raw.get("rate", dflt["rate"]), 0.25, 64.0),
+        "rate": _clamp(raw.get("rate", dflt["rate"]), 1.0, 32.0),
         "bipolar": bool(raw.get("bipolar", dflt["bipolar"])),
     }
 

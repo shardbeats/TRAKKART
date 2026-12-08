@@ -481,7 +481,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         if vals:
             kwargs = apply_values_to_kwargs(kwargs, vals)
         frame = render(small, **kwargs)
-        t = 2.0 * math.pi * i / n
+        ang = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
         if want_sheen and amt > 0:
             frame = _sheen(frame, progress=progress,
@@ -489,7 +489,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         if want_glitch:
             if base_chroma > 0:
                 amp_c = int(base_chroma)
-                dx = int(round(amp_c * amt * math.sin(t)))
+                dx = int(round(amp_c * amt * math.sin(ang)))
                 if dx:
                     frame = _chroma_fn(frame, dx=dx)
             if base_bands >= 2 and base_max > 0:
@@ -505,7 +505,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                                      seed=wave_seed_v,
                                      progress=progress)
             if base_mosh > 0:
-                mosh_amt = base_mosh * amt * (0.6 + 0.4 * math.sin(t + 1.0))
+                mosh_amt = base_mosh * amt * (0.6 + 0.4 * math.sin(ang + 1.0))
                 frame = _mosh_fn(frame, mode=mosh_mode_v,
                                  amount=max(0.0, mosh_amt),
                                  seed=mosh_seed_v, size=mosh_size_v)
@@ -519,7 +519,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                     frame = _tracking_fn(frame, max_offset=maxoff,
                                          progress=progress)
             if base_chroma > 0:
-                dx = int(round(float(base_chroma) * amt * math.sin(t)))
+                dx = int(round(float(base_chroma) * amt * math.sin(ang)))
                 if dx:
                     frame = _chroma_fn(frame, dx=dx)
             if base_wave > 0:
@@ -538,17 +538,17 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
             return frame
         if mode == "mix":
             if grain_base > 0:
-                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
+                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(ang))
                 frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
             if dust_base > 0:
-                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(t))
+                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(ang))
                 frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
         elif grain_base > 0 or dust_base > 0:
             if grain_base > 0:
-                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
+                g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(ang))
                 frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
             if dust_base > 0:
-                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(t))
+                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(ang))
                 frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
         return frame
 

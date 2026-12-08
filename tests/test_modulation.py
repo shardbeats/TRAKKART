@@ -109,7 +109,12 @@ def test_sh_rate_clamps_to_positive_bound():
         "sources": {"sh": {"rate": 9999}},
         "routes": [{"source": "sh", "target": "grain", "depth": 10}],
     })["sources"]["sh"]
-    assert clamped["rate"] == 64.0
+    assert clamped["rate"] == 32.0
+    low = normalize_mod({
+        "sources": {"sh": {"rate": "nope"}},
+        "routes": [{"source": "sh", "target": "grain", "depth": 10}],
+    })["sources"]["sh"]
+    assert low["rate"] == 1.0
 
 
 def test_signature_is_stable_and_off_when_empty():

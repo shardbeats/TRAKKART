@@ -41,6 +41,19 @@ def test_apply_and_clear_mod(window):
     assert window._mod_routes == []
 
 
+def test_mark_modulated_restores_tooltip(window):
+    from app.ui import mod_controller as mc
+
+    mc.clear_mod(window)
+    before = window.sld_grain.toolTip()
+    mc.apply_mod(window, {"routes": [{"source": "lfo1",
+                                      "target": "grain", "depth": 40}]})
+    assert "lfo1" in window.sld_grain.toolTip()
+    assert window.sld_grain.toolTip() != before
+    mc.clear_mod(window)
+    assert window.sld_grain.toolTip() == before
+
+
 def test_scrub_sets_session_time(window):
     from app.ui import mod_controller as mc
 
