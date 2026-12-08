@@ -288,17 +288,15 @@ def export_full(
         skipped = [*list_skipped, *skipped]
     if want_mp4 and (frames or mp4_stream_info or mp4_plain_stream):
         from app.exporter import MP4_SUFFIX, mp4_name as _mp4_name
+        from app.exporter import resolve_out as _resolve_out
 
         name = _mp4_name(options.base)
-        mp4_path = Path(out_dir) / name
-        if overwrite == "skip" and mp4_path.exists():
+        mp4_path = _resolve_out(
+            Path(out_dir) / name, overwrite,
+            lambda i: Path(out_dir) / f"{options.base}_{i}{MP4_SUFFIX}")
+        if mp4_path is None:
             skipped = [*skipped, "video"]
         else:
-            if overwrite == "rename":
-                i = 2
-                while mp4_path.exists():
-                    mp4_path = Path(out_dir) / f"{options.base}_{i}{MP4_SUFFIX}"
-                    i += 1
             mp4_fps_eff = int(mp4_fps if mp4_fps is not None else fps)
             mp4_w = int(mp4_w or res.width)
             mp4_h = int(mp4_h or res.height)
@@ -382,69 +380,63 @@ def export_full(
                           fps=int(fps), envelopes=envelopes)
     if want_webp and frames:
         from app.exporter import WEBP_SUFFIX, webp_name as _webp_name
+        from app.exporter import resolve_out as _resolve_out
         from app.gif import save_webp
 
-        webp_path = Path(out_dir) / _webp_name(options.base)
-        if overwrite == "skip" and webp_path.exists():
+        webp_path = _resolve_out(
+            Path(out_dir) / _webp_name(options.base), overwrite,
+            lambda i: Path(out_dir) / f"{options.base}_{i}{WEBP_SUFFIX}")
+        if webp_path is None:
             skipped = [*skipped, "webp"]
         else:
-            if overwrite == "rename":
-                i = 2
-                while webp_path.exists():
-                    webp_path = Path(out_dir) / f"{options.base}_{i}{WEBP_SUFFIX}"
-                    i += 1
             save_webp(frames, webp_path, fps=fps)
             paths["webp"] = webp_path
     if want_apng and frames:
         from app.exporter import APNG_SUFFIX, apng_name as _apng_name
+        from app.exporter import resolve_out as _resolve_out
         from app.gif import save_apng
 
-        apng_path = Path(out_dir) / _apng_name(options.base)
-        if overwrite == "skip" and apng_path.exists():
+        apng_path = _resolve_out(
+            Path(out_dir) / _apng_name(options.base), overwrite,
+            lambda i: Path(out_dir) / f"{options.base}_{i}{APNG_SUFFIX}")
+        if apng_path is None:
             skipped = [*skipped, "apng"]
         else:
-            if overwrite == "rename":
-                i = 2
-                while apng_path.exists():
-                    apng_path = Path(out_dir) / f"{options.base}_{i}{APNG_SUFFIX}"
-                    i += 1
             save_apng(frames, apng_path, fps=fps)
             paths["apng"] = apng_path
     if want_tiff:
         from app.exporter import TIFF_SUFFIX, save_tiff_still, tiff_name as _tiff_name
+        from app.exporter import resolve_out as _resolve_out
 
-        tiff_path = Path(out_dir) / _tiff_name(options.base)
-        if overwrite == "skip" and tiff_path.exists():
+        tiff_path = _resolve_out(
+            Path(out_dir) / _tiff_name(options.base), overwrite,
+            lambda i: Path(out_dir) / f"{options.base}_{i}{TIFF_SUFFIX}")
+        if tiff_path is None:
             skipped = [*skipped, "tiff"]
         else:
-            if overwrite == "rename":
-                i = 2
-                while tiff_path.exists():
-                    tiff_path = Path(out_dir) / f"{options.base}_{i}{TIFF_SUFFIX}"
-                    i += 1
             save_tiff_still(res, tiff_path, dpi=options.dpi, icc=options.icc)
             paths["tiff"] = tiff_path
     if want_social:
         from app.exporter import _save_raster
+        from app.exporter import resolve_out as _resolve_out
         from app.social import build_pack as _build_pack
         from app.social import pack_names as _pack_names
 
         for stem, packed in _build_pack(res).items():
-            social_path = Path(out_dir) / _pack_names(
-                options.base, options.format)[stem]
-            if overwrite == "skip" and social_path.exists():
+            social_path = _resolve_out(
+                Path(out_dir) / _pack_names(
+                    options.base, options.format)[stem],
+                overwrite,
+                lambda i, _stem=stem: Path(out_dir) / (
+                    f"{options.base}_{_stem}_{i}.{options.format}"))
+            if social_path is None:
                 skipped = [*skipped, f"social_{stem}"]
                 continue
-            if overwrite == "rename":
-                i = 2
-                while social_path.exists():
-                    social_path = Path(out_dir) / (
-                        f"{options.base}_{stem}_{i}.{options.format}")
-                    i += 1
             _save_raster(packed, social_path, options.format,
                          options.quality, options.dpi, options.icc)
             paths[f"social_{stem}"] = social_path
     if want_sep:
+        from app.exporter import resolve_out as _resolve_out
         from app.separations import (add_registration_marks,
                                      effective_palette, sep_name,
                                      separation_plates)
@@ -452,32 +444,28 @@ def export_full(
         colors = effective_palette(preset, res)
         plates = separation_plates(res, colors, trap_px=1 if want_trap else 0)
         for i, (hexcode, plate) in enumerate(plates):
-            sep_path = Path(out_dir) / sep_name(options.base, i, hexcode)
-            if overwrite == "skip" and sep_path.exists():
+            stem = f"{options.base}_sep_{i + 1:02d}_{hexcode}"
+            sep_path = _resolve_out(
+                Path(out_dir) / sep_name(options.base, i, hexcode),
+                overwrite,
+                lambda j, _stem=stem: Path(out_dir) / f"{_stem}_{j}.png")
+            if sep_path is None:
                 skipped = [*skipped, f"sep_{hexcode}"]
                 continue
-            if overwrite == "rename":
-                stem = f"{options.base}_sep_{i + 1:02d}_{hexcode}"
-                j = 2
-                while sep_path.exists():
-                    sep_path = Path(out_dir) / f"{stem}_{j}.png"
-                    j += 1
             add_registration_marks(plate).save(
                 str(sep_path), dpi=(options.dpi, options.dpi))
             paths[f"sep_{hexcode}"] = sep_path
     if want_sp404:
+        from app.exporter import resolve_out as _resolve_out
         from app.sp404 import sp404_frame
 
         sp404_name = f"{options.base}_sp404.bmp"
-        sp404_path = Path(out_dir) / sp404_name
-        if overwrite == "skip" and sp404_path.exists():
+        sp404_path = _resolve_out(
+            Path(out_dir) / sp404_name, overwrite,
+            lambda j: Path(out_dir) / f"{options.base}_sp404_{j}.bmp")
+        if sp404_path is None:
             skipped = [*skipped, "sp404"]
         else:
-            if overwrite == "rename":
-                j = 2
-                while sp404_path.exists():
-                    sp404_path = Path(out_dir) / f"{options.base}_sp404_{j}.bmp"
-                    j += 1
             frame = sp404_frame(res)
             frame.save(str(sp404_path), "BMP")
             paths["sp404"] = sp404_path

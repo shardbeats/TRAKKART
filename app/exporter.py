@@ -33,7 +33,7 @@ from app.export_writers import (
     _attach_meta, _attach_vector, _fit_anim_to_doc, _info_base, _save_raster,
     _srgb_icc_bytes, _thumb_image, _write_bundle, _write_legacy_bundle,
     _write_raster, estimate_tiff, export_bundle, export_with_options,
-    save_tiff_still,
+    resolve_out, save_tiff_still,
 )
 # Note: `_SRGB_ICC_BLOB`/`_SRGB_ICC_DONE` are import-time snapshots for
 # inventory completeness; the live cache lives in `export_writers` and
@@ -46,7 +46,7 @@ __all__ = ["OVERWRITE_MODES", "EXPORT_FORMATS", "SIZE_PRESETS",
            "tiff_name", "save_tiff_still", "estimate_tiff",
            "sanitize_base", "ExportSelection", "ExportOptions",
            "bundle_filenames", "plan_export",
-           "export_with_options", "export_bundle",
+           "export_with_options", "export_bundle", "resolve_out",
            "_FORMAT_EXT", "_raster_name", "_raster_keys",
            "_unique_base", "_estimate_bytes", "_main_dims",
            "_SRGB_ICC_BLOB", "_SRGB_ICC_DONE", "_srgb_icc_bytes",
