@@ -22,8 +22,9 @@ def test_video_spec_and_proxy(window):
     assert vc.proxy_size(window) == 360  # Draft 360p default
     assert vc.preview_size(window) == 360
     s = vc.spec(window)
-    assert set(s) == {"size", "mode", "frames", "fps", "pingpong", "envelopes"}
-    assert s["envelopes"] == "off"
+    assert set(s) == {"size", "mode", "frames", "fps", "pingpong",
+                      "envelopes", "mod"}
+    assert s["mod"] == "off"
     window.cmb_video_proxy.setCurrentText("Full (doc)")
     assert vc.proxy_size(window) == 0
     # Full doc falls back to the gif anim size (canvas long side).

@@ -52,9 +52,16 @@ def spec(win) -> dict:
         env_sig = envelopes_signature(getattr(win, "_envelopes", {}) or {})
     except Exception:  # noqa: BLE001
         env_sig = "off"
+    try:
+        from app.modulation import mod_signature
+        preset = win.current_params()
+        mod_sig = mod_signature(getattr(preset, "mod", None))
+    except Exception:  # noqa: BLE001
+        mod_sig = "off"
     return {"size": preview_size(win), "mode": win._gif_anim_mode(),
             "frames": win._gif_anim_frames(), "fps": win._gif_anim_fps(),
-            "pingpong": win._gif_anim_pingpong(), "envelopes": env_sig}
+            "pingpong": win._gif_anim_pingpong(), "envelopes": env_sig,
+            "mod": mod_sig}
 
 
 def proxy_changed(win) -> None:

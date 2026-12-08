@@ -317,11 +317,11 @@ class Preset:
             highlights=float(getattr(self, "highlights", 0.0)),
         )
 
-    def to_render_kwargs(self, phase: int = 0) -> dict:
+    def to_render_kwargs(self, phase: int = 0, mod_t: float | None = 0.0) -> dict:
         """pipeline.render() kwargs. Single conversion (see render_params)."""
         from app.render_params import preset_to_render_kwargs
 
-        return preset_to_render_kwargs(self, phase=phase)
+        return preset_to_render_kwargs(self, phase=phase, mod_t=mod_t)
 
     def meta(self) -> dict:
         from app.pipeline import meta_dict
@@ -505,6 +505,8 @@ class Preset:
             "palette": int(getattr(self, "pal_seed", 0) or 0),
             "chaos": int(getattr(self, "chaos_seed", 0) or 0),
         }
+        from app.modulation import mod_signature
+        m["mod"] = mod_signature(self.mod)
         return m
 
 

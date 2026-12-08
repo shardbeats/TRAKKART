@@ -98,7 +98,8 @@ def apply_palette_depth(palette: list | None | str, depth: int) -> list | None |
     return [sorted_pal[i] for i in idx]
 
 
-def preset_to_render_kwargs(preset: Any, phase: int = 0, dpi: int = 300) -> dict:
+def preset_to_render_kwargs(preset: Any, phase: int = 0, dpi: int = 300,
+                            mod_t: float | None = 0.0) -> dict:
     """Converts a Preset to `pipeline.render()` kwargs.
 
     Accepts duck-typing (does not import Preset to avoid cycles).
@@ -108,7 +109,7 @@ def preset_to_render_kwargs(preset: Any, phase: int = 0, dpi: int = 300) -> dict
     """
     from app.pipeline import RenderSpec
 
-    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi)
+    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi, mod_t=mod_t)
     spec.bg_image = getattr(preset, "bg_image", None)
     spec.bg_image_id = int(getattr(preset, "bg_image_id", 0) or 0)
     return spec.as_kwargs()

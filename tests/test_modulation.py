@@ -242,6 +242,42 @@ def test_spec_apply_keeps_caller_adjust_immutable():
     assert spec.adjust is not before
 
 
+def test_still_applies_matrix_at_t0():
+    from app.pipeline import RenderSpec
+    from app.presets import Preset
+
+    p = Preset(method="bayer4", palette="SLIME", brightness=1.0,
+               mod={"sources": {"macro": {"value": 1.0}},
+                    "routes": [{"source": "macro", "target": "brightness",
+                                "depth": 50}]})
+    kw = p.to_render_kwargs()
+    assert kw["adjust"].brightness == 2.5
+    plain = RenderSpec.from_preset(p, mod_t=None)
+    assert plain.adjust.brightness == 1.0
+
+
+def test_empty_matrix_is_byte_identical():
+    from PIL import Image
+
+    from app.pipeline import render_preset
+    from app.presets import Preset
+
+    img = Image.new("RGB", (48, 48), (120, 40, 200))
+    a = render_preset(img, Preset(method="bayer4", palette="SLIME"))
+    b = render_preset(img, Preset(method="bayer4", palette="SLIME", mod={}))
+    assert a.tobytes() == b.tobytes()
+
+
+def test_meta_carries_mod_signature():
+    from app.modulation import mod_signature
+    from app.presets import Preset
+
+    p = Preset(mod={"routes": [{"source": "lfo1",
+                                "target": "grain", "depth": 25}]})
+    assert p.meta()["mod"] == mod_signature(p.mod) != "off"
+    assert Preset().meta()["mod"] == "off"
+
+
 def test_resolve_preset_noop_and_copy_does_not_mutate():
     from app.modulation import resolve_preset
     from app.preset_model import Preset

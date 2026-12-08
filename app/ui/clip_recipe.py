@@ -31,9 +31,11 @@ def _recipe_key(win):
         import json
 
         from app.envelopes import envelopes_signature
+        from app.modulation import mod_signature
 
         env = envelopes_signature(getattr(win, "_envelopes", {}) or {})
-        return json.dumps(meta, sort_keys=True, default=str) + "|env=" + env
+        mod = mod_signature(getattr(preset, "mod", None))
+        return json.dumps(meta, sort_keys=True, default=str) + "|env=" + env + "|mod=" + mod
     except (TypeError, ValueError):
         return None
 

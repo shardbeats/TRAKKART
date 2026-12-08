@@ -187,7 +187,7 @@ class RenderSpec:
     def from_preset(preset, phase: int = 0, drift_progress: float | None = None,
                     liquid_progress: float | None = None,
                     liquid_env: float | None = None,
-                    dpi: int = 300) -> "RenderSpec":
+                    dpi: int = 300, mod_t: float | None = 0.0) -> "RenderSpec":
         """Preset -> normalized spec. Single conversion (see render_params)."""
         from app.render_params import (
             normalize_grille,
@@ -200,7 +200,7 @@ class RenderSpec:
 
         from app.liquid_morpho import coerce_morpho_preset
 
-        return RenderSpec(
+        spec = RenderSpec(
             method=preset.method,
             palette_name=preset.palette,
             threshold=float(preset.threshold),
@@ -353,6 +353,11 @@ class RenderSpec:
             bg_angle=float(getattr(preset, "bg_angle", 0.0) or 0.0),
             bg_scale=float(getattr(preset, "bg_scale", 100.0) or 100.0),
         )
+        if mod_t is not None:
+            from app.modulation import apply_modulation_to_spec
+            apply_modulation_to_spec(spec, getattr(preset, "mod", None),
+                                     t=float(mod_t), u=float(mod_t))
+        return spec
 
     def as_kwargs(self) -> dict:
         """Spec -> render() kwargs. Shallow, like the previous conversion."""
@@ -764,9 +769,10 @@ def render(img: Image.Image, **kwargs) -> Image.Image:
     return render_spec(img, RenderSpec(**kwargs))
 
 
-def render_preset(img: Image.Image, preset, phase: int = 0, dpi: int = 300) -> Image.Image:
+def render_preset(img: Image.Image, preset, phase: int = 0, dpi: int = 300,
+                  mod_t: float | None = 0.0) -> Image.Image:
     """Shortcut: render_spec(img, RenderSpec.from_preset(preset, phase, dpi))."""
-    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi)
+    spec = RenderSpec.from_preset(preset, phase=phase, dpi=dpi, mod_t=mod_t)
     spec.bg_image = getattr(preset, "bg_image", None)
     spec.bg_image_id = int(getattr(preset, "bg_image_id", 0) or 0)
     return render_spec(img, spec)
