@@ -18,7 +18,7 @@ import math
 import numpy as np
 
 from app.coerce import clamp, num
-from app.liquid_fields import remap_bilinear
+from app.liquid_fields import peak_frac, remap_bilinear
 
 
 def _value_noise(h: int, w: int, scale: float, seed: int) -> np.ndarray:
@@ -108,7 +108,7 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
         return arr
     h, w = arr.shape[0], arr.shape[1]
     rise = clamp(num(rise, 0.0), 0.0, 1.0)
-    frac = 0.25 if progress is None else float(progress)
+    frac = peak_frac(progress)
     amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
         return arr

@@ -10,6 +10,7 @@ to the loop-perfect phase every liquid engine consumes.
 from __future__ import annotations
 
 import math
+import threading
 
 import numpy as np
 
@@ -128,3 +129,70 @@ def liquid_frac(progress: float | None, flow: str = "sine",
     else:
         fe = fs
     return fe
+
+
+def peak_frac(progress: float | None) -> float:
+    """Loop peak phase: None -> 0.25 (static still), else float(progress)."""
+    return 0.25 if progress is None else float(progress)
+
+
+def blob_phase(h: int, w: int, n: int, seed: int, frac: float) -> np.ndarray:
+    """Merged orbiting-blob field in [0, 1] (sample -> orbit -> merge)."""
+    centers, radii, phi = sample_blobs(h, w, n, int(seed))
+    centers = orbit_centers(centers, phi, float(min(h, w)), frac)
+    return blob_field(h, w, centers, radii)
+
+
+class ContinuationCache:
+    """Thread-safe sim-continuation snapshots (shared morpho/ink logic).
+
+    Snapshots are (steps, state) pairs per key; advancing from a snapshot
+    is bitwise identical to recomputing from step 0 (deterministic
+    float32 updates), so callers only pay the delta. Never rebinds
+    ``_state``: holders of the dict alias keep seeing live content.
+    """
+
+    def __init__(self, stride: int = 10, max_snapshots: int = 16,
+                 max_keys: int = 4) -> None:
+        self.stride = stride
+        self.max_snapshots = max_snapshots
+        self.max_keys = max_keys
+        self._state: dict = {}
+        self._lock = threading.Lock()
+
+    def reset(self) -> None:
+        """Drop every snapshot."""
+        with self._lock:
+            self._state.clear()
+
+    def lookup(self, key, n: int):
+        """Largest cached snapshot ``k <= n`` for key; LRU-touch the key."""
+        with self._lock:
+            snaps = self._state.get(key)
+            if not snaps:
+                return None, 0
+            best = None
+            for steps, state in snaps:
+                if steps <= n and (best is None or steps > best[0]):
+                    best = (steps, state)
+            if best is None:
+                return None, 0
+            self._state[key] = self._state.pop(key)  # most recently used last
+            return best[1], best[0]
+
+    def store(self, key, snapshots) -> None:
+        """Merge snapshots under the lock, capping snapshots and live keys."""
+        if not snapshots:
+            return
+        with self._lock:
+            snaps = self._state.setdefault(key, [])
+            if len(self._state) > self.max_keys:
+                for old in list(self._state):
+                    if old != key:
+                        del self._state[old]
+                        break
+            merged = {steps: state for steps, state in snaps}
+            for steps, state in snapshots:
+                merged[steps] = state
+            ordered = sorted(merged.items())
+            self._state[key] = ordered[-self.max_snapshots:]  # drop oldest steps

@@ -16,9 +16,10 @@ Accepts a PIL Image (returns a PIL Image) or a uint8 HxWx3 ndarray
 
 from __future__ import annotations
 
-import threading
-
 import numpy as np
+
+from app.coerce import coerce_int, coerce_seed
+from app.liquid_fields import ContinuationCache
 
 MORPHO_PRESETS: dict[str, tuple[float, float]] = {
     "coral": (0.0545, 0.0620),
@@ -39,48 +40,24 @@ _DIAG = 0.05
 _STRIDE = 10
 _MAX_SNAPSHOTS = 16
 _MAX_KEYS = 4
-_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, np.ndarray]]]] = {}
-_STATE_LOCK = threading.Lock()
+_CACHE = ContinuationCache(stride=_STRIDE, max_snapshots=_MAX_SNAPSHOTS,
+                           max_keys=_MAX_KEYS)
+_STATE = _CACHE._state  # live alias: tests read ``morpho._STATE`` directly.
 
 
 def _reset_state_cache() -> None:
     """Drop every continuation snapshot (tests / after monkeypatched constants)."""
-    with _STATE_LOCK:
-        _STATE.clear()
+    _CACHE.reset()
 
 
 def _cache_lookup(key, n: int):
     """Largest cached snapshot ``k <= n`` for key; LRU-touch the key."""
-    with _STATE_LOCK:
-        snaps = _STATE.get(key)
-        if not snaps:
-            return None, 0
-        best = None
-        for steps, state in snaps:
-            if steps <= n and (best is None or steps > best[0]):
-                best = (steps, state)
-        if best is None:
-            return None, 0
-        _STATE[key] = _STATE.pop(key)  # most recently used last
-        return best[1], best[0]
+    return _CACHE.lookup(key, n)
 
 
 def _cache_store(key, snapshots) -> None:
     """Merge snapshots under the lock, capping snapshots and live keys."""
-    if not snapshots:
-        return
-    with _STATE_LOCK:
-        snaps = _STATE.setdefault(key, [])
-        if len(_STATE) > _MAX_KEYS:
-            for old in list(_STATE):
-                if old != key:
-                    del _STATE[old]
-                    break
-        merged = {steps: state for steps, state in snaps}
-        for steps, state in snapshots:
-            merged[steps] = state
-        ordered = sorted(merged.items())
-        _STATE[key] = ordered[-_MAX_SNAPSHOTS:]  # drop oldest steps
+    _CACHE.store(key, snapshots)
 
 
 def _initial_state(sh: int, sw: int, s: int) -> tuple[np.ndarray, np.ndarray]:
@@ -146,14 +123,8 @@ def morpho_field(h: int, w: int, preset: str = "coral", seed: int = 0xBEEF,
     seed.
     """
     F, k = MORPHO_PRESETS[coerce_morpho_preset(preset)]
-    try:
-        s = int(seed) % (2 ** 32)
-    except (TypeError, ValueError):
-        s = 0
-    try:
-        n = max(0, int(steps))
-    except (TypeError, ValueError):
-        n = MORPHO_STILL_STEPS
+    s = coerce_seed(seed)
+    n = max(0, coerce_int(steps, MORPHO_STILL_STEPS))
     h, w = max(1, int(h)), max(1, int(w))
     scale = min(1.0, float(MORPHO_SIM_SIDE) / float(max(h, w)))
     sh = max(1, int(round(h * scale)))

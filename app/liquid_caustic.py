@@ -13,6 +13,8 @@ import math
 
 import numpy as np
 
+from app.liquid_fields import peak_frac
+
 
 def _waves(h: int, w: int, scale: float, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Seeded directions, integer cycle counts, phases (3 waves)."""
@@ -44,7 +46,7 @@ def liquid_caustic(arr: np.ndarray, amount: float, scale: float, seed: int,
     if not amount:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    frac = 0.25 if progress is None else float(progress)
+    frac = peak_frac(progress)
     field = _caustic_field(int(h), int(w), float(scale), int(seed), frac)
     lift = (field - float(field.mean())) * float(amount)
     return np.ascontiguousarray(np.clip(arr.astype(np.float32) * (1.0 + lift[..., None]), 0, 255)

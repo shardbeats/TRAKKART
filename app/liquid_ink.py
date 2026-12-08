@@ -29,13 +29,12 @@ an ndarray) so unit tests and the pipeline share one entry.
 from __future__ import annotations
 
 import hashlib
-import threading
 from dataclasses import dataclass
 
 import numpy as np
 
 from app.coerce import coerce_float, coerce_int, coerce_seed
-from app.liquid_fields import remap_bilinear, sample_blobs
+from app.liquid_fields import ContinuationCache, remap_bilinear, sample_blobs
 
 INK_DYE_SIDE = 512
 INK_VEL_SIDE = 128
@@ -183,48 +182,24 @@ def _splat_colors(base, dh: int, dw: int, seed, splats) -> np.ndarray:
 _STRIDE = 10
 _MAX_SNAPSHOTS = 16
 _MAX_KEYS = 4
-_STATE: dict[tuple, list[tuple[int, tuple[np.ndarray, ...]]]] = {}
-_STATE_LOCK = threading.Lock()
+_CACHE = ContinuationCache(stride=_STRIDE, max_snapshots=_MAX_SNAPSHOTS,
+                           max_keys=_MAX_KEYS)
+_STATE = _CACHE._state  # live alias (same dict object, never rebound).
 
 
 def _reset_state_cache() -> None:
     """Drop every continuation snapshot (tests / after monkeypatched constants)."""
-    with _STATE_LOCK:
-        _STATE.clear()
+    _CACHE.reset()
 
 
 def _cache_lookup(key, n: int):
     """Largest cached snapshot ``k <= n`` for key; LRU-touch the key."""
-    with _STATE_LOCK:
-        snaps = _STATE.get(key)
-        if not snaps:
-            return None, 0
-        best = None
-        for steps, state in snaps:
-            if steps <= n and (best is None or steps > best[0]):
-                best = (steps, state)
-        if best is None:
-            return None, 0
-        _STATE[key] = _STATE.pop(key)  # most recently used last
-        return best[1], best[0]
+    return _CACHE.lookup(key, n)
 
 
 def _cache_store(key, snapshots) -> None:
     """Merge snapshots under the lock, capping snapshots and live keys."""
-    if not snapshots:
-        return
-    with _STATE_LOCK:
-        snaps = _STATE.setdefault(key, [])
-        if len(_STATE) > _MAX_KEYS:
-            for old in list(_STATE):
-                if old != key:
-                    del _STATE[old]
-                    break
-        merged = {steps: state for steps, state in snaps}
-        for steps, state in snapshots:
-            merged[steps] = state
-        ordered = sorted(merged.items())
-        _STATE[key] = ordered[-_MAX_SNAPSHOTS:]  # drop oldest steps
+    _CACHE.store(key, snapshots)
 
 
 def _coerce_walls(walls, h: int, w: int) -> np.ndarray:

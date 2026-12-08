@@ -15,13 +15,12 @@ from __future__ import annotations
 import numpy as np
 
 from app.liquid_fields import (
-    blob_field,
+    blob_phase,
     composite,
     meniscus_edge,
-    orbit_centers,
+    peak_frac,
     phase_mask,
     remap_bilinear,
-    sample_blobs,
 )
 
 #: Frozen v2.17 lens recipe (spike P1 approved). Custom (v2.18)
@@ -60,11 +59,9 @@ def liquid_mix(arr: np.ndarray, amount: float, blobs: int, thresh: float,
     if not amount:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    frac = 0.25 if progress is None else float(progress)
+    frac = peak_frac(progress)
     n = max(1, int(blobs))
-    centers, radii, phi = sample_blobs(h, w, n, int(seed))
-    centers = orbit_centers(centers, phi, float(min(h, w)), frac)
-    phase = blob_field(h, w, centers, radii)
+    phase = blob_phase(h, w, n, int(seed), frac)
     t = phase_mask(phase, float(thresh))
     r = WATER_OIL
     gy, gx = np.gradient(phase.astype(np.float32))
@@ -150,11 +147,9 @@ def liquid_motor_oil(arr: np.ndarray, amount: float, blobs: int, thresh: float,
     if not amount:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    frac = 0.25 if progress is None else float(progress)
+    frac = peak_frac(progress)
     n = max(1, int(blobs))
-    centers, radii, phi = sample_blobs(h, w, n, int(seed))
-    centers = orbit_centers(centers, phi, float(min(h, w)), frac)
-    phase = blob_field(h, w, centers, radii)
+    phase = blob_phase(h, w, n, int(seed), frac)
     t = phase_mask(phase, float(thresh))
     r = MOTOR_OIL
     gy, gx = np.gradient(phase.astype(np.float32))
