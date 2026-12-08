@@ -21,6 +21,8 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from app.color import luma01
+
 STENCIL_DEFAULTS: dict = {"k": None, "grain": 6.0}
 
 
@@ -76,7 +78,7 @@ def stencil_render(
 
     arr = np.asarray(base, dtype=np.float32)
     h, w = arr.shape[:2]
-    lum = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+    lum = luma01(arr)
     lum = lum.astype(np.float32)
 
     r = max(4, round(min(h, w) / 80.0)) * max(1, int(pixel_size))

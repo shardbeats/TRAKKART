@@ -7,6 +7,7 @@ import json
 import math
 
 from app.adjust import Adjust
+from app.coerce import clamp, num
 
 MOD_SOURCES = ("lfo1", "lfo2", "env1", "env2", "macro", "sh")
 LFO_SHAPES = ("sine", "triangle", "saw", "square")
@@ -48,27 +49,6 @@ SOURCE_DEFAULTS = {
 }
 
 
-def _num(value, default) -> float:
-    """Coerce to float; non-numeric / NaN / inf fall back to `default`."""
-    try:
-        f = float(value)
-    except (TypeError, ValueError):
-        return float(default)
-    if math.isnan(f) or math.isinf(f):
-        return float(default)
-    return f
-
-
-def _clamp(value, lo, hi) -> float:
-    """Clamp to [lo, hi]; non-numeric / NaN / inf fall back to `lo`."""
-    v = _num(value, lo)
-    if v < lo:
-        return lo
-    if v > hi:
-        return hi
-    return v
-
-
 def _norm_points(raw_points, default_points, loop: bool) -> list:
     """Normalize an envelope's [t, v] points into a sorted, loop-closed list.
 
@@ -80,7 +60,7 @@ def _norm_points(raw_points, default_points, loop: bool) -> list:
     if isinstance(raw_points, (list, tuple)):
         for p in raw_points:
             if isinstance(p, (list, tuple)) and len(p) == 2:
-                pts.append([_clamp(p[0], 0.0, 1.0), _clamp(p[1], 0.0, 1.0)])
+                pts.append([clamp(p[0], 0.0, 1.0), clamp(p[1], 0.0, 1.0)])
     if not pts:
         pts = [list(p) for p in default_points]
     pts.sort(key=lambda p: p[0])
@@ -111,8 +91,8 @@ def _norm_source(sid: str, raw) -> dict:
         return {
             "kind": "lfo",
             "shape": shape if shape in LFO_SHAPES else dflt["shape"],
-            "loops": _clamp(raw.get("loops", dflt["loops"]), 1.0, 8.0),
-            "phase": _clamp(raw.get("phase", dflt["phase"]), 0.0, 1.0),
+            "loops": clamp(raw.get("loops", dflt["loops"]), 1.0, 8.0),
+            "phase": clamp(raw.get("phase", dflt["phase"]), 0.0, 1.0),
             "bipolar": bool(raw.get("bipolar", dflt["bipolar"])),
         }
     if sid in ("env1", "env2"):
@@ -128,13 +108,13 @@ def _norm_source(sid: str, raw) -> dict:
         dflt = SOURCE_DEFAULTS[sid]
         return {
             "kind": "macro",
-            "value": _clamp(raw.get("value", dflt["value"]), 0.0, 1.0),
+            "value": clamp(raw.get("value", dflt["value"]), 0.0, 1.0),
         }
     dflt = SOURCE_DEFAULTS[sid]  # sh
     return {
         "kind": "sh",
-        "seed": int(_clamp(raw.get("seed", dflt["seed"]), 0, 999999)),
-        "rate": _clamp(raw.get("rate", dflt["rate"]), 1.0, 32.0),
+        "seed": int(clamp(raw.get("seed", dflt["seed"]), 0, 999999)),
+        "rate": clamp(raw.get("rate", dflt["rate"]), 1.0, 32.0),
         "bipolar": bool(raw.get("bipolar", dflt["bipolar"])),
     }
 
@@ -161,7 +141,7 @@ def normalize_mod(raw) -> dict:
         target = r.get("target")
         if source not in MOD_SOURCES or target not in MOD_TARGETS:
             continue
-        depth = _clamp(_num(r.get("depth", 0), 0), -100.0, 100.0)
+        depth = clamp(num(r.get("depth", 0), 0), -100.0, 100.0)
         curve = r.get("curve") if r.get("curve") in MOD_CURVES else "linear"
         key = (source, target, curve, depth)
         if key in seen:
@@ -213,10 +193,10 @@ def eval_lfo(cfg: dict, t: float) -> float:
     t=0 and t=1 for integer loops. Shapes live in [0, 1] and are mapped to
     signed [-1, 1] only when `bipolar` is true.
     """
-    loops = _num(cfg.get("loops", 1.0), 1.0)
-    phase = _num(cfg.get("phase", 0.0), 0.0)
+    loops = num(cfg.get("loops", 1.0), 1.0)
+    phase = num(cfg.get("phase", 0.0), 0.0)
     shape = cfg.get("shape", "sine")
-    frac = (_clamp(t, 0.0, 1.0) * loops + phase) % 1.0
+    frac = (clamp(t, 0.0, 1.0) * loops + phase) % 1.0
     if shape == "triangle":
         v = 1.0 - abs(2.0 * frac - 1.0)
     elif shape == "saw":
@@ -235,18 +215,18 @@ def _eval_points(points, t: float) -> float:
     normalization; degenerate (equal-t) segments return the segment start.
     """
     pts = points if isinstance(points, (list, tuple)) and points else [[0.0, 0.0], [1.0, 1.0]]
-    tt = _clamp(t, 0.0, 1.0)
+    tt = clamp(t, 0.0, 1.0)
     for i in range(len(pts) - 1):
-        t0 = _num(pts[i][0], 0.0)
-        v0 = _num(pts[i][1], 0.0)
-        t1 = _num(pts[i + 1][0], 1.0)
-        v1 = _num(pts[i + 1][1], 1.0)
+        t0 = num(pts[i][0], 0.0)
+        v0 = num(pts[i][1], 0.0)
+        t1 = num(pts[i + 1][0], 1.0)
+        v1 = num(pts[i + 1][1], 1.0)
         if tt <= t1:
             if t1 == t0:
                 return v0
             f = (tt - t0) / (t1 - t0)
             return v0 + f * (v1 - v0)
-    return _num(pts[-1][1], 1.0)
+    return num(pts[-1][1], 1.0)
 
 
 def eval_env(cfg: dict, t: float, u: float) -> float:
@@ -263,11 +243,11 @@ def eval_sh(cfg: dict, t: float) -> float:
     `"{seed}:{step}"` (first 4 bytes as uint32 / 2**32-1), signed by bipolar.
     Finite and deterministic for any finite float rate.
     """
-    seed = int(_num(cfg.get("seed", SOURCE_DEFAULTS["sh"]["seed"]),
-                    SOURCE_DEFAULTS["sh"]["seed"]))
-    rate = _num(cfg.get("rate", SOURCE_DEFAULTS["sh"]["rate"]),
-                SOURCE_DEFAULTS["sh"]["rate"])
-    step = math.floor(_clamp(t, 0.0, 1.0) * rate)
+    seed = int(num(cfg.get("seed", SOURCE_DEFAULTS["sh"]["seed"]),
+                   SOURCE_DEFAULTS["sh"]["seed"]))
+    rate = num(cfg.get("rate", SOURCE_DEFAULTS["sh"]["rate"]),
+               SOURCE_DEFAULTS["sh"]["rate"])
+    step = math.floor(clamp(t, 0.0, 1.0) * rate)
     digest = hashlib.md5(f"{seed}:{step}".encode("utf-8")).digest()[:4]
     v = int.from_bytes(digest, "big") / (2**32 - 1)
     return _signed(v, bool(cfg.get("bipolar", True)))
@@ -285,8 +265,8 @@ def eval_source(source: dict, t: float, u: float) -> float:
     if kind == "sh":
         return eval_sh(source, t)
     if kind == "macro":
-        return _num(source.get("value", SOURCE_DEFAULTS["macro"]["value"]),
-                    SOURCE_DEFAULTS["macro"]["value"])
+        return num(source.get("value", SOURCE_DEFAULTS["macro"]["value"]),
+                   SOURCE_DEFAULTS["macro"]["value"])
     return 0.0
 
 
@@ -320,7 +300,7 @@ def resolve_modulation(mod, base: dict, t: float = 0.0, u: float = 0.0) -> dict[
     out: dict[str, float] = {}
     for target, total in sums.items():
         lo, hi = MOD_TARGETS[target]
-        out[target] = _clamp(base.get(target, 0.0) + total, lo, hi)
+        out[target] = clamp(base.get(target, 0.0) + total, lo, hi)
     return out
 
 
@@ -329,7 +309,7 @@ def _adjust_dict(adj) -> dict:
     if isinstance(adj, Adjust):
         return adj.to_dict()
     if isinstance(adj, dict):
-        return {k: _num(v, 0.0) for k, v in adj.items() if k in ADJUST_TARGETS}
+        return {k: num(v, 0.0) for k, v in adj.items() if k in ADJUST_TARGETS}
     return {}
 
 
@@ -344,7 +324,7 @@ def base_from_spec(spec) -> dict[str, float]:
         if target in ADJUST_TARGETS:
             continue
         if hasattr(spec, target):
-            base[target] = _num(getattr(spec, target), 0.0)
+            base[target] = num(getattr(spec, target), 0.0)
     base.update(_adjust_dict(getattr(spec, "adjust", None)))
     return base
 
@@ -358,7 +338,7 @@ def base_from_kwargs(kwargs: dict) -> dict[str, float]:
         if target in ADJUST_TARGETS:
             continue
         if target in kwargs:
-            base[target] = _num(kwargs[target], 0.0)
+            base[target] = num(kwargs[target], 0.0)
     base.update(_adjust_dict(kwargs.get("adjust")))
     return base
 
@@ -421,7 +401,7 @@ def resolve_preset(preset, t: float = 0.0, u: float = 0.0) -> object:
     if not mod:
         return preset
     p = copy.copy(preset)
-    base = {target: _num(getattr(preset, target), 0.0) for target in MOD_TARGETS}
+    base = {target: num(getattr(preset, target), 0.0) for target in MOD_TARGETS}
     vals = resolve_modulation(mod, base, t, u)
     for target, value in vals.items():
         setattr(p, target, value)

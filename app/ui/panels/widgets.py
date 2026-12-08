@@ -17,11 +17,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+#: Form label width for sliders/spins (matches labeled_slider).
+LABEL_W = 120
+#: Spin box width (6 digits fit: 0-999999 seeds use wider seed rows).
+SPIN_W = 56
+#: Row spacing everywhere in the swept panels.
+ROW_SPACING = 8
+
 
 def make_group(host: QVBoxLayout, title: str) -> QVBoxLayout:
     box = QGroupBox(title)
     lay = QVBoxLayout(box)
-    lay.setSpacing(8)
+    lay.setSpacing(ROW_SPACING)
     host.addWidget(box)
     return lay
 
@@ -44,7 +51,7 @@ def make_accordion(host: QVBoxLayout):
         host.addWidget(btn)
         content = QWidget()
         lay = QVBoxLayout(content)
-        lay.setSpacing(8)
+        lay.setSpacing(ROW_SPACING)
         lay.setContentsMargins(4, 4, 4, 4)
         host.addWidget(content)
 
@@ -83,7 +90,7 @@ def collapsible_group(host: QVBoxLayout, title: str, expanded: bool = False) -> 
     host.addWidget(btn)
     content = QWidget()
     lay = QVBoxLayout(content)
-    lay.setSpacing(8)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(4, 4, 4, 4)
     content.setVisible(expanded)
     host.addWidget(content)
@@ -123,8 +130,9 @@ def labeled_slider(win, parent, label, lo, hi, val, tooltip="", div=None, unit="
     multiplier: 100 -> "1.0×", 125 -> "1.25×".
     """
     row = QHBoxLayout()
+    row.setSpacing(ROW_SPACING)
     lab = QLabel(label)
-    lab.setMinimumWidth(120)
+    lab.setMinimumWidth(LABEL_W)
     row.addWidget(lab)
     sld, val_lbl = mini_slider(win, lo, hi, val, tooltip, div, unit, label=label)
     lab.setBuddy(sld)
@@ -180,10 +188,12 @@ def spin_row(parent, label: str, lo: int, hi: int, val: int, tooltip: str = "") 
     if tooltip:
         spn.setToolTip(tooltip)
         spn.setAccessibleDescription(tooltip)
-    spn.setFixedWidth(56)
+    spn.setFixedWidth(SPIN_W)
     lab = QLabel(label)
+    lab.setMinimumWidth(LABEL_W)
     lab.setBuddy(spn)
     row = QHBoxLayout()
+    row.setSpacing(ROW_SPACING)
     row.addWidget(lab)
     row.addWidget(spn)
     row.addStretch()
@@ -202,6 +212,7 @@ def seed_row(parent, win, spin_attr: str, dice_attr: str, label_text: str,
     to the live refresh, like every other seed control.
     """
     row = QHBoxLayout()
+    row.setSpacing(ROW_SPACING)
     lab = QLabel(label_text)
     lab.setFixedWidth(88)
     row.addWidget(lab)

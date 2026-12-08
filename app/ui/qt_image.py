@@ -79,16 +79,16 @@ def clear_qimage_cache() -> None:
 
 
 def _qimage_cache_key(img: Image.Image) -> tuple:
-    """Clave por contenido: (size, mode, 256 px muestreados)."""
+    """Content key: (size, mode, 256 sampled px)."""
     from app.services.render_service import content_key
 
     return content_key(img)
 
 
 def pil_to_qimage_cached(img: Image.Image):
-    """PIL -> QImage con cache de 1 entrada: mismo contenido -> mismo objeto.
+    """PIL -> QImage with a 1-entry cache: same content -> same object.
 
-    El objeto devuelto es compartido y read-only: no mutar (QImage mutable).
+    The returned object is shared and read-only: do not mutate (QImage is mutable).
     """
     key = _qimage_cache_key(img)
     cache = _qimage_cache()

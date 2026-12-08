@@ -55,9 +55,7 @@ def _reset_common(win) -> None:
     except Exception:  # noqa: BLE001
         pass
     try:
-        from app.ui import envelope_controller as _env
-
-        _env.clear_envelopes(win)
+        win._envelopes = {}
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -193,9 +191,12 @@ def _clip_ref_for_save(win) -> dict | None:
 
 
 def _write_envelopes(win, env: dict) -> None:
-    """Widgets <- session dict (reverse of `read_envelopes`)."""
+    """Session restore: `win._envelopes` <- normalized project dict.
+
+    No widgets involved (the envelope UI rows were removed in cleanup
+    Task 6; the engine in `app.envelopes` reads the session dict).
+    """
     from app.envelopes import normalize_envelopes
-    from app.ui.envelope_controller import PARAMS
 
     try:
         norm = normalize_envelopes(dict(env or {}))
@@ -205,33 +206,6 @@ def _write_envelopes(win, env: dict) -> None:
         win._envelopes = dict(norm)
     except Exception:  # noqa: BLE001
         pass
-    labels = {"off": "Off", "flat": "Flat", "ramp": "Ramp", "lfo": "LFO"}
-    for param in PARAMS:
-        try:
-            cmb = getattr(win, f"cmb_env_{param}", None)
-            a = getattr(win, f"spn_env_{param}_a", None)
-            b = getattr(win, f"spn_env_{param}_b", None)
-            if cmb is None or a is None or b is None:
-                continue
-            cfg = norm.get(param)
-            kind = str((cfg or {}).get("kind", "off")).lower()
-            cmb.blockSignals(True)
-            cmb.setCurrentText(labels.get(kind, "Off"))
-            cmb.blockSignals(False)
-            a.blockSignals(True)
-            b.blockSignals(True)
-            if kind == "flat":
-                a.setValue(float(cfg.get("value", 0.0)))
-            elif kind == "ramp":
-                a.setValue(float(cfg.get("v0", 0.0)))
-                b.setValue(float(cfg.get("v1", 0.0)))
-            elif kind == "lfo":
-                a.setValue(float(cfg.get("base", 0.0)))
-                b.setValue(float(cfg.get("amp", 0.0)))
-            a.blockSignals(False)
-            b.blockSignals(False)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def save_project_dialog(win) -> None:
@@ -261,9 +235,8 @@ def _project_snapshot(win) -> dict:
         name = str(win.cmb_preset.currentText())
     except Exception:  # noqa: BLE001
         name = ""
-    # Legacy envelopes live in `win._envelopes` (the widget rows are gone,
-    # so `read_envelopes` always returns {} and would silently drop
-    # envelopes restored from an old .trakk on re-save).
+    # Envelopes are session-only curves kept in `win._envelopes`
+    # (no preset, no batch); restored projects carry them verbatim.
     try:
         env = dict(getattr(win, "_envelopes", {}) or {})
     except Exception:  # noqa: BLE001

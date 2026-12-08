@@ -598,11 +598,11 @@ def build_mod_section(win, layout) -> None:
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
                                    QHBoxLayout, QLabel, QPushButton,
-                                   QSlider, QSpinBox, QVBoxLayout, QWidget)
+                                   QSlider, QVBoxLayout, QWidget)
 
     from app.modulation import LFO_SHAPES, MOD_SOURCES
     from app.ui.curve_editor import CurveEditor
-    from app.ui.panels.widgets import hlab
+    from app.ui.panels.widgets import ROW_SPACING, hlab, roll_seed, seed_row
 
     init_mod(win)
     if getattr(win, "_mod_built", False):
@@ -702,15 +702,13 @@ def build_mod_section(win, layout) -> None:
     macro_row.addWidget(sld_macro, 1)
     layout.addLayout(macro_row)
     win.sld_mod_macro = sld_macro
-    sh_row = QHBoxLayout()
-    sh_row.addWidget(QLabel("Seed:"))
-    spn_seed = QSpinBox()
-    spn_seed.setRange(0, 999999)
-    spn_seed.setValue(1234)
-    spn_seed.setFixedWidth(80)
-    spn_seed.setToolTip("S&H seed")
-    sh_row.addWidget(spn_seed)
-    sh_row.addWidget(QLabel("Rate:"))
+    win.spn_mod_sh_seed, win.btn_mod_sh_dice = seed_row(
+        layout, win, "spn_mod_sh_seed", "btn_mod_sh_dice", "S&H seed:", 1234,
+        "S&H seed", "Re-roll the S&H seed",
+        lambda: roll_seed(win, "spn_mod_sh_seed", "S&H"))
+    rate_row = QHBoxLayout()
+    rate_row.setSpacing(ROW_SPACING)
+    rate_row.addWidget(QLabel("Rate:"))
     spn_rate = QDoubleSpinBox()
     spn_rate.setRange(1.0, 32.0)
     spn_rate.setDecimals(2)
@@ -718,10 +716,9 @@ def build_mod_section(win, layout) -> None:
     spn_rate.setValue(8.0)
     spn_rate.setFixedWidth(72)
     spn_rate.setToolTip("S&H steps over t=0..1")
-    sh_row.addWidget(spn_rate)
-    sh_row.addStretch()
-    layout.addLayout(sh_row)
-    win.spn_mod_sh_seed = spn_seed
+    rate_row.addWidget(spn_rate)
+    rate_row.addStretch()
+    layout.addLayout(rate_row)
     win.spn_mod_sh_rate = spn_rate
     scrub_row = QHBoxLayout()
     scrub_row.addWidget(QLabel("Scrub t:"))
@@ -743,7 +740,7 @@ def build_mod_section(win, layout) -> None:
             getattr(w, sig).connect(lambda *_a, _w=win: sync_mod(_w))
         except Exception:  # noqa: BLE001
             pass
-    for w in (spn_loops, spn_phase, spn_seed, spn_rate):
+    for w in (spn_loops, spn_phase, win.spn_mod_sh_seed, spn_rate):
         try:
             w.valueChanged.connect(lambda *_a, _w=win: sync_mod(_w))
         except Exception:  # noqa: BLE001

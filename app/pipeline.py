@@ -6,9 +6,9 @@ on continuous tone; texture and glitch run after over the dither.
 
 from __future__ import annotations
 
-from PIL import Image
+import copy
 
-import numpy as np
+from PIL import Image
 
 from app.adjust import Adjust
 from app.dither import apply_method, predither_grain_active
@@ -302,7 +302,7 @@ class RenderSpec:
             posterize=normalize_posterize(int(getattr(preset, "posterize", 0))),
             split_tone=float(getattr(preset, "split_tone", 0.0)),
             fade=float(getattr(preset, "fade", 0.0)),
-            gradient_stops=(__import__("copy").deepcopy(getattr(preset, "gradient_stops", None))
+            gradient_stops=(copy.deepcopy(getattr(preset, "gradient_stops", None))
                             if getattr(preset, "gradient_stops", None) is not None else None),
             glow_threshold=int(getattr(preset, "glow_threshold", 0)),
             halftone=normalize_halftone(int(getattr(preset, "halftone", 0))),
@@ -324,17 +324,17 @@ class RenderSpec:
             jpeg=float(getattr(preset, "jpeg", 0.0) or 0.0),
             post_blur=float(getattr(preset, "post_blur", 0.0) or 0.0),
             post_sharpen=int(getattr(preset, "post_sharpen", 0) or 0),
-            fx_stack=(__import__("copy").deepcopy(getattr(preset, "fx_stack", None))
+            fx_stack=(copy.deepcopy(getattr(preset, "fx_stack", None))
                       if getattr(preset, "fx_stack", None) is not None else None),
-            motif=(__import__("copy").deepcopy(getattr(preset, "motif", None))
+            motif=(copy.deepcopy(getattr(preset, "motif", None))
                    if getattr(preset, "motif", None) is not None else None),
-            ascii=(__import__("copy").deepcopy(getattr(preset, "ascii", None))
+            ascii=(copy.deepcopy(getattr(preset, "ascii", None))
                    if getattr(preset, "ascii", None) is not None else None),
-            stencil=(__import__("copy").deepcopy(getattr(preset, "stencil", None))
+            stencil=(copy.deepcopy(getattr(preset, "stencil", None))
                      if getattr(preset, "stencil", None) is not None else None),
-            riso=(__import__("copy").deepcopy(getattr(preset, "riso", None))
+            riso=(copy.deepcopy(getattr(preset, "riso", None))
                   if getattr(preset, "riso", None) is not None else None),
-            warp=(__import__("copy").deepcopy(getattr(preset, "warp", None))
+            warp=(copy.deepcopy(getattr(preset, "warp", None))
                   if getattr(preset, "warp", None) is not None else None),
             drift_pattern=str(getattr(preset, "drift_pattern", "off") or "off"),
             drift_amount=float(getattr(preset, "drift_amount", 0.0) or 0.0),
@@ -418,7 +418,7 @@ class RenderSpec:
             "fx": {"jpeg": float(getattr(self, "jpeg", 0.0) or 0.0),
                    "post_blur": float(getattr(self, "post_blur", 0.0) or 0.0),
                    "post_sharpen": int(getattr(self, "post_sharpen", 0) or 0),
-                   "stack": (__import__("copy").deepcopy(self.fx_stack)
+                   "stack": (copy.deepcopy(self.fx_stack)
                              if self.fx_stack is not None else None)},
             "grade": {
                 "duotone": [str(getattr(self, "duotone_dark", "")),
@@ -506,15 +506,15 @@ class RenderSpec:
                 "blend": str(getattr(self, "paste_blend", "overlay") or "overlay"),
                 "seed": int(getattr(self, "paste_seed", 0x9A57) or 0),
             },
-            "motif": (__import__("copy").deepcopy(self.motif)
+            "motif": (copy.deepcopy(self.motif)
                       if self.motif is not None else None),
-            "ascii": (__import__("copy").deepcopy(self.ascii)
+            "ascii": (copy.deepcopy(self.ascii)
                       if getattr(self, "ascii", None) is not None else None),
-            "stencil": (__import__("copy").deepcopy(self.stencil)
+            "stencil": (copy.deepcopy(self.stencil)
                         if getattr(self, "stencil", None) is not None else None),
-            "riso": (__import__("copy").deepcopy(self.riso)
+            "riso": (copy.deepcopy(self.riso)
                      if getattr(self, "riso", None) is not None else None),
-            "warp": (__import__("copy").deepcopy(self.warp)
+            "warp": (copy.deepcopy(self.warp)
                      if getattr(self, "warp", None) is not None else None),
         }
 
@@ -596,106 +596,9 @@ def render_base(img: Image.Image, spec: RenderSpec) -> Image.Image:
     # LIQUID order: goo -> caustic -> warp -> water_oil -> morpho -> ink.
     # Photometric lifts stack in recipe order; single-effect recipes
     # are byte-identical regardless of position.
-    if float(getattr(s, "pre_goo", 0.0) or 0.0) > 0:
-        from app.liquid_goo import liquid_goo
+    from app.liquids import apply_liquids
 
-        _th = getattr(s, "pre_goo_thresh", 0.5)
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_goo(
-            np.asarray(canvas),
-            amount=float(getattr(s, "pre_goo", 0.0) or 0.0) * _env,
-            blobs=int(getattr(s, "pre_goo_blobs", 6) or 6),
-            thresh=float(0.5 if _th is None else _th),
-            seed=int(getattr(s, "goo_seed", 0x607) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if float(getattr(s, "pre_caustic", 0.0) or 0.0) > 0:
-        from app.liquid_caustic import liquid_caustic
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_caustic(
-            np.asarray(canvas),
-            amount=float(getattr(s, "pre_caustic", 0.0) or 0.0) * _env,
-            scale=float(2.0 if getattr(s, "pre_caustic_scale", 2.0) is None
-                        else getattr(s, "pre_caustic_scale", 2.0)),
-            seed=int(getattr(s, "caustic_seed", 0xCA57) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if float(getattr(s, "pre_warp", 0.0) or 0.0) > 0:
-        from app.liquid_warp import liquid_warp
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_warp(
-            np.asarray(canvas),
-            amount_px=float(getattr(s, "pre_warp", 0.0) or 0.0) * _env,
-            scale=float(getattr(s, "pre_warp_scale", 2.0) or 2.0),
-            seed=int(getattr(s, "warp_seed", 0x51A7) or 0),
-            rise=float(getattr(s, "pre_warp_rise", 0.0) or 0.0),
-            drift=float(1.0 if getattr(s, "pre_warp_drift", 1.0) is None
-                        else getattr(s, "pre_warp_drift", 1.0)),
-            twist=float(1.0 if getattr(s, "pre_warp_twist", 1.0) is None
-                        else getattr(s, "pre_warp_twist", 1.0)),
-            twist_seed=(None if getattr(s, "twist_seed", None) is None
-                        else int(getattr(s, "twist_seed"))),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if str(getattr(s, "liquid_method", "water") or "water") == "water_oil":
-        from app.liquid_mix import WATER_OIL, liquid_mix
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_mix(
-            np.asarray(canvas),
-            amount=float(WATER_OIL["amount"]) * _env,
-            blobs=int(WATER_OIL["blobs"]),
-            thresh=float(WATER_OIL["thresh"]),
-            edge=float(WATER_OIL["edge"]),
-            seed=int(getattr(s, "mix_seed", 0x6D17) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if float(getattr(s, "pre_morpho", 0.0) or 0.0) > 0:
-        from app.liquid_morpho import liquid_morpho
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_morpho(
-            np.asarray(canvas),
-            amount=float(getattr(s, "pre_morpho", 0.0) or 0.0) * _env,
-            preset=str(getattr(s, "pre_morpho_preset", "coral") or "coral"),
-            seed=int(getattr(s, "morpho_seed", 0xBEEF) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress))))
-    if float(getattr(s, "pre_ink", 0.0) or 0.0) > 0:
-        from app.liquid_ink import liquid_ink
-
-        _env = getattr(s, "liquid_env", None)
-        _env = 1.0 if _env is None else max(0.0, min(1.0, float(_env)))
-        canvas = Image.fromarray(liquid_ink(
-            np.asarray(canvas),
-            amount=float(getattr(s, "pre_ink", 0.0) or 0.0) * _env,
-            seed=int(getattr(s, "ink_seed", 0x1CE) or 0),
-            progress=(None if getattr(s, "liquid_progress", None) is None
-                      else float(s.liquid_progress)),
-            scale=float(getattr(s, "ink_scale", 1.0)),
-            flow=float(getattr(s, "ink_flow", 1.15)),
-            swirl=float(getattr(s, "ink_swirl", 1.0)),
-            density=float(getattr(s, "ink_density", 0.5)),
-            splats=int(getattr(s, "ink_splats", 12)),
-            spread=int(getattr(s, "ink_spread", 30)),
-            detail=float(getattr(s, "ink_detail", 0.35)),
-            vorticity=float(getattr(s, "ink_vorticity", 20.0)),
-            vel_diss=float(getattr(s, "ink_vel_diss", 0.18)),
-            dye_diss=float(getattr(s, "ink_dye_diss", 0.24)),
-            dye_gain=float(getattr(s, "ink_dye_gain", 2.5)),
-            splat_sigma=float(getattr(s, "ink_splat_sigma", 0.8)),
-            pressure=int(getattr(s, "ink_pressure", 24)),
-            cfl=float(getattr(s, "ink_cfl", 1.2)),
-            vel_side=int(getattr(s, "ink_vel_side", 128)),
-            dye_side=int(getattr(s, "ink_dye_side", 512)),
-            deform=float(getattr(s, "ink_deform", 0.5))))
+    canvas = apply_liquids(canvas, s)
     if s.pre_blur or s.pre_sharpen or s.pre_hue or s.pre_denoise or s.pre_smooth:
         canvas = apply_pre(canvas, blur=s.pre_blur, sharpen=s.pre_sharpen, hue=s.pre_hue,
                            denoise=s.pre_denoise, smooth=s.pre_smooth)

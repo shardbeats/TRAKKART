@@ -117,6 +117,38 @@ def _save_raster(img: Image.Image, path: Path, fmt: str, quality: int,
         raise
 
 
+def resolve_out(path: str | Path, mode: str = "overwrite",
+                suffix_fn=None) -> Path | None:
+    """One overwrite policy for a single output path (shared).
+
+    - ``"overwrite"`` (or anything else): return `path` unchanged.
+    - ``"skip"``: return None when `path` exists (the caller records its
+      skip key), else return `path`.
+    - ``"rename"``: return `path` when free, else `suffix_fn(2)`,
+      `suffix_fn(3)`, ... until free. `suffix_fn` maps the 1-based index
+      to a candidate Path (first tried index is 2, matching the legacy
+      `_2` naming); when omitted, `_2`, `_3`, ... go before the suffix.
+
+    Replaces the per-format skip/rename loops in `export_full` (the
+    bundle-level base rename in `export_with_options` stays: it is
+    atomic per base, a different shape, single site).
+    """
+    path = Path(path)
+    if mode == "skip" and path.exists():
+        return None
+    if mode != "rename" or not path.exists():
+        return path
+    if suffix_fn is None:
+        suffix_fn = lambda i: path.with_name(  # noqa: E731
+            f"{path.stem}_{i}{path.suffix}")
+    i = 2
+    while True:
+        cand = Path(suffix_fn(i))
+        if not cand.exists():
+            return cand
+        i += 1
+
+
 def export_with_options(
     img: Image.Image,
     out_dir: str | Path,

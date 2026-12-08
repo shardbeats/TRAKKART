@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from app.liquid_fields import blob_field, orbit_centers, sample_blobs
+from app.liquid_fields import blob_phase, peak_frac
 
 
 def liquid_goo(arr: np.ndarray, amount: float, blobs: int, thresh: float,
@@ -21,11 +21,9 @@ def liquid_goo(arr: np.ndarray, amount: float, blobs: int, thresh: float,
     if not amount:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    frac = 0.25 if progress is None else float(progress)
+    frac = peak_frac(progress)
     n = max(1, int(blobs))
-    centers, radii, phi = sample_blobs(h, w, n, int(seed))
-    centers = orbit_centers(centers, phi, float(min(h, w)), frac)
-    field = blob_field(h, w, centers, radii)
+    field = blob_phase(h, w, n, int(seed), frac)
     lift = (field - float(thresh)) * float(amount) * 255.0
     return np.ascontiguousarray(np.clip(arr.astype(np.float32) + lift[..., None], 0, 255)
                                 .astype(np.uint8))

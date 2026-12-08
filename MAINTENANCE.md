@@ -105,7 +105,7 @@ app/pasteup.py           :: paper overlay (post-dither stack FX)
 app/motif.py             :: custom pattern builder (4 bands)
 app/ascii.py             :: ASCII engine (charset ramp, phase-animable)
 app/cmyk.py              :: CMYK halftone (print ink)
-app/pipeline.py          :: RenderSpec + render_spec/render + meta_dict (no text since v0.14)
+app/pipeline.py          :: RenderSpec + render_spec/render + meta_dict (no text since v0.14); liquids via app.liquids, preamble via dither._prepared
 app/render_params.py     :: shared normalizers (delegates to RenderSpec.from_preset)
 app/modulation.py          :: preset modulation matrix (pure: normalize sources/routes, eval LFO/env/macro/S&H at t/u, resolve+apply to RenderSpec/kwargs; 28 targets, schema 4)
 app/palettes.py          :: original palettes
@@ -136,12 +136,12 @@ app/dnd.py               :: drop classification (http/data/blob/local/ignore)
 app/safety.py            :: size/vector guards (TooBigError)
 app/ops.py               :: rotate/flip/invert + undo cap 20
 app/services/            :: render / export / image_io services
-app/ui/main_window.py    :: MainWindow facade (R2 + SPLIT G): setup + refresh router + delegation; view-logic groups in window_preview/video/keys/dialogs/clip.py
+app/ui/main_window.py    :: MainWindow facade (R2 + SPLIT G): setup + refresh router + delegation; session defaults in window_state.WindowState; view-logic groups in window_preview/video/keys/dialogs/clip.py
 app/ui/clip_controller.py :: facade (SPLIT E): state/strip/io/playback/recipe/export in clip_state/strip/io/playback/recipe/export.py
 app/ui/window_assembly.py:: frame + 6-page accordion + action bar + single-canvas preview
 app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
-app/ui/params_controller.py :: facade (SIM A): bindings+build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
+app/ui/params_controller.py :: facade (SIM A): bindings in params_bindings.py, build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
 app/ui/mod_controller.py :: modulation matrix panel (route list + per-source editor + session scrub + M badges + live hint)
 app/ui/curve_editor.py   :: point-envelope curve editor (CurveEditor widget, 2..32 points)
 app/ui/params_binding.py :: widget get/set factories

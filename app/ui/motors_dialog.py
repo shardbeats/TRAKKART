@@ -28,7 +28,7 @@ class MotorsDialog(QDialog):
         super().__init__(parent if parent is not None else win)
         src = getattr(win, "src", None)
         if src is None:
-            raise ValueError("Sin imagen: abre una imagen antes de ver los motores.")
+            raise ValueError("No image: open an image before browsing the motors.")
         self._win = win
         self._src = src
         self._recipe = win.current_params().to_dict()

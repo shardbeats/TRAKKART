@@ -17,7 +17,8 @@ import math
 
 import numpy as np
 
-from app.liquid_fields import remap_bilinear
+from app.coerce import clamp, num
+from app.liquid_fields import peak_frac, remap_bilinear
 
 
 def _value_noise(h: int, w: int, scale: float, seed: int) -> np.ndarray:
@@ -106,26 +107,14 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
     if not amount_px:
         return arr
     h, w = arr.shape[0], arr.shape[1]
-    try:
-        _r = float(rise or 0.0)
-    except (TypeError, ValueError):
-        _r = 0.0
-    rise = 0.0 if math.isnan(_r) else max(0.0, min(1.0, _r))
-    frac = 0.25 if progress is None else float(progress)
+    rise = clamp(num(rise, 0.0), 0.0, 1.0)
+    frac = peak_frac(progress)
     amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
         return arr
     if rise > 0.0:
-        try:
-            _d = float(drift if drift is not None else 1.0)
-        except (TypeError, ValueError):
-            _d = 1.0
-        try:
-            _t = float(twist if twist is not None else 1.0)
-        except (TypeError, ValueError):
-            _t = 1.0
-        drift = 1.0 if math.isnan(_d) else max(0.0, min(1.0, _d))
-        twist = 1.0 if math.isnan(_t) else max(0.0, min(1.0, _t))
+        drift = clamp(num(drift, 1.0), 0.0, 1.0)
+        twist = clamp(num(twist, 1.0), 0.0, 1.0)
         if drift == 0.0 and twist == 0.0:
             return arr  # no shift means no resampling (identity)
         cells = max(2, int(round(float(scale) * 4.0)))

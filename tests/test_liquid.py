@@ -22,7 +22,10 @@ from app.liquid_fields import (
 from app.liquid_goo import liquid_goo
 
 
-from app.liquid_mix import MOTOR_OIL, WATER_OIL, liquid_mix, liquid_motor_oil
+from app.liquid_mix import WATER_OIL, liquid_mix
+
+
+from app.liquid_motor import MOTOR_OIL, liquid_motor_oil
 
 
 from app import liquid_warp as _lw
@@ -2224,3 +2227,40 @@ def test_cache_key_isolated_by_params():
     morpho_field(64, 64, "mitosis", 7, 80)  # different preset must not poison
     b = morpho_field(64, 64, "coral", 7, 80)
     assert a.tobytes() == b.tobytes()
+
+
+# ---- shared liquid helpers (cleanup Task 2): peak/blob/cache. ----
+
+
+def test_peak_frac_none_is_quarter():
+    from app.liquid_fields import peak_frac
+    assert peak_frac(None) == 0.25
+    assert peak_frac(0.5) == 0.5
+    assert peak_frac(0.0) == 0.0
+
+
+def test_blob_phase_matches_hand_triplet():
+    from app.liquid_fields import blob_field, blob_phase, orbit_centers, sample_blobs
+    h, w, n, seed, frac = 32, 40, 4, 99, 0.25
+    centers, radii, phi = sample_blobs(h, w, n, int(seed))
+    centers = orbit_centers(centers, phi, float(min(h, w)), frac)
+    want = blob_field(h, w, centers, radii)
+    got = blob_phase(h, w, n, seed, frac)
+    assert np.array_equal(got, want)
+
+
+def test_continuation_cache_hit_miss_and_eviction():
+    from app.liquid_fields import ContinuationCache
+    cache = ContinuationCache(stride=10, max_snapshots=2, max_keys=1)
+    assert cache.lookup("k", 20) == (None, 0)
+    cache.store("k", [(10, "s10"), (20, "s20")])
+    assert cache.lookup("k", 20) == ("s20", 20)
+    assert cache.lookup("k", 15) == ("s10", 10)
+    cache.store("k", [(30, "s30")])  # cap: keep 2 newest
+    assert cache.lookup("k", 30) == ("s30", 30)
+    assert cache.lookup("k", 25) == ("s20", 20)
+    cache.store("other", [(5, "x")])  # max_keys=1: evicts "k"
+    assert cache.lookup("k", 20) == (None, 0)
+    assert cache.lookup("other", 5) == ("x", 5)
+    cache.reset()
+    assert cache.lookup("other", 5) == (None, 0)

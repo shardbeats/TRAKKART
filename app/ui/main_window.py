@@ -41,132 +41,135 @@ class MainWindow(QMainWindow):
     def __init__(self, out_dir: Path | None = None, db_path: Path | None = None,
                  prefs_path: Path | None = None) -> None:
         super().__init__()
+        from app.ui.window_state import WindowState
+
+        self._state = WindowState()
         self.src: Image.Image | None = None
-        self.src_name: str = "trakkart_cover"
+        self.src_name: str = self._state.src_name
         # Session-only background image (never serialized in the preset).
         self.bg_img: Image.Image | None = None
-        self.bg_name: str = ""
-        self.bg_seq: int = 0
+        self.bg_name: str = self._state.bg_name
+        self.bg_seq: int = self._state.bg_seq
         self.result: Image.Image | None = None
         self.history = ImageHistory()
         # -- recipe undo (light param stack, cap 50; image undo is separate) --
         self._recipe_undo = RecipeUndo()
-        self._last_recipe: dict | None = None
-        self._last_recipe_name: str = ""
-        self._last_recipe_t: float = 0.0
-        self.crop_fx = 50.0
-        self.crop_fy = 50.0
-        self.crop_zoom = 1.0
+        self._last_recipe: dict | None = self._state._last_recipe
+        self._last_recipe_name: str = self._state._last_recipe_name
+        self._last_recipe_t: float = self._state._last_recipe_t
+        self.crop_fx = self._state.crop_fx
+        self.crop_fy = self._state.crop_fy
+        self.crop_zoom = self._state.crop_zoom
         # -- canvas W×H link (Photoshop-style aspect lock, off by default) --
-        self._canvas_link: bool = False
-        self._canvas_link_ratio: float = 1.0
+        self._canvas_link: bool = self._state._canvas_link
+        self._canvas_link_ratio: float = self._state._canvas_link_ratio
         self.setAcceptDrops(True)
         self.out_dir = Path(out_dir) if out_dir else get_out_dir()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self.store = HistoryStore(db_path if db_path else get_db_path())
         self._prefs_path = Path(prefs_path) if prefs_path else None
-        self._batch_start: float = 0.0
-        self._batch_out: Path | None = None
-        self._batch_zip: bool = False
+        self._batch_start: float = self._state._batch_start
+        self._batch_out: Path | None = self._state._batch_out
+        self._batch_zip: bool = self._state._batch_zip
         # Vector/GIF outputs + size/format: live in the preset (recipe);
         # each dialog picks per operation (no duplicated panel).
-        self._vector_export: bool = False
-        self._vector_cell: int = 8
-        self._vector_black: bool = False
-        self._gif_export: bool = False
-        self._gif_frames: int = 6
-        self._gif_mode: str = "both"
-        self._gif_fps: int = 8
-        self._gif_size: int = 1200
-        self._gif_pingpong: bool = False
-        self._export_size: int = 3000
-        self._export_format: str = "png"
-        self._export_quality: int = 90
-        self.duotone_dark: str = ""
-        self.duotone_light: str = ""
-        self.border_color: str = "#000000"
+        self._vector_export: bool = self._state._vector_export
+        self._vector_cell: int = self._state._vector_cell
+        self._vector_black: bool = self._state._vector_black
+        self._gif_export: bool = self._state._gif_export
+        self._gif_frames: int = self._state._gif_frames
+        self._gif_mode: str = self._state._gif_mode
+        self._gif_fps: int = self._state._gif_fps
+        self._gif_size: int = self._state._gif_size
+        self._gif_pingpong: bool = self._state._gif_pingpong
+        self._export_size: int = self._state._export_size
+        self._export_format: str = self._state._export_format
+        self._export_quality: int = self._state._export_quality
+        self.duotone_dark: str = self._state.duotone_dark
+        self.duotone_light: str = self._state.duotone_light
+        self.border_color: str = self._state.border_color
         # The palette in use is the custom strip (named presets are
         # starting points). _palette_base remembers which one it came from.
-        self._palette_base: str = "SLIME"
-        self._palette_dirty: bool = False
-        self._palette_locks: list[bool] = []
-        self._adjust_locks: dict[str, bool] = {}
-        self.fx_stack_data: list = []
+        self._palette_base: str = self._state._palette_base
+        self._palette_dirty: bool = self._state._palette_dirty
+        self._palette_locks: list[bool] = list(self._state._palette_locks)
+        self._adjust_locks: dict[str, bool] = dict(self._state._adjust_locks)
+        self.fx_stack_data: list = list(self._state.fx_stack_data)
         ensure_bundled(get_presets_dir())
         from app.palette_library import ensure_bundled_palettes
         from app.paths import get_palettes_dir
 
         ensure_bundled_palettes(get_palettes_dir())
         self._batch_worker: BatchWorker | None = None
-        self._batch_cancel: list[bool] = [False]
+        self._batch_cancel: list[bool] = list(self._state._batch_cancel)
         self._export_worker = None
-        self._export_sync = False
+        self._export_sync = self._state._export_sync
         # -- watch folder (R11): auto-batch with a fixed preset --
         self._watcher = None
         self._watch_timer = None
-        self._watch_src: Path | None = None
-        self._watch_dst: Path | None = None
-        self._watch_preset: str = ""
-        self._watch_busy: bool = False
-        self._watch_pending: bool = False
+        self._watch_src: Path | None = self._state._watch_src
+        self._watch_dst: Path | None = self._state._watch_dst
+        self._watch_preset: str = self._state._watch_preset
+        self._watch_busy: bool = self._state._watch_busy
+        self._watch_pending: bool = self._state._watch_pending
         self._watch_worker = None
-        self._watch_cancel: list[bool] = [False]
+        self._watch_cancel: list[bool] = list(self._state._watch_cancel)
         self._preview_worker = None
-        self._preview_token = 0
-        self._preview_pending = False
+        self._preview_token = self._state._preview_token
+        self._preview_pending = self._state._preview_pending
         # -- progressive preview: proxy first, doc refine after idle --
-        self._preview_is_proxy: bool = False
+        self._preview_is_proxy: bool = self._state._preview_is_proxy
         self._refine_worker = None
-        self._refine_t0: float = 0.0
-        self._refine_gen: int = 0
-        self._refine_gen_started: int = -1
+        self._refine_t0: float = self._state._refine_t0
+        self._refine_gen: int = self._state._refine_gen
+        self._refine_gen_started: int = self._state._refine_gen_started
         # -- compare: hold-to-compare (single canvas, no ORIGINAL panel) --
-        self._comparing: bool = False
+        self._comparing: bool = self._state._comparing
         # -- safe areas 9:16 (R12, display-only chrome guides) --
-        self._show_safe: bool = True
+        self._show_safe: bool = self._state._show_safe
         # -- SP-404 OLED preview (display-only 128x64 1-bit, stills) --
-        self._sp404_preview: bool = False
+        self._sp404_preview: bool = self._state._sp404_preview
         # -- daltonism preview (display-only CVD simulation, stills) --
-        self._cvd_mode: str = "off"
+        self._cvd_mode: str = self._state._cvd_mode
         # -- video mode: full canvas preview, 1200px default --
-        self._video_on: bool = False
-        self._video_frames: list = []
-        self._video_idx: int = 0
-        self._video_playing: bool = True
+        self._video_on: bool = self._state._video_on
+        self._video_frames: list = list(self._state._video_frames)
+        self._video_idx: int = self._state._video_idx
+        self._video_playing: bool = self._state._video_playing
         self._video_worker = None
-        self._video_token: int = 0
-        self._video_fingerprint: str = ""
-        self._video_fingerprint_req: str = ""
-        self._video_is_draft: bool = False
+        self._video_token: int = self._state._video_token
+        self._video_fingerprint: str = self._state._video_fingerprint
+        self._video_fingerprint_req: str = self._state._video_fingerprint_req
+        self._video_is_draft: bool = self._state._video_is_draft
         # -- morph chain (B..F images for morph mode, session-only) --
         self.morph_src = None
-        self.morph_path = ""
-        self.morph_list: list = []
+        self.morph_path = self._state.morph_path
+        self.morph_list: list = list(self._state.morph_list)
         # -- envelopes (session-only curves, candidate #3, never in presets) --
-        self._envelopes: dict = {}
+        self._envelopes: dict = dict(self._state._envelopes)
         # -- modulation matrix (preset mod + session scrub/source edits) --
-        self._mod: dict = {}
-        self._mod_scrub: float = 0.0
-        self._mod_source_cfg: dict = {}
+        self._mod: dict = dict(self._state._mod)
+        self._mod_scrub: float = self._state._mod_scrub
+        self._mod_source_cfg: dict = dict(self._state._mod_source_cfg)
         # -- clip import (session-only, <=120f, 720p proxy) --
-        self._clip_frames: list = []
-        self._clip_info: dict = {}
-        self._clip_start: int = 0
-        self._clip_end: int = -1
-        self._clip_dither_cache: dict = {}
-        self._clip_audio: str = ""
-        self._clip_playing: bool = False
+        self._clip_frames: list = list(self._state._clip_frames)
+        self._clip_info: dict = dict(self._state._clip_info)
+        self._clip_start: int = self._state._clip_start
+        self._clip_end: int = self._state._clip_end
+        self._clip_dither_cache: dict = dict(self._state._clip_dither_cache)
+        self._clip_audio: str = self._state._clip_audio
+        self._clip_playing: bool = self._state._clip_playing
         # -- clip preview worker (async dither; latest token paints) --
         self._clip_worker = None
-        self._clip_token: int = 0
-        self._clip_pending = None
+        self._clip_token: int = self._state._clip_token
+        self._clip_pending = self._state._clip_pending
         from PySide6.QtCore import QTimer
 
         # -- viewport: prefs default BEFORE _build_menus (actions read it) --
-        self.viewport_mode: str = "live"
+        self.viewport_mode: str = self._state.viewport_mode
         # 100% (Ctrl+1) requests a full/doc render, not the proxy.
-        self._full_preview: bool = False
-        self._last_preview_side: int | None = None
+        self._full_preview: bool = self._state._full_preview
+        self._last_preview_side: int | None = self._state._last_preview_side
         try:
             from app.export_prefs import load_prefs as _load_prefs
 
@@ -245,7 +248,7 @@ class MainWindow(QMainWindow):
         self.refresh_palette_list()
         self._apply_preset("SLIME_FS")
         self._status("Open an image to start.")
-        self._session_restored = False
+        self._session_restored = self._state._session_restored
         try:
             from app.ui import session_flow as _sess
 

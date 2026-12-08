@@ -11,10 +11,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from app import accelerate as _acc
-
-
-def _rgb(img: Image.Image) -> Image.Image:
-    return img.convert("RGB")
+from app.color import ensure_rgb, luma_rec601, parse_hex, smoothstep01
 
 
 def apply_pre(
@@ -25,7 +22,7 @@ def apply_pre(
     denoise: int = 0,
     smooth: float = 0.0,
 ) -> Image.Image:
-    out = _rgb(img)
+    out = ensure_rgb(img)
     if float(blur) > 0:
         out = out.filter(ImageFilter.GaussianBlur(radius=float(blur)))
     for _ in range(max(0, int(sharpen))):
@@ -40,7 +37,7 @@ def _apply_hue_numpy(img: Image.Image, degrees: float = 0.0) -> Image.Image:
     """Rotate hue in HSV (vectorized numpy, original implementation)."""
     if float(degrees) == 0:
         return img
-    arr = np.array(_rgb(img), dtype=np.float32) / 255.0
+    arr = np.array(ensure_rgb(img), dtype=np.float32) / 255.0
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
     cmax = np.maximum(np.maximum(r, g), b)
     cmin = np.minimum(np.minimum(r, g), b)
@@ -79,7 +76,7 @@ def apply_hue(img: Image.Image, degrees: float = 0.0) -> Image.Image:
     if float(degrees) == 0:
         return img
     if _acc.has_numba():
-        src = np.array(_rgb(img))  # uint8 HxWx3
+        src = np.array(ensure_rgb(img))  # uint8 HxWx3
         return Image.fromarray(_acc.hue(src, float(degrees) / 360.0))
     return _apply_hue_numpy(img, degrees)
 
@@ -92,7 +89,7 @@ def apply_denoise(img: Image.Image, strength: int = 0) -> Image.Image:
     size = max(3, min(11, 2 * s + 1))
     if size % 2 == 0:
         size += 1
-    return _rgb(img).filter(ImageFilter.MedianFilter(size=size))
+    return ensure_rgb(img).filter(ImageFilter.MedianFilter(size=size))
 
 
 def apply_smooth(img: Image.Image, strength: float = 0.0) -> Image.Image:
@@ -100,7 +97,7 @@ def apply_smooth(img: Image.Image, strength: float = 0.0) -> Image.Image:
     s = float(strength)
     if s <= 0:
         return img
-    return _rgb(img).filter(ImageFilter.GaussianBlur(radius=s * 0.5))
+    return ensure_rgb(img).filter(ImageFilter.GaussianBlur(radius=s * 0.5))
 
 
 def apply_glow(img: Image.Image, radius: float = 0.0, intensity: float = 0.0,
@@ -112,16 +109,16 @@ def apply_glow(img: Image.Image, radius: float = 0.0, intensity: float = 0.0,
     """
     if float(radius) <= 0 or float(intensity) <= 0:
         return img
-    base = _rgb(img)
+    base = ensure_rgb(img)
     blurred = base.filter(ImageFilter.GaussianBlur(radius=float(radius)))
     a = np.asarray(base, dtype=np.float32)
     b = np.asarray(blurred, dtype=np.float32) * (float(intensity) / 100.0)
     out = a + b - a * b / 255.0
     t = int(threshold)
     if t > 0:
-        lum = (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2])[..., None]
+        lum = luma_rec601(a)[..., None]
         k = np.clip((lum - t) / max(255 - t, 1), 0.0, 1.0)
-        k = k * k * (3.0 - 2.0 * k)  # smoothstep: glow fades in
+        k = smoothstep01(k)  # glow fades in
         out = a + (out - a) * k
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
@@ -131,7 +128,7 @@ def apply_grain(img: Image.Image, amount: float = 0.0, seed: int = 0x7A4B) -> Im
     if float(amount) <= 0:
         return img
     rng = np.random.default_rng(int(seed))
-    arr = np.asarray(_rgb(img), dtype=np.float32)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     noise = rng.uniform(-float(amount), float(amount), arr.shape).astype(np.float32)
     return Image.fromarray(np.clip(arr + noise, 0, 255).astype(np.uint8))
 
@@ -154,7 +151,7 @@ def sheen_sweep(img: Image.Image, progress: float = 0.0,
         n_loops = max(1, int(round(float(loops))))
     except (TypeError, ValueError):
         return img
-    arr = np.asarray(_rgb(img), dtype=np.float32)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     h, w = arr.shape[:2]
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
     d = (xs + ys) / float(w + h)  # 0..~1 along the diagonal
@@ -168,7 +165,7 @@ def apply_vignette(img: Image.Image, strength: float = 0.0) -> Image.Image:
     """Radial darkening. strength 0-100."""
     if float(strength) <= 0:
         return img
-    arr = np.asarray(_rgb(img), dtype=np.float32)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     h, w = arr.shape[:2]
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
     dx = (xs - w / 2.0) / (w / 2.0)
@@ -182,7 +179,7 @@ def apply_scanlines(img: Image.Image, every: int = 0, darken: float = 0.4) -> Im
     """Darken 1 of every `every` rows (CRT look). every<2 = off."""
     if int(every) < 2:
         return img
-    arr = np.array(_rgb(img), dtype=np.float32)
+    arr = np.array(ensure_rgb(img), dtype=np.float32)
     arr[int(every) - 1 :: int(every)] *= 1.0 - float(darken)
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
 
@@ -203,20 +200,10 @@ def scanlines_roll(img: Image.Image, every: int = 0, progress: float = 0.0,
     except (TypeError, ValueError):
         p = 0.0
     off = int(round(p * e)) % e
-    arr = np.array(_rgb(img), dtype=np.float32)
+    arr = np.array(ensure_rgb(img), dtype=np.float32)
     rows = (np.arange(arr.shape[0]) + off) % e == e - 1
     arr[rows] *= 1.0 - float(darken)
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
-
-
-def parse_hex(color: str) -> tuple[int, int, int] | None:
-    s = (color or "").strip().lstrip("#")
-    if len(s) != 6:
-        return None
-    try:
-        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
-    except ValueError:
-        return None
 
 
 def replace_white(img: Image.Image, color: str = "") -> Image.Image:
@@ -224,7 +211,7 @@ def replace_white(img: Image.Image, color: str = "") -> Image.Image:
     rgb = parse_hex(color)
     if rgb is None:
         return img
-    arr = np.array(_rgb(img))
+    arr = np.array(ensure_rgb(img))
     mask = arr.min(axis=2) >= 250
     if not mask.any():
         return img

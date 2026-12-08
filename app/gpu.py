@@ -276,8 +276,8 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
         raise RuntimeError("GPU dither does not cover this preset")
     from dataclasses import fields as _dc_fields
 
-    from app.adjust import apply_adjust
     from app.compose import compose_canvas
+    from app.dither import _prepared
     from app.drift import apply_drift_loop
     from app.grade import gradient_map
     from app.grade import posterize as _grade_posterize
@@ -337,12 +337,7 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     else:
         pal = apply_palette_depth(pal, int(k.get("palette_depth", 0) or 0))
     pixel = max(1, int(k.get("pixel_size", 1) or 1))
-    if pixel > 1:
-        small_canvas = canvas.resize((max(1, canvas.width // pixel),
-                                      max(1, canvas.height // pixel)), Image.NEAREST)
-    else:
-        small_canvas = canvas
-    adjusted = apply_adjust(small_canvas.convert("RGB"), k.get("adjust"))
+    adjusted = _prepared(canvas, pixel, k.get("adjust"))
     dithered = _dither_pass(adjusted, k, pal)
     if pixel > 1:
         dithered = dithered.resize((dithered.width * pixel, dithered.height * pixel),

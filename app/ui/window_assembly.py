@@ -189,6 +189,7 @@ def setup_action_bar(win) -> None:
     )
 
     from app.ui.dialog_fields import build_jobs_spin
+    from app.ui.panels.widgets import ROW_SPACING, SPIN_W
 
     win.btn_export = QPushButton("Export…")
     win.btn_export.setToolTip("Export with options (Ctrl+Shift+S) · Quick export (Ctrl+S)")
@@ -197,6 +198,7 @@ def setup_action_bar(win) -> None:
     win._action_bar.addWidget(win.btn_export)
 
     batch_row = QHBoxLayout()
+    batch_row.setSpacing(ROW_SPACING)
     win.btn_batch = QPushButton("Batch folder...")
     win.btn_batch.setToolTip("Process every image in a folder with the current preset")
     win.btn_batch.clicked.connect(win.run_batch_dialog)
@@ -215,7 +217,7 @@ def setup_action_bar(win) -> None:
     batch_row.addWidget(win.chk_batch_drop)
     batch_row.addWidget(QLabel("Jobs:"))
     win.spn_jobs = build_jobs_spin(1)
-    win.spn_jobs.setFixedWidth(56)
+    win.spn_jobs.setFixedWidth(SPIN_W)
     batch_row.addWidget(win.spn_jobs)
     win._action_bar.addLayout(batch_row)
 

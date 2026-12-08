@@ -77,7 +77,7 @@ app/ui/clip_controller.py :: facade (SPLIT E): state/strip/io/playback/recipe/ex
 app/ui/window_assembly.py:: frame, 6-page accordion, action bar, single-canvas preview
 app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
-app/ui/params_controller.py :: facade (SIM A): widgets<->Preset bindings+build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
+app/ui/params_controller.py :: facade (SIM A): widgets<->Preset bindings in params_bindings.py, build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
 app/ui/params_binding.py :: widget get/set factories
 app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy player + Length readout
 app/ui/preview_controller.py:: still preview (adaptive proxy 640-1600 / full-doc 100%)
