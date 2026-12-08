@@ -202,6 +202,7 @@ class Preset:
     bg_color_b: str = "#FFFFFF"  # linear/radial end
     bg_angle: float = 0.0       # linear direction, 0 = left -> right
     bg_scale: float = 100.0     # radial radius 25-200 (100 = corner)
+    mod: dict | None = None  # preset modulation matrix (schema 4); None = off
 
     # R0: export_size is a DERIVED property (max(canvas_w, canvas_h)), not a
     # stored field. The InitVar above keeps `Preset(..., export_size=X)`
@@ -222,6 +223,10 @@ class Preset:
         (no clamping, so out-of-range sizes still fail validate()). Concrete
         canvas wins (export_size ignored); custom never migrates.
         """
+        # First: canonicalize the modulation matrix (schema 4) so custom-ratio
+        # presets (which return early below) never keep an un-normalized `mod`.
+        from app.modulation import normalize_mod
+        self.mod = normalize_mod(self.mod) or None
         if self.ratio == CUSTOM_RATIO:
             return
         try:

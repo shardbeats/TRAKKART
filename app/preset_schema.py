@@ -278,6 +278,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("liquid_speed", "int", ("oneof", (1, 2, 3, 4))),
     _Field("liquid_hold", "float", ("range", 0.0, 3.0)),
     _Field("mix_seed", "int", ("range", 0, 999999)),
+    _Field("mod", "stack"),
 )
 
 
@@ -318,7 +319,7 @@ def _field_default(name: str):
 
 
 # ---------------------------------------------------------------------------
-# Preset schema chain: 0 -> 1 -> 2 -> 3.
+# Preset schema chain: 0 -> 1 -> 2 -> 3 -> 4.
 # 0: legacy dicts without "schema" (canvas W/H derived ad hoc via doc_dimensions).
 # 1: to_dict stamps {"schema": 1}; from_dict reads d.get("schema", 0):
 #    0 runs the legacy canvas migration below; >1 (unknown future) loads
@@ -339,5 +340,6 @@ def _field_default(name: str):
 #    (stack-kind passthrough, no coercion).
 #    warp (Task 11): Preset.warp dict | None, missing key -> None
 #    (stack-kind passthrough, no coercion).
+# 4: adds mod (preset modulation matrix, default None = off); missing key -> None.
 # ---------------------------------------------------------------------------
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4

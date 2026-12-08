@@ -42,6 +42,18 @@ def test_only_referenced_sources_are_kept_and_defaults_fill():
     assert 0.0 <= mod["sources"]["sh"]["seed"] <= 999999
 
 
+def test_normalize_mod_is_idempotent():
+    from app.modulation import normalize_mod
+
+    raw = {"sources": {"lfo1": {"shape": "square", "loops": 3}},
+           "routes": [{"source": "lfo1", "target": "grain", "depth": 25},
+                      {"source": "lfo1", "target": "grain", "depth": 25},
+                      {"source": "macro", "target": "brightness", "depth": -10}]}
+    once = normalize_mod(raw)
+    assert normalize_mod(once) == once
+    assert normalize_mod(normalize_mod(once)) == once
+
+
 def test_envelope_points_sort_and_loop_close():
     from app.modulation import normalize_mod
 

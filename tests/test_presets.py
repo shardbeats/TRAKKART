@@ -335,7 +335,7 @@ def test_windows_reserved_names_get_suffix():
 def test_preset_schema_roundtrip():
     from app.presets import Preset, SCHEMA_VERSION
     d = Preset().to_dict()
-    assert d["schema"] == SCHEMA_VERSION == 3
+    assert d["schema"] == SCHEMA_VERSION == 4
     assert Preset.from_dict(d).to_dict() == d  # idempotente
 
 
@@ -362,11 +362,11 @@ def test_linear_schema_v2_roundtrip():
     # P10: schema 2 lleva linear_light; legacy (v1, sin clave) -> False.
     from app.presets import SCHEMA_VERSION, Preset
 
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     p = Preset(name="t", method="floyd", linear_light=True)
     p.validate()
     d = p.to_dict()
-    assert d["schema"] == 3 and d["linear_light"] is True
+    assert d["schema"] == 4 and d["linear_light"] is True
     assert Preset.from_dict(d).linear_light is True
     legacy = dict(d)
     legacy["schema"] = 1
@@ -378,16 +378,47 @@ def test_grain_shadows_schema_v3_roundtrip():
     # Task 4: schema 3 lleva grain_shadows; legacy (v2, sin clave) -> 0.0.
     from app.presets import SCHEMA_VERSION, Preset
 
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     p = Preset(name="t", method="bayer4", grain_shadows=-0.5)
     p.validate()
     d = p.to_dict()
-    assert d["schema"] == 3 and d["grain_shadows"] == -0.5
+    assert d["schema"] == 4 and d["grain_shadows"] == -0.5
     assert Preset.from_dict(d).grain_shadows == -0.5
     legacy = dict(d)
     legacy["schema"] = 2
     del legacy["grain_shadows"]  # preset v2 sin la clave
     assert Preset.from_dict(legacy).grain_shadows == 0.0
+
+
+def test_schema_v4_mod_roundtrip():
+    from app.presets import SCHEMA_VERSION, Preset
+
+    assert SCHEMA_VERSION == 4
+    p = Preset(name="t", mod={"routes": [
+        {"source": "lfo1", "target": "grain", "depth": 25}]})
+    d = p.to_dict()
+    assert d["schema"] == 4
+    assert d["mod"]["routes"][0]["depth"] == 25.0
+    assert Preset.from_dict(d).mod == p.mod
+
+
+def test_legacy_v3_without_mod_loads_none():
+    from app.presets import Preset
+
+    d = Preset(name="t").to_dict()
+    d["schema"] = 3
+    d.pop("mod")
+    assert Preset.from_dict(d).mod is None
+
+
+def test_garbage_mod_canonicalizes_to_none():
+    from app.presets import Preset
+
+    assert Preset(mod={"routes": [{"source": "nope",
+                                   "target": "nope"}]}).mod is None
+    assert Preset(mod={}).mod is None
+    assert Preset.from_dict({"schema": 4, "name": "t",
+                             "mod": "junk"}).mod is None
 
 
 def _linear_gradient(size=64):
