@@ -84,12 +84,10 @@ def run_cli(argv: list[str] | None = None) -> int:
     # Frozen-safe: seed bundled presets/palettes like MainWindow does, so
     # --cli works on a fresh machine before the GUI ever runs (empty data dir
     # + no repo presets/ inside the bundle).
-    from app.paths import get_palettes_dir, get_presets_dir
-    from app.palette_library import ensure_bundled_palettes
-    from app.presets import ensure_bundled, list_presets, load_preset
+    from app.headless import seed_bundled
+    from app.presets import list_presets, load_preset
 
-    ensure_bundled(get_presets_dir())
-    ensure_bundled_palettes(get_palettes_dir())
+    seed_bundled()
 
     if args.list_presets:
         for name in list_presets():

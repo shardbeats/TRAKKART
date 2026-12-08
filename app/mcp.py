@@ -72,12 +72,9 @@ def _text(payload: dict, is_error: bool = False) -> dict:
 
 def _seed() -> None:
     """Frozen-safe seeding, same as run_cli (fresh machine, empty data dir)."""
-    from app.paths import get_palettes_dir, get_presets_dir
-    from app.palette_library import ensure_bundled_palettes
-    from app.presets import ensure_bundled
+    from app.headless import seed_bundled
 
-    ensure_bundled(get_presets_dir())
-    ensure_bundled_palettes(get_palettes_dir())
+    seed_bundled()
 
 
 def _tool_call(name: str, args: dict) -> dict:
@@ -104,9 +101,9 @@ def _tool_call(name: str, args: dict) -> dict:
             dst.mkdir(parents=True, exist_ok=True)
         except OSError as e:
             return _text({"error": f"cannot create out dir {dst}: {e}"}, is_error=True)
-        from app.cli import _single
+        from app.headless import single_bundle
 
-        res = _single(src, dst, preset)
+        res = single_bundle(src, dst, preset)
         return _text(res, is_error=res.get("status") == "error")
     if name == "estimate":
         preset_name = args.get("preset", "")
