@@ -14,7 +14,16 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, spin_row, tight
+from app.ui.panels.widgets import (
+    ROW_SPACING,
+    SPIN_W,
+    hlab,
+    labeled_slider,
+    roll_seed,
+    seed_row,
+    spin_row,
+    tight,
+)
 
 
 def build_motif_section(win, g: QVBoxLayout) -> None:
@@ -27,11 +36,12 @@ def build_motif_section(win, g: QVBoxLayout) -> None:
 
     box = QWidget()
     lay = QVBoxLayout(box)
-    lay.setSpacing(4)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(0, 0, 0, 0)
     hlab(lay, "Bands → shape/size (method `motif`):")
     for i, band in enumerate(BAND_NAMES):
         row = QHBoxLayout()
+        row.setSpacing(ROW_SPACING)
         row.addWidget(QLabel(f"{band}:"))
         cmb = QComboBox()
         tight(cmb, 8)
@@ -44,7 +54,7 @@ def build_motif_section(win, g: QVBoxLayout) -> None:
         spn = QSpinBox()
         spn.setRange(1, 4)
         spn.setValue(2)
-        spn.setFixedWidth(56)
+        spn.setFixedWidth(SPIN_W)
         spn.setToolTip(f"Size 1-4 for {band}")
         spn.valueChanged.connect(lambda _: win._schedule_refresh())
         row.addWidget(spn)
@@ -68,6 +78,7 @@ def build_fx_stack_section(win, g: QVBoxLayout) -> None:
     win.fx_list.itemSelectionChanged.connect(lambda: None)
     g.addWidget(win.fx_list)
     row = QHBoxLayout()
+    row.setSpacing(ROW_SPACING)
     win.btn_fx_up = QPushButton("▲")
     win.btn_fx_up.setFixedWidth(40)
     win.btn_fx_up.setToolTip("Move selected FX up")
@@ -93,6 +104,7 @@ def build_fx_stack_section(win, g: QVBoxLayout) -> None:
     win.spn_postsharp.valueChanged.connect(lambda _: win._schedule_refresh())
     hlab(g, "Paste-Up (paper texture):")
     paste_row = QHBoxLayout()
+    paste_row.setSpacing(ROW_SPACING)
     paste_row.addWidget(QLabel("Paper:"))
     win.cmb_paste = QComboBox()
     win.cmb_paste.addItems(["off", "paper", "riso", "fiber"])
@@ -125,6 +137,7 @@ def build_mosh_section(win, g: QVBoxLayout) -> None:
     from app.mosh import MOSH_MODES
 
     mode_row = QHBoxLayout()
+    mode_row.setSpacing(ROW_SPACING)
     mode_row.addWidget(QLabel("Mode:"))
     win.cmb_mosh_mode = QComboBox()
     tight(win.cmb_mosh_mode, 10)
@@ -151,6 +164,7 @@ def build_drift_section(win, g: QVBoxLayout) -> None:
     """
     hlab(g, "Signal Drift (pre-dither noise):")
     drow = QHBoxLayout()
+    drow.setSpacing(ROW_SPACING)
     win.cmb_drift = QComboBox()
     win.cmb_drift.addItems(["off", "hum_bar", "roll", "crawl", "snow",
                             "weave", "flicker", "moire", "sweep", "jitter"])
@@ -175,6 +189,7 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     # Library: a loaded named palette = editable starting point.
     hlab(g, "Palette (editable swatches):")
     lib_row = QHBoxLayout()
+    lib_row.setSpacing(ROW_SPACING)
     lib_row.addWidget(QLabel("Palette:"))
     win.cmb_pal_preset = QComboBox()
     tight(win.cmb_pal_preset, 14)
@@ -187,6 +202,7 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     lib_row.addWidget(win.btn_palette_save)
     g.addLayout(lib_row)
     row = QHBoxLayout()
+    row.setSpacing(ROW_SPACING)
     win.btn_custom_add = QPushButton("+ color")
     win.btn_custom_add.setToolTip("Quick-add one color")
     win.btn_custom_add.clicked.connect(win.add_custom_color)
@@ -208,6 +224,7 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     win.custom_colors: list[tuple[int, int, int]] = []
     g.addLayout(row)
     row2 = QHBoxLayout()
+    row2.setSpacing(ROW_SPACING)
     win.btn_pal_extract = QPushButton("From image")
     win.btn_pal_extract.setToolTip("Auto-extract palette from current image (median-cut, offline)")
     win.btn_pal_extract.clicked.connect(win.extract_palette_from_image)
@@ -217,21 +234,19 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     row2.addWidget(win.btn_custom_clear)
     win.lbl_custom = QLabel("0 colors")
     row2.addWidget(win.lbl_custom, 1)
-    row2.addWidget(QLabel("Seed:"))
-    win.spn_pal_seed = QSpinBox()
-    win.spn_pal_seed.setRange(0, 999999)
-    win.spn_pal_seed.setValue(0)
-    win.spn_pal_seed.setFixedWidth(80)
-    win.spn_pal_seed.setToolTip("Palette seed 0-999999: edit + 🎲/🔀 to replay that exact result")
-    win.spn_pal_seed.valueChanged.connect(lambda _: win._schedule_refresh())
-    row2.addWidget(win.spn_pal_seed)
     g.addLayout(row2)
+    win.spn_pal_seed, win.btn_pal_dice = seed_row(
+        g, win, "spn_pal_seed", "btn_pal_dice", "Palette seed:", 0,
+        "Palette seed 0-999999: edit + Roll to replay that exact result",
+        "Re-roll the palette seed",
+        lambda: roll_seed(win, "spn_pal_seed", "Palette", win.gen_palette))
     depth_row = QHBoxLayout()
+    depth_row.setSpacing(ROW_SPACING)
     depth_row.addWidget(QLabel("Depth:"))
     win.spn_pal_depth = QSpinBox()
     win.spn_pal_depth.setRange(0, 16)
     win.spn_pal_depth.setValue(0)
-    win.spn_pal_depth.setFixedWidth(56)
+    win.spn_pal_depth.setFixedWidth(SPIN_W)
     win.spn_pal_depth.setToolTip("0 = full palette · 2-16 = limit shades")
     win.spn_pal_depth.valueChanged.connect(lambda _: win._schedule_refresh())
     depth_row.addWidget(win.spn_pal_depth)
@@ -244,6 +259,7 @@ def build_custom_palette_section(win, g: QVBoxLayout) -> None:
     depth_row.addStretch()
     g.addLayout(depth_row)
     io_row = QHBoxLayout()
+    io_row.setSpacing(ROW_SPACING)
     win.btn_pal_import = QPushButton("Import")
     win.btn_pal_import.setToolTip("Import palette .json / .gpl / .hex / .txt / .pal (offline, local files)")
     win.btn_pal_import.clicked.connect(win.import_palette_file)
@@ -277,7 +293,7 @@ def build_stencil_section(win, g) -> None:
 
     box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
     lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
-    lay.setSpacing(4)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(0, 0, 0, 0)
     hlab(lay, "Stencil (Sauvola local threshold):")
     win.sld_stencil_k, _ = labeled_slider(win, lay, "k:", 0, 35, 0,
@@ -300,7 +316,7 @@ def build_riso_section(win, g) -> None:
 
     box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
     lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
-    lay.setSpacing(4)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(0, 0, 0, 0)
     hlab(lay, "Riso (overprint, misregistered inks):")
     lbl = QLabel("Paper = lightest ink + up to 3 overprints. Needs \u22652 inks, else BW.")
@@ -322,7 +338,7 @@ def build_warp_lines_section(win, g) -> None:
 
     box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
     lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
-    lay.setSpacing(4)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(0, 0, 0, 0)
     hlab(lay, "Warp lines (tone-bent lines):")
     win.sld_warp_pitch, _ = labeled_slider(win, lay, "Pitch:", 25, 400,
@@ -345,7 +361,7 @@ def build_ascii_section(win, g) -> None:
 
     box = __import__("PySide6.QtWidgets", fromlist=["QWidget"]).QWidget()
     lay = __import__("PySide6.QtWidgets", fromlist=["QVBoxLayout"]).QVBoxLayout(box)
-    lay.setSpacing(4)
+    lay.setSpacing(ROW_SPACING)
     lay.setContentsMargins(0, 0, 0, 0)
     hlab(lay, "ASCII (columns rule; pixel_size ignored):")
     win.cmb_ascii_preset = QComboBox()

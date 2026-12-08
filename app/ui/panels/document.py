@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, tight
+from app.ui.panels.widgets import hlab, labeled_slider, roll_seed, seed_row, spin_row, tight
 
 
 def build_image_section(win, g: QVBoxLayout) -> None:
@@ -278,31 +278,11 @@ def build_method_section(win, g: QVBoxLayout, methods) -> None:
 
 def build_pixel_section(win, g: QVBoxLayout) -> None:
     hlab(g, "Pixel & threshold:")
-    row = QHBoxLayout()
-    row.addWidget(QLabel("Pixel size:"))
-    win.spn_pixel = QSpinBox()
-    win.spn_pixel.setRange(1, 8)
-    win.spn_pixel.setValue(2)
-    win.spn_pixel.setFixedWidth(56)
-    win.spn_pixel.setToolTip("Dither cell in pixels (1 = finest)")
+    win.spn_pixel = spin_row(g, "Pixel size:", 1, 8, 2, "Dither cell in pixels (1 = finest)")
     win.spn_pixel.valueChanged.connect(lambda _: win._schedule_refresh())
-    row.addWidget(win.spn_pixel)
-    row.addStretch()
-    g.addLayout(row)
-    ang = QHBoxLayout()
-    ang.addWidget(QLabel("Screen angle:"))
-    win.spn_angle = QSpinBox()
-    win.spn_angle.setRange(0, 179)
-    win.spn_angle.setValue(0)
-    win.spn_angle.setFixedWidth(56)
-    win.spn_angle.setToolTip("Analytic screens only (halftone, cluster, lines, columns, diag, pattern, cross, grid): rotate the screen 0-179 deg (0 = native)")
-    win.spn_angle.setAccessibleName("Screen angle")
-    win.spn_angle.setAccessibleDescription("Analytic screens only: rotate the screen 0-179 degrees (0 = native)")
+    win.spn_angle = spin_row(g, "Screen angle (deg):", 0, 179, 0,
+                             "Analytic screens only (halftone, cluster, lines, columns, diag, pattern, cross, grid): rotate the screen 0-179 deg (0 = native)")
     win.spn_angle.valueChanged.connect(lambda _: win._schedule_refresh())
-    ang.addWidget(win.spn_angle)
-    ang.addWidget(QLabel("deg"))
-    ang.addStretch()
-    g.addLayout(ang)
     win.sld_thr, _ = labeled_slider(win, g, "Tone bias (ordered):", 1, 254, 128)
     win.sld_grain_shadows, _ = labeled_slider(
         win, g, "Grain tone:", -100, 100, 0,
