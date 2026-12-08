@@ -108,7 +108,6 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     g.addWidget(win.chk_video)
     row = QHBoxLayout()
     row.setSpacing(8)
-    row.addWidget(QLabel("Mode:"))
     from PySide6.QtWidgets import QComboBox
 
     win.cmb_video_mode = QComboBox()
@@ -243,6 +242,9 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     row3.addWidget(QLabel("Size:"))
     win.lbl_video_size = QLabel("canvas")
     win.lbl_video_size.setToolTip("Animation renders at the CANVAS document size")
+    win.lbl_video_size.setWordWrap(True)
+    win.lbl_video_size.setMinimumWidth(0)
+    win.lbl_video_size.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
     row3.addWidget(win.lbl_video_size, 1)
     win.cmb_video_proxy = QComboBox()
     win.cmb_video_proxy.addItems(["Draft 360p", "Draft 720p", "HD 1080p", "Full (doc)"])

@@ -55,3 +55,20 @@ def test_clip_spacing_and_names(window):
     assert window.spn_clip_start_s.accessibleName() != ""
     assert window.sld_clip.accessibleName() != ""
     assert window.btn_clip_play.accessibleName() != ""
+
+
+def test_fix_f1_single_mode_label(window):
+    from PySide6.QtWidgets import QLabel
+
+    modes = [w for w in window._motion_still_box.findChildren(QLabel)
+             if w.text() == "Mode:"]
+    assert len(modes) == 1
+    assert modes[0].buddy() is window.cmb_video_mode
+
+
+def test_fix_f2_size_preview_cedes(window):
+    from PySide6.QtWidgets import QSizePolicy
+
+    assert window.lbl_video_size.minimumWidth() == 0
+    assert (window.lbl_video_size.sizePolicy().horizontalPolicy()
+            == QSizePolicy.Ignored)
