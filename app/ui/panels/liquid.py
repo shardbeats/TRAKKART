@@ -21,43 +21,58 @@ from app.ui.panels.widgets import (
 )
 
 
+def _side_row(parent, label_text: str, widget, tip: str = "") -> QHBoxLayout:
+    """Compact [120px label | control | stretch] row with buddy wired.
+
+    120px matches `labeled_slider`: every control on the page shares one
+    left edge. Only the Splats/Spread double row stays compact (56px):
+    at 120px it would exceed the 320px panel.
+    """
+    row = QHBoxLayout()
+    row.setSpacing(8)
+    lab = QLabel(label_text)
+    lab.setFixedWidth(120)
+    lab.setBuddy(widget)
+    if tip:
+        lab.setToolTip(tip)
+    row.addWidget(lab)
+    row.addWidget(widget)
+    row.addStretch(1)
+    parent.addLayout(row)
+    return row
+
+
 def build_liquid_section(win, g: QVBoxLayout) -> None:
     """Water chain details (warp/goo/caustic) + liquid timeline.
     Method recipes (water_oil/motor/...) parked 2026-11-30: no Method
     combo, no oil seed — see docs/superpowers/specs/2026-11-30-liquids-parked.md."""
+    try:
+        win._liquid_box = g.parentWidget()
+    except Exception:  # noqa: BLE001
+        pass
     hlab(g, "Motion (liquid timeline, video/GIF):")
-    frow = QHBoxLayout()
-    frow.setSpacing(8)
-    _flab = QLabel("Flow:")
-    _flab.setFixedWidth(56)
-    frow.addWidget(_flab)
+    flow_tip = ("Timeline envelope: sine (legacy), linear "
+                "(constant-speed), pingpong (there-and-back) "
+                "(video/GIF; still shows the peak)")
     win.cmb_liquid_flow = QComboBox()
     win.cmb_liquid_flow.addItems(["sine", "linear", "pingpong"])
-    win.cmb_liquid_flow.setToolTip("Timeline envelope: sine (legacy), linear "
-                                   "(constant-speed), pingpong (there-and-back) "
-                                   "(video/GIF; still shows the peak)")
-    _flab.setBuddy(win.cmb_liquid_flow)
+    win.cmb_liquid_flow.setToolTip(flow_tip)
+    win.cmb_liquid_flow.setAccessibleName("Liquid flow")
+    win.cmb_liquid_flow.setAccessibleDescription(flow_tip)
     tight(win.cmb_liquid_flow)
     win.cmb_liquid_flow.currentTextChanged.connect(lambda _: win._schedule_refresh())
-    frow.addWidget(win.cmb_liquid_flow)
-    frow.addStretch()
-    g.addLayout(frow)
-    srow = QHBoxLayout()
-    srow.setSpacing(8)
-    _slab = QLabel("Speed:")
-    _slab.setFixedWidth(56)
-    srow.addWidget(_slab)
+    _side_row(g, "Flow:", win.cmb_liquid_flow, flow_tip)
+    speed_tip = ("Traversals per clip 1-4 (integer: the joint stays shut) "
+                 "(video/GIF; still shows the peak)")
     win.spn_liquid_speed = QSpinBox()
-    _slab.setBuddy(win.spn_liquid_speed)
     win.spn_liquid_speed.setRange(1, 4)
     win.spn_liquid_speed.setValue(1)
     win.spn_liquid_speed.setFixedWidth(56)
-    win.spn_liquid_speed.setToolTip("Traversals per clip 1-4 (integer: the joint stays shut) "
-                                    "(video/GIF; still shows the peak)")
+    win.spn_liquid_speed.setToolTip(speed_tip)
+    win.spn_liquid_speed.setAccessibleName("Liquid speed")
+    win.spn_liquid_speed.setAccessibleDescription(speed_tip)
     win.spn_liquid_speed.valueChanged.connect(lambda _: win._schedule_refresh())
-    srow.addWidget(win.spn_liquid_speed)
-    srow.addStretch()
-    g.addLayout(srow)
+    _side_row(g, "Speed:", win.spn_liquid_speed, speed_tip)
     win.sld_liquid_hold, _ = labeled_slider(win, g, "Hold:", 0, 30, 0,
                                             "Joint stills 0-3.0s (total pause, like MORPH hold) "
                                             "(video/GIF; still shows the peak)",
@@ -96,21 +111,16 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
         win, g, "Merge:", 0, 100, 50,
         "Merge threshold 0-1.0 (low = everything melts, high = lone drops)",
         div=100.0, unit="×")
-    brow = QHBoxLayout()
-    brow.setSpacing(8)
-    _blob_lab = QLabel("Blobs:")
-    _blob_lab.setFixedWidth(56)
-    brow.addWidget(_blob_lab)
+    blobs_tip = "Blob count 1-24 (more = livelier merge)"
     win.spn_goo_blobs = QSpinBox()
-    _blob_lab.setBuddy(win.spn_goo_blobs)
     win.spn_goo_blobs.setRange(1, 24)
     win.spn_goo_blobs.setValue(6)
     win.spn_goo_blobs.setFixedWidth(56)
-    win.spn_goo_blobs.setToolTip("Blob count 1-24 (more = livelier merge)")
+    win.spn_goo_blobs.setToolTip(blobs_tip)
+    win.spn_goo_blobs.setAccessibleName("Goo blob count")
+    win.spn_goo_blobs.setAccessibleDescription(blobs_tip)
     win.spn_goo_blobs.valueChanged.connect(lambda _: win._schedule_refresh())
-    brow.addWidget(win.spn_goo_blobs)
-    brow.addStretch()
-    g.addLayout(brow)
+    _side_row(g, "Blobs:", win.spn_goo_blobs, blobs_tip)
     seed_row(g, win, "spn_goo_seed", "btn_goo_dice", "Seed:", 0x607,
              "Deterministic blob layout (same seed = same merge)",
              "Re-roll the blob layout",
@@ -137,21 +147,16 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     win.sld_morpho, _ = labeled_slider(win, g, "Morpho:", 0, 100, 0,
                                        "Reaction-diffusion lift 0-1.0 (0 = off)",
                                        div=100.0, unit="×")
-    prow = QHBoxLayout()
-    prow.setSpacing(8)
-    _plab = QLabel("Preset:")
-    _plab.setFixedWidth(56)
-    prow.addWidget(_plab)
+    preset_tip = ("Growth pattern: coral, mitosis or labyrinth "
+                  "(still shows the peak)")
     win.cmb_morpho_preset = QComboBox()
     win.cmb_morpho_preset.addItems(["coral", "mitosis", "labyrinth"])
-    win.cmb_morpho_preset.setToolTip("Growth pattern: coral, mitosis or labyrinth "
-                                     "(still shows the peak)")
-    _plab.setBuddy(win.cmb_morpho_preset)
+    win.cmb_morpho_preset.setToolTip(preset_tip)
+    win.cmb_morpho_preset.setAccessibleName("Morpho preset")
+    win.cmb_morpho_preset.setAccessibleDescription(preset_tip)
     tight(win.cmb_morpho_preset)
     win.cmb_morpho_preset.currentTextChanged.connect(lambda _: win._schedule_refresh())
-    prow.addWidget(win.cmb_morpho_preset)
-    prow.addStretch()
-    g.addLayout(prow)
+    _side_row(g, "Preset:", win.cmb_morpho_preset, preset_tip)
     seed_row(g, win, "spn_morpho_seed", "btn_morpho_dice", "Seed:", 0xBEEF,
              "Deterministic growth pattern (same seed = same coral)",
              "Re-roll the growth pattern",
