@@ -53,7 +53,7 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
                                   drift_progress=progress,
                                   liquid_progress=eprog,
                                   liquid_env=_env,
-                                  dpi=dpi)
+                                  dpi=dpi, mod_t=None)
     # Full-random seeds (opt-in, one flag per engine): fresh field per
     # clip frame (video path). Stills keep the seeded peak.
     # Warp + Rise re-rolls only the fast detail (twist_seed): the slow
@@ -86,6 +86,10 @@ def _spec_for(preset, index: int, n: int, dpi: int = 300, envelopes=None):
             setattr(spec, attr, int(getattr(spec, attr, 0) or 0) + int(index))
         except (TypeError, ValueError):
             pass
+    from app.modulation import apply_modulation_to_spec
+
+    apply_modulation_to_spec(spec, getattr(preset, "mod", None),
+                             t=float(index) / max(1, int(n)), u=progress)
     return spec
 
 

@@ -294,3 +294,65 @@ def test_resolve_preset_noop_and_copy_does_not_mutate():
     assert p.grain == 0.0
     assert out.mod is None
     assert p.mod is not None
+
+
+def _mod_preset(**kwargs):
+    from app.presets import Preset
+
+    return Preset(method="bayer4", palette="SLIME", **kwargs)
+
+
+def test_plain_frames_apply_mod_per_frame():
+    from PIL import Image
+
+    from app.gif import gif_frames
+
+    img = Image.new("RGB", (48, 48), (120, 40, 200))
+    mod = {"sources": {"lfo1": {"kind": "lfo", "shape": "sine", "loops": 1,
+                                "phase": 0.0, "bipolar": False}},
+           "routes": [{"source": "lfo1", "target": "grain", "depth": 100}]}
+    a = gif_frames(img, _mod_preset(grain=0.0), frames=4, mode="both",
+                   max_side=48)
+    b = gif_frames(img, _mod_preset(grain=0.0, mod=mod), frames=4,
+                   mode="both", max_side=48)
+    assert [f.tobytes() for f in a] != [f.tobytes() for f in b]
+
+
+def test_clip_spec_uses_loop_time_and_is_deterministic():
+    from app.clip import _spec_for
+
+    p = _mod_preset(grain=0.0, mod={
+        "sources": {"lfo1": {"kind": "lfo", "shape": "sine", "loops": 1,
+                             "phase": 0.0, "bipolar": False}},
+        "routes": [{"source": "lfo1", "target": "grain", "depth": 100}]})
+    s0 = _spec_for(p, 0, 4)
+    s1 = _spec_for(p, 1, 4)
+    assert s0.grain != s1.grain
+    assert _spec_for(p, 1, 4).grain == s1.grain
+
+
+def test_empty_matrix_clip_byte_identical():
+    from PIL import Image
+
+    from app.clip import dither_clip
+
+    frames = [Image.new("RGB", (32, 32), (30, 200, 90)) for _ in range(4)]
+    a = dither_clip(frames, _mod_preset())
+    b = dither_clip(frames, _mod_preset(mod={}))
+    assert [f.tobytes() for f in a] == [f.tobytes() for f in b]
+
+
+def test_particle_mode_bakes_matrix_at_t0():
+    from PIL import Image
+
+    from app.gif import gif_frames
+
+    img = Image.new("RGB", (32, 32), (120, 40, 200))
+    mod = {"sources": {"macro": {"value": 1.0}},
+           "routes": [{"source": "macro", "target": "brightness",
+                       "depth": 50}]}
+    a = gif_frames(img, _mod_preset(), frames=4, mode="dissolve",
+                   max_side=32)
+    b = gif_frames(img, _mod_preset(mod=mod), frames=4, mode="dissolve",
+                   max_side=32)
+    assert [f.tobytes() for f in a] != [f.tobytes() for f in b]

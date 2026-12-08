@@ -308,10 +308,14 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         _env_on = bool(_env)
     except Exception:  # noqa: BLE001
         _env, _env_on = {}, False
+    from app.modulation import apply_values_to_kwargs, base_from_kwargs, normalize_mod, resolve_modulation
     from app.pipeline import render
     from app.render_params import preset_to_render_kwargs
 
-    base_kwargs = preset_to_render_kwargs(preset)
+    base_kwargs = preset_to_render_kwargs(preset, mod_t=None)
+    # Matrix base: kwargs values before neutralization (grain/dust/glitch
+    # are zeroed below for the anim envelopes, not for the matrix).
+    mod_base = base_from_kwargs(base_kwargs)
     # `small` already carries the document framing (canvas + cover + focus/
     # zoom via `_canvas_a`). The pipeline frames again in `to_canvas`, so the
     # framing fields are neutralized here: applying them twice zoomed the
@@ -329,6 +333,9 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     base_grain = float(getattr(preset, "grain", 0.0) or 0.0)
     base_dust = float(getattr(preset, "dust", 0.0) or 0.0)
     base_amt = min(3.0, max(0.0, float(getattr(preset, "motion_amount", 1.0) or 0.0)))
+    # `motion_amount` is Preset-only (absent from RenderSpec/kwargs).
+    mod_base["motion_amount"] = base_amt
+    _mod = normalize_mod(getattr(preset, "mod", None))
     base_drift_amt = float(getattr(preset, "drift_amount", 0.0) or 0.0)
     base_mod_step = float(getattr(preset, "mod_step", 6.0) or 0.0)
     want_phase = mode in ("phase", "both", "glitch", "mix", "crt")
@@ -433,6 +440,16 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
             amt = base_amt
             drift_amt = base_drift_amt
             grain_base = float(base_grain or 0.0)
+        # Loop-perfect loop time (t never reaches 1 in plain frames) and
+        # one-shot progress; empty matrix -> {} -> locals untouched.
+        t = float(i) / float(n)
+        u = float(i) / float(n - 1) if n > 1 else 0.0
+        mv = resolve_modulation(_mod, mod_base, t, u) if _mod else {}
+        amt = mv.get("motion_amount", amt)
+        drift_amt = mv.get("drift_amount", drift_amt)
+        grain_base = mv.get("grain", grain_base)
+        dust_base = mv.get("dust", base_dust)
+        hue_base = mv.get("pre_hue", base_hue)
         kwargs = dict(base_kwargs)
         kwargs["drift_amount"] = drift_amt
         kwargs["phase"] = march_offset(march_method, i, n, amt) if want_phase else 0
@@ -457,7 +474,12 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                 _env_raw = float(i) / float(n - 1) if n > 1 else 0.0
                 kwargs["liquid_env"] = abs(math.sin(math.pi * _spd * _env_raw))
         if want_hue:
-            kwargs["pre_hue"] = base_hue + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
+            kwargs["pre_hue"] = hue_base + round(14.0 * amt * math.sin(2.0 * math.pi * i / n), 2)
+        vals = {k: v for k, v in mv.items() if k not in
+                ("motion_amount", "drift_amount", "grain", "dust") and not
+                (want_hue and k == "pre_hue")}
+        if vals:
+            kwargs = apply_values_to_kwargs(kwargs, vals)
         frame = render(small, **kwargs)
         t = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
@@ -518,15 +540,15 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
             if grain_base > 0:
                 g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
                 frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
-            if base_dust > 0:
-                d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t))
+            if dust_base > 0:
+                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(t))
                 frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
-        elif grain_base > 0 or base_dust > 0:
+        elif grain_base > 0 or dust_base > 0:
             if grain_base > 0:
                 g_eff = float(grain_base) * amt * (0.7 + 0.3 * math.sin(t))
                 frame = _grain_fn(frame, amount=max(0.0, g_eff), seed=grain_seed_v)
-            if base_dust > 0:
-                d_eff = float(base_dust) * amt * (0.7 + 0.3 * math.sin(t))
+            if dust_base > 0:
+                d_eff = float(dust_base) * amt * (0.7 + 0.3 * math.sin(t))
                 frame = _dust_fn(frame, amount=max(0.0, d_eff), seed=dust_seed_v)
         return frame
 
@@ -679,6 +701,10 @@ def iter_dissolve_frames(img: Image.Image, preset=None, frames: int = 8,
     """
     from app.disintegrate import iter_dissolve
 
+    if preset is not None:
+        from app.modulation import resolve_preset
+
+        preset = resolve_preset(preset, 0.0, 0.0)
     n = _clamp_frames(frames)
     side, method, threshold, pixel, seed_v, wind_v, mode_v = _resolve_anim_spec(
         preset, max_side, seed, wind, mode)
@@ -733,6 +759,10 @@ def iter_morph_frames(img_a: Image.Image, img_b=None, preset=None,
     """Yield morph chain frames one by one (streaming: O(1) RAM for long MP4)."""
     from app.disintegrate import iter_morph_chain
 
+    if preset is not None:
+        from app.modulation import resolve_preset
+
+        preset = resolve_preset(preset, 0.0, 0.0)
     n = _clamp_frames(frames)
     side, method, threshold, pixel, seed_v, wind_v, mode_v = _resolve_anim_spec(
         preset, max_side, seed, wind, mode)
@@ -802,6 +832,10 @@ def gif_dissolve_frames(img: Image.Image, preset=None, frames: int = 8,
     """
     from app.disintegrate import dissolve_frames
 
+    if preset is not None:
+        from app.modulation import resolve_preset
+
+        preset = resolve_preset(preset, 0.0, 0.0)
     n = _clamp_frames(frames)
     side, method, threshold, pixel, seed_v, wind_v, mode_v = _resolve_anim_spec(
         preset, max_side, seed, wind, mode)
@@ -865,6 +899,10 @@ def gif_morph_frames(img_a: Image.Image, img_b=None, preset=None,
     """
     from app.disintegrate import morph_chain_frames
 
+    if preset is not None:
+        from app.modulation import resolve_preset
+
+        preset = resolve_preset(preset, 0.0, 0.0)
     n = _clamp_frames(frames)
     side, method, threshold, pixel, seed_v, wind_v, mode_v = _resolve_anim_spec(
         preset, max_side, seed, wind, mode)
