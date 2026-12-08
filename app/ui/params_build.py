@@ -829,10 +829,12 @@ def _coerce_kind(kind: str, value, field: str = ""):
 def build_params_dict(win) -> dict:
     """Raw widget values as plain data (Qt stays here, no norms applied)."""
     from app.palettes import palette_names
+    from app.ui import mod_controller as _mc
 
     data: dict = {}
     for field, get, _set in BINDINGS:
         data[field] = get(win)
+    data["mod"] = _mc.read_mod(win)
     base = win._palette_base if win._palette_base in palette_names() else "SLIME"
     data.update({
         "name": win.cmb_preset.currentText(),
@@ -907,6 +909,7 @@ def build_params_from_dict(data: dict):
         stencil=data.get("stencil"),
         riso=data.get("riso"),
         warp=data.get("warp"),
+        mod=data.get("mod"),
         **kwargs,
     )
 
@@ -1019,6 +1022,9 @@ def apply_preset_obj(win, p, name: str | None = None) -> None:
             win.cmb_preset.blockSignals(True)
             win.cmb_preset.setCurrentText(name)
             win.cmb_preset.blockSignals(False)
+    from app.ui import mod_controller as _mc
+
+    _mc.apply_mod(win, getattr(p, "mod", None))
     win.refresh()
     # Alias rename note last: refresh() rewrites the status line, so an old
     # recipe naming shiaufan/sierra reports e.g. "sierra is now sierralite".

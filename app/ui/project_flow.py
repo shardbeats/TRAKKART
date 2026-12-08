@@ -61,6 +61,12 @@ def _reset_common(win) -> None:
     except Exception:  # noqa: BLE001
         pass
     try:
+        from app.ui import mod_controller as _mc
+
+        _mc.clear_mod(win)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         win._apply_preset("SLIME_FS")
     except Exception:  # noqa: BLE001
         pass
@@ -251,18 +257,23 @@ def save_project_dialog(win) -> None:
 
 def _project_snapshot(win) -> dict:
     """Current document as `trakk.save_project` kwargs (no dialog)."""
-    from app.ui import envelope_controller as _env
-
     try:
         name = str(win.cmb_preset.currentText())
     except Exception:  # noqa: BLE001
         name = ""
+    # Legacy envelopes live in `win._envelopes` (the widget rows are gone,
+    # so `read_envelopes` always returns {} and would silently drop
+    # envelopes restored from an old .trakk on re-save).
+    try:
+        env = dict(getattr(win, "_envelopes", {}) or {})
+    except Exception:  # noqa: BLE001
+        env = {}
     return dict(
         src=win.src,
         preset_dict=win.current_params().to_dict(),
         preset_name=name,
         src_name=getattr(win, "src_name", ""),
-        envelopes=_env.read_envelopes(win),
+        envelopes=env,
         morph=[{k: m.get(k) for k in ("img", "name", "fx", "fy", "zoom", "repeat")}
                for m in (getattr(win, "morph_list", []) or [])],
         clip_ref=_clip_ref_for_save(win),

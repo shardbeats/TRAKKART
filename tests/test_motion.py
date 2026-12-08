@@ -381,22 +381,18 @@ def test_clip_envelopes_change_pixels():
     assert [f.tobytes() for f in curved] == [f.tobytes() for f in again]
 
 
-def test_envelope_widgets_session_only(window):
-    from app.ui import envelope_controller as _env
+def test_mod_widgets_are_preset_state(window):
+    from app.ui import mod_controller as mc
 
-    for param in ("motion_amount", "drift_amount", "grain"):
-        assert getattr(window, f"cmb_env_{param}").currentText() == "Off"
-    assert _env.read_envelopes(window) == {}
-    window.cmb_env_grain.setCurrentText("Ramp")
-    window.spn_env_grain_a.setValue(0.0)
-    window.spn_env_grain_b.setValue(100.0)
-    env = _env.read_envelopes(window)
-    assert env["grain"]["kind"] == "ramp"
-    assert dict(getattr(window, "_envelopes", {})) == env
-    # Session-only: preset meta never carries envelopes.
+    assert mc.read_mod(window) == {}
+    assert window.current_params().meta()["mod"] == "off"
+    # Session envelopes stay out of the preset metadata.
     assert "envelopes" not in window.current_params().meta()
-    _env.clear_envelopes(window)
-    assert _env.read_envelopes(window) == {}
+    mc.apply_mod(window, {"routes": [{"source": "lfo1",
+                                      "target": "grain", "depth": 30}]})
+    assert window.current_params().mod["routes"][0]["depth"] == 30.0
+    mc.clear_mod(window)
+    assert mc.read_mod(window) == {}
 
 
 # ---- from tests/test_segments.py: Phase B (v1.7): segment timeline tests (plan + engine + frames wiring). ----

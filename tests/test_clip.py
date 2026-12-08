@@ -842,17 +842,17 @@ def test_strip_builds_and_click_scrubs(window):
     assert list(getattr(window, "_clip_thumb_btns", []) or []) == []
 
 
-def test_motion_envelope_rests_on_clip(window):
+def test_mod_hint_rests_on_clip(window):
     from app.ui import clip_controller as cc
 
-    assert window.cmb_env_motion_amount.isEnabled() is True
+    assert cc.motion_source(window) == "still"
+    assert "t=0" in window.lbl_mod_live_hint.text()
     _open_clip_strip(window)
     assert cc.motion_source(window) == "clip"
-    assert window.cmb_env_motion_amount.isEnabled() is False
-    assert "still-motion only" in window.cmb_env_motion_amount.toolTip()
+    assert "clip" in window.lbl_mod_live_hint.text().lower()
     cc.close_clip(window)
     assert cc.motion_source(window) == "still"
-    assert window.cmb_env_motion_amount.isEnabled() is True
+    assert "t=0" in window.lbl_mod_live_hint.text()
 
 
 def test_open_path_resets_stale_start_instead_of_warning(window, monkeypatch):

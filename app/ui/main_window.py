@@ -406,7 +406,8 @@ class MainWindow(QMainWindow):
     # Params: current_params() is the single source; _render_kwargs delegates.
     # ------------------------------------------------------------------
     def _render_kwargs(self) -> dict:
-        return self.current_params().to_render_kwargs()
+        scrub = float(getattr(self, "_mod_scrub", 0.0) or 0.0)
+        return self.current_params().to_render_kwargs(mod_t=scrub)
 
     def refresh(self) -> None:
         """Re-render dispatch (body in window_preview)."""

@@ -56,3 +56,48 @@ def test_every_target_has_a_widget(window):
     assert set(MOD_TARGETS) == set(mc.MOD_TARGET_WIDGETS)
     for attr in mc.MOD_TARGET_WIDGETS.values():
         assert getattr(window, attr, None) is not None
+
+
+def test_current_params_carry_mod(window):
+    from app.ui import mod_controller as mc
+
+    mc.apply_mod(window, {"routes": [{"source": "lfo1",
+                                      "target": "grain", "depth": 30}]})
+    p = window.current_params()
+    assert p.mod == window._mod
+    assert p.meta()["mod"] != "off"
+
+
+def test_recipe_key_changes_with_mod(window):
+    from app.ui import mod_controller as mc
+    from app.ui.clip_recipe import _recipe_key
+
+    before = _recipe_key(window)
+    mc.apply_mod(window, {"routes": [{"source": "lfo1",
+                                      "target": "grain", "depth": 30}]})
+    assert _recipe_key(window) != before
+
+
+def test_apply_preset_obj_replaces_mod(window):
+    from app.presets import Preset
+
+    p = Preset(mod={"routes": [{"source": "macro",
+                                "target": "grain", "depth": 50}]})
+    window._apply_preset_obj(p)
+    assert window._mod == p.mod
+    assert window.sld_grain.property("modulated") is True
+
+
+def test_scrub_reaches_render_kwargs(window):
+    from app.ui import mod_controller as mc
+
+    mc.apply_mod(window, {
+        "sources": {"env1": {"kind": "env", "loop": False,
+                             "bipolar": False,
+                             "points": [[0, 0], [1, 1]]}},
+        "routes": [{"source": "env1", "target": "brightness",
+                    "depth": 50}]})
+    mc.set_mod_scrub(window, 0.0)
+    a = window._render_kwargs()["adjust"].brightness
+    mc.set_mod_scrub(window, 1.0)
+    assert window._render_kwargs()["adjust"].brightness != a

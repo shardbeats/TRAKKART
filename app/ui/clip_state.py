@@ -92,6 +92,12 @@ def set_motion_source(win, which: str) -> None:
         _env.sync_envelope_source(win)
     except Exception:  # noqa: BLE001
         pass
+    try:
+        from app.ui import mod_controller as _mc
+
+        _mc.sync_live_hint(win)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def trimmed(win) -> list:
