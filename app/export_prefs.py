@@ -96,16 +96,25 @@ def _clamp_int(value, lo: int, hi: int, default: int) -> int:
         return default
 
 
+# Row-driven numeric clamps: (attr, lo, hi, default). Same table + loop
+# shape as preset_store.META_MAP; `size` stays explicit (exporter bounds
+# with a 64..8000 fallback when the import fails).
+PREF_CLAMPS: tuple = (
+    ("jobs", 1, 8, 1),
+    ("gif_frames", 2, 64, 6),
+    ("gif_fps", 2, 60, 8),
+    ("gif_size", 64, 8000, 1200),
+    ("quality", 1, 100, 90),
+    ("dpi", 72, 600, 300),
+)
+
+
 def normalize_prefs(prefs: ExportPrefs) -> ExportPrefs:
     """Clamp every numeric/enum pref (corrupt JSON -> safe defaults)."""
     from app.gif import GIF_MODES
 
-    prefs.jobs = _clamp_int(getattr(prefs, "jobs", 1), 1, 8, 1)
-    prefs.gif_frames = _clamp_int(getattr(prefs, "gif_frames", 6), 2, 64, 6)
-    prefs.gif_fps = _clamp_int(getattr(prefs, "gif_fps", 8), 2, 60, 8)
-    prefs.gif_size = _clamp_int(getattr(prefs, "gif_size", 1200), 64, 8000, 1200)
-    prefs.quality = _clamp_int(getattr(prefs, "quality", 90), 1, 100, 90)
-    prefs.dpi = _clamp_int(getattr(prefs, "dpi", 300), 72, 600, 300)
+    for _attr, _lo, _hi, _default in PREF_CLAMPS:
+        setattr(prefs, _attr, _clamp_int(getattr(prefs, _attr, _default), _lo, _hi, _default))
     try:
         from app.exporter import MAX_SIDE, MIN_SIDE
 

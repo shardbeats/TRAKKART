@@ -205,6 +205,202 @@ def delete_preset(name: str, presets_dir: Path | None = None) -> bool:
     return False
 
 
+# Row-driven metadata mapping: (preset_key, section, key, default).
+#
+# Row order mirrors the legacy flat-dict order; rows are independent
+# single-section `_get` reads, so there is no cross-row precedence.
+# Override precedence lives only in the explicit fallbacks inside
+# `preset_from_metadata` (texture -> post, glitch -> fx, drift/paste ->
+# seeds), which stay as code because one row cannot express
+# "try section A, then section B".
+META_MAP: tuple = (
+    ("pixel_size", "params", "pixel_size", 2),
+    ("threshold", "params", "threshold", 128),
+    ("detail", "params", "detail", 0.0),
+    ("screen_angle", "params", "screen_angle", None),
+    ("cmyk_lpi", "params", "cmyk_lpi", 0),
+    ("replace_color", "params", "replace_color", ""),
+    ("brightness", "adjust", "brightness", 1.0),
+    ("contrast", "adjust", "contrast", 1.0),
+    ("saturation", "adjust", "saturation", 1.0),
+    ("midtones", "adjust", "midtones", 1.0),
+    ("highlights", "adjust", "highlights", 0.0),
+    ("palette_depth", "params", "palette_depth", 0),
+    ("canvas_w", "canvas", "w", 0),
+    ("canvas_h", "canvas", "h", 0),
+    ("crop_zoom", "params", "zoom", 1.0),
+    ("pre_blur", "pre", "blur", 0.0),
+    ("pre_sharpen", "pre", "sharpen", 0),
+    ("pre_hue", "pre", "hue", 0.0),
+    ("pre_denoise", "pre", "denoise", 0),
+    ("pre_smooth", "pre", "smooth", 0.0),
+    ("pre_warp", "liquids", "warp", 0.0),
+    ("pre_warp_scale", "liquids", "warp_scale", 2.0),
+    ("warp_seed", "liquids", "warp_seed", 0x51A7),
+    ("pre_warp_rise", "liquids", "warp_rise", 0.0),
+    ("pre_warp_drift", "liquids", "warp_drift", 1.0),
+    ("pre_warp_twist", "liquids", "warp_twist", 1.0),
+    ("pre_goo", "liquids", "goo", 0.0),
+    ("pre_goo_blobs", "liquids", "goo_blobs", 6),
+    ("pre_goo_thresh", "liquids", "goo_thresh", 0.5),
+    ("goo_seed", "liquids", "goo_seed", 0x607),
+    ("pre_caustic", "liquids", "caustic", 0.0),
+    ("pre_caustic_scale", "liquids", "caustic_scale", 2.0),
+    ("caustic_seed", "liquids", "caustic_seed", 0xCA57),
+    ("pre_morpho", "liquids", "morpho", 0.0),
+    ("pre_morpho_preset", "liquids", "morpho_preset", "coral"),
+    ("morpho_seed", "liquids", "morpho_seed", 0xBEEF),
+    ("pre_ink", "liquids", "ink", 0.0),
+    ("ink_seed", "liquids", "ink_seed", 0x1CE),
+    ("ink_scale", "liquids", "ink_scale", 1.0),
+    ("ink_flow", "liquids", "ink_flow", 1.15),
+    ("ink_swirl", "liquids", "ink_swirl", 1.0),
+    ("ink_density", "liquids", "ink_density", 0.5),
+    ("ink_splats", "liquids", "ink_splats", 12),
+    ("ink_spread", "liquids", "ink_spread", 30),
+    ("ink_detail", "liquids", "ink_detail", 0.35),
+    ("ink_vorticity", "liquids", "ink_vorticity", 20.0),
+    ("ink_vel_diss", "liquids", "ink_vel_diss", 0.18),
+    ("ink_dye_diss", "liquids", "ink_dye_diss", 0.24),
+    ("ink_dye_gain", "liquids", "ink_dye_gain", 2.5),
+    ("ink_splat_sigma", "liquids", "ink_splat_sigma", 0.8),
+    ("ink_pressure", "liquids", "ink_pressure", 24),
+    ("ink_cfl", "liquids", "ink_cfl", 1.2),
+    ("ink_vel_side", "liquids", "ink_vel_side", 128),
+    ("ink_dye_side", "liquids", "ink_dye_side", 512),
+    ("ink_deform", "liquids", "ink_deform", 0.5),
+    ("liquid_method", "liquids", "method", "water"),
+    ("pre_liquid_flow", "liquids", "flow", "sine"),
+    ("liquid_speed", "liquids", "speed", 1),
+    ("liquid_hold", "liquids", "hold", 0.0),
+    ("mix_seed", "liquids", "mix_seed", 0x6D17),
+    ("custom_palette", "params", "custom_palette", None),
+    ("glitch_chroma", "glitch", "chroma", 0),
+    ("glitch_slice_bands", "glitch", "slice_bands", 0),
+    ("glitch_slice_max", "glitch", "slice_max", 24),
+    ("glitch_slice_seed", "glitch", "slice_seed", 0x6A17),
+    ("gif_frames", "gif", "frames", 6),
+    ("gif_fps", "gif", "fps", 8),
+    ("gif_size", "gif", "size", 1200),
+    ("mod_step", "gif", "mod_step", 6.0),
+    ("motion_amount", "gif", "motion_amount", 1.0),
+    ("dissolve_amount", "dissolve", "amount", 1.0),
+    ("dissolve_seed", "dissolve", "seed", 53596),
+    ("dissolve_dotsize", "dissolve", "dotsize", 1),
+    ("dissolve_travel", "dissolve", "travel", 1.0),
+    ("dissolve_tint", "dissolve", "tint", 0.0),
+    ("dissolve_trail", "dissolve", "trail", 0),
+    ("dissolve_speed", "dissolve", "speed", 1.0),
+    ("dissolve_wind_x", "dissolve", "wind_x", 120.0),
+    ("dissolve_wind_y", "dissolve", "wind_y", -40.0),
+    ("dissolve_hold", "dissolve", "hold", 1.0),
+    ("dissolve_length", "dissolve", "length", 5.0),
+    ("export_size", "export", "size", 3000),
+    ("export_quality", "export", "quality", 90),
+    ("posterize", "grade", "posterize", 0),
+    ("split_tone", "grade", "split_tone", 0.0),
+    ("fade", "grade", "fade", 0.0),
+    ("glow_threshold", "grade", "glow_threshold", 0),
+    ("color_blend", "grade", "color_blend", 0.0),
+    ("halftone", "texture", "halftone", 0),
+    ("dust", "texture", "dust", 0.0),
+    ("dust_seed", "texture", "dust_seed", 0xD57),
+    ("grain", "post", "grain", 0.0),
+    ("grain_shadows", "post", "grain_shadows", 0.0),
+    ("border", "texture", "border", 0),
+    ("letterbox", "texture", "letterbox", 0),
+    ("pixelsort", "glitch", "pixelsort", 0),
+    ("pixelsort_seed", "glitch", "pixelsort_seed", 0x9150),
+    ("wave", "glitch", "wave", 0),
+    ("wave_seed", "glitch", "wave_seed", 0x9A9E),
+    ("mosh", "glitch", "mosh", 0.0),
+    ("mosh_seed", "glitch", "mosh_seed", 0),
+    ("mosh_size", "glitch", "mosh_size", 100),
+    ("grille", "glitch", "grille", 0),
+    ("drift_amount", "drift", "amount", 0.0),
+    ("drift_speed", "drift", "loops", 1.0),
+    ("drift_position", "drift", "position", 50.0),
+    ("paste_opacity", "paste", "opacity", 0.0),
+    ("pal_seed", "seeds", "palette", 0),
+    ("chaos_seed", "seeds", "chaos", 0),
+    ("fx_stack", "params", "fx_stack", None),
+    ("motif", "params", "motif", None),
+    ("stencil", "params", "stencil", None),
+    ("riso", "params", "riso", None),
+    ("warp", "params", "warp", None),
+    ("ascii", "params", "ascii", None),
+    ("vector_cell", "params", "vector_cell", 8),
+)
+
+
+# Every preset_schema.FIELDS key either has a META_MAP row above or is
+# listed here (checked by tests/test_meta_map.py):
+# - validated/parsed at the call site (name from args; palette against
+#   the library; focus/duo lists; gradient key rename + row copy);
+# - nested cross-section fallback, first section wins (grain_seed:
+#   texture -> post; jpeg: glitch -> fx; drift_seed: drift -> seeds;
+#   paste_seed: paste -> seeds; post_blur/sharpen: fx -> post);
+# - falsy-normalized wrappers (str-or-empty, float-or, bool);
+# - absent from metadata entirely (Preset.from_dict default applies).
+META_EXEMPT: frozenset = frozenset({
+    "name",
+    "palette",
+    "focus_x",
+    "focus_y",
+    "duotone_dark",
+    "duotone_light",
+    "duotone_mid",
+    "gradient_stops",
+    "grain_seed",
+    "jpeg",
+    "drift_seed",
+    "paste_seed",
+    "post_blur",
+    "post_sharpen",
+    "method",
+    "ratio",
+    "crop_mode",
+    "rosette",
+    "gif_mode",
+    "bg_mode",
+    "bg_color",
+    "bg_color_b",
+    "bg_angle",
+    "bg_scale",
+    "dissolve_mode",
+    "dissolve_stagger",
+    "dissolve_ease",
+    "dissolve_path",
+    "dissolve_match",
+    "dissolve_dot_shape",
+    "export_format",
+    "halftone_shape",
+    "mosh_mode",
+    "drift_pattern",
+    "paste_mode",
+    "paste_blend",
+    "border_color",
+    "serpentine",
+    "linear_light",
+    "gif_export",
+    "gif_pingpong",
+    "dissolve_shade",
+    "dissolve_loop",
+    "vector_export",
+    "warp_random",
+    "goo_random",
+    "caustic_random",
+    "morpho_random",
+    "ink_random",
+    "glow_radius",
+    "glow_intensity",
+    "vignette",
+    "scanlines",
+    "vector_black",
+    "mod",
+})
+
+
 def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
     """Build a Preset from an export _metadata.json dict (nested params).
 
@@ -262,168 +458,72 @@ def preset_from_metadata(data: dict, name: str | None = None) -> "Preset":
     except (TypeError, IndexError, ValueError):
         duo_dark, duo_light, duo_mid = "", "", 50.0
 
-    flat: dict = {
-        "name": str(name or data.get("base") or "imported_metadata"),
-        "method": str(_get(params, "method", "bayer4") or "bayer4"),
-        "palette": palette,
-        "pixel_size": _get(params, "pixel_size", 2),
-        "threshold": _get(params, "threshold", 128),
-        "serpentine": bool(_get(params, "serpentine", False)),
-        "linear_light": bool(_get(params, "linear_light", False)),
-        "detail": _get(params, "detail", 0.0),
-        "screen_angle": _get(params, "screen_angle", None),
-        "rosette": str(_get(params, "rosette", "standard") or "standard"),
-        "cmyk_lpi": _get(params, "cmyk_lpi", 0),
-        "replace_color": _get(params, "replace_color", ""),
-        "brightness": _get(adjust, "brightness", 1.0),
-        "contrast": _get(adjust, "contrast", 1.0),
-        "saturation": _get(adjust, "saturation", 1.0),
-        "midtones": _get(adjust, "midtones", 1.0),
-        "highlights": _get(adjust, "highlights", 0.0),
-        "palette_depth": _get(params, "palette_depth", 0),
-        "ratio": str(_get(params, "ratio", "1:1") or "1:1"),
-        "canvas_w": _get(canvas, "w", 0),
-        "canvas_h": _get(canvas, "h", 0),
-        "crop_mode": str(_get(params, "crop_mode", "cover") or "cover"),
-        "focus_x": focus_x,
-        "focus_y": focus_y,
-        "crop_zoom": _get(params, "zoom", 1.0),
-        "pre_blur": _get(pre, "blur", 0.0),
-        "pre_sharpen": _get(pre, "sharpen", 0),
-        "pre_hue": _get(pre, "hue", 0.0),
-        "pre_denoise": _get(pre, "denoise", 0),
-        "pre_smooth": _get(pre, "smooth", 0.0),
-        "pre_warp": _get(liquids, "warp", 0.0),
-        "pre_warp_scale": _get(liquids, "warp_scale", 2.0),
-        "warp_seed": _get(liquids, "warp_seed", 0x51A7),
-        "pre_warp_rise": _get(liquids, "warp_rise", 0.0),
-        "pre_warp_drift": _get(liquids, "warp_drift", 1.0),
-        "pre_warp_twist": _get(liquids, "warp_twist", 1.0),
-        "pre_goo": _get(liquids, "goo", 0.0),
-        "pre_goo_blobs": _get(liquids, "goo_blobs", 6),
-        "pre_goo_thresh": _get(liquids, "goo_thresh", 0.5),
-        "goo_seed": _get(liquids, "goo_seed", 0x607),
-        "pre_caustic": _get(liquids, "caustic", 0.0),
-        "pre_caustic_scale": _get(liquids, "caustic_scale", 2.0),
-        "caustic_seed": _get(liquids, "caustic_seed", 0xCA57),
-        "pre_morpho": _get(liquids, "morpho", 0.0),
-        "pre_morpho_preset": _get(liquids, "morpho_preset", "coral"),
-        "morpho_seed": _get(liquids, "morpho_seed", 0xBEEF),
-        "pre_ink": _get(liquids, "ink", 0.0),
-        "ink_seed": _get(liquids, "ink_seed", 0x1CE),
-        "ink_scale": _get(liquids, "ink_scale", 1.0),
-        "ink_flow": _get(liquids, "ink_flow", 1.15),
-        "ink_swirl": _get(liquids, "ink_swirl", 1.0),
-        "ink_density": _get(liquids, "ink_density", 0.5),
-        "ink_splats": _get(liquids, "ink_splats", 12),
-        "ink_spread": _get(liquids, "ink_spread", 30),
-        "ink_detail": _get(liquids, "ink_detail", 0.35),
-        "ink_vorticity": _get(liquids, "ink_vorticity", 20.0),
-        "ink_vel_diss": _get(liquids, "ink_vel_diss", 0.18),
-        "ink_dye_diss": _get(liquids, "ink_dye_diss", 0.24),
-        "ink_dye_gain": _get(liquids, "ink_dye_gain", 2.5),
-        "ink_splat_sigma": _get(liquids, "ink_splat_sigma", 0.8),
-        "ink_pressure": _get(liquids, "ink_pressure", 24),
-        "ink_cfl": _get(liquids, "ink_cfl", 1.2),
-        "ink_vel_side": _get(liquids, "ink_vel_side", 128),
-        "ink_dye_side": _get(liquids, "ink_dye_side", 512),
-        "ink_deform": _get(liquids, "ink_deform", 0.5),
-        "liquid_method": _get(liquids, "method", "water"),
-        "pre_liquid_flow": _get(liquids, "flow", "sine"),
-        "liquid_speed": _get(liquids, "speed", 1),
-        "liquid_hold": _get(liquids, "hold", 0.0),
-        "mix_seed": _get(liquids, "mix_seed", 0x6D17),
-        "custom_palette": _get(params, "custom_palette", None),
-        "glitch_chroma": _get(glitch, "chroma", 0),
-        "glitch_slice_bands": _get(glitch, "slice_bands", 0),
-        "glitch_slice_max": _get(glitch, "slice_max", 24),
-        "glitch_slice_seed": _get(glitch, "slice_seed", 0x6A17),
-        "gif_export": bool(_get(gif, "export", False)),
-        "gif_frames": _get(gif, "frames", 6),
-        "gif_mode": str(_get(gif, "mode", "both") or "both"),
-        "gif_fps": _get(gif, "fps", 8),
-        "gif_size": _get(gif, "size", 1200),
-        "gif_pingpong": bool(_get(gif, "pingpong", False)),
-        "mod_step": _get(gif, "mod_step", 6.0),
-        "motion_amount": _get(gif, "motion_amount", 1.0),
-        "bg_mode": str(_get(background, "mode", "off") or "off"),
-        "bg_color": str(_get(background, "color", "#000000") or "#000000"),
-        "bg_color_b": str(_get(background, "color_b", "#FFFFFF") or "#FFFFFF"),
-        "bg_angle": float(_get(background, "angle", 0.0) or 0.0),
-        "bg_scale": float(_get(background, "scale", 100.0) or 100.0),
-        "dissolve_amount": _get(dissolve, "amount", 1.0),
-        "dissolve_seed": _get(dissolve, "seed", 53596),
-        "dissolve_mode": str(_get(dissolve, "mode", "wind") or "wind"),
-        "dissolve_stagger": str(_get(dissolve, "stagger", "off") or "off"),
-        "dissolve_ease": str(_get(dissolve, "ease", "sine") or "sine"),
-        "dissolve_dotsize": _get(dissolve, "dotsize", 1),
-        "dissolve_travel": _get(dissolve, "travel", 1.0),
-        "dissolve_path": str(_get(dissolve, "path", "pour") or "pour"),
-        "dissolve_match": str(_get(dissolve, "match", "smooth") or "smooth"),
-        "dissolve_dot_shape": str(_get(dissolve, "dot_shape", "square") or "square"),
-        "dissolve_tint": _get(dissolve, "tint", 0.0),
-        "dissolve_trail": _get(dissolve, "trail", 0),
-        "dissolve_shade": bool(_get(dissolve, "shade", False)),
-        "dissolve_speed": _get(dissolve, "speed", 1.0),
-        "dissolve_wind_x": _get(dissolve, "wind_x", 120.0),
-        "dissolve_wind_y": _get(dissolve, "wind_y", -40.0),
-        "dissolve_hold": _get(dissolve, "hold", 1.0),
-        "dissolve_length": _get(dissolve, "length", 5.0),
-        "dissolve_loop": bool(_get(dissolve, "loop", True)),
-        "export_size": _get(export, "size", 3000),
-        "export_format": str(_get(export, "format", "png") or "png"),
-        "export_quality": _get(export, "quality", 90),
-        "duotone_dark": duo_dark,
-        "duotone_light": duo_light,
-        "duotone_mid": duo_mid,
-        "posterize": _get(grade, "posterize", 0),
-        "split_tone": _get(grade, "split_tone", 0.0),
-        "fade": _get(grade, "fade", 0.0),
-        "gradient_stops": [list(s) for s in (_get(grade, "gradient_map", []) or [])],
-        "glow_threshold": _get(grade, "glow_threshold", 0),
-        "color_blend": _get(grade, "color_blend", 0.0),
-        "halftone": _get(texture, "halftone", 0),
-        "halftone_shape": str(_get(texture, "halftone_shape", "dots") or "dots"),
-        "dust": _get(texture, "dust", 0.0),
-        "dust_seed": _get(texture, "dust_seed", 0xD57),
-        "grain": _get(post, "grain", 0.0),
-        "grain_shadows": _get(post, "grain_shadows", 0.0),
-        "grain_seed": _get(texture, "grain_seed", _get(post, "grain_seed", 0x7A4B)),
-        "border": _get(texture, "border", 0),
-        "border_color": str(_get(texture, "border_color", "#000000") or "#000000"),
-        "letterbox": _get(texture, "letterbox", 0),
-        "pixelsort": _get(glitch, "pixelsort", 0),
-        "pixelsort_seed": _get(glitch, "pixelsort_seed", 0x9150),
-        "wave": _get(glitch, "wave", 0),
-        "wave_seed": _get(glitch, "wave_seed", 0x9A9E),
-        "mosh": _get(glitch, "mosh", 0.0),
-        "mosh_mode": str(_get(glitch, "mosh_mode", "blocks") or "blocks"),
-        "mosh_seed": _get(glitch, "mosh_seed", 0),
-        "mosh_size": _get(glitch, "mosh_size", 100),
-        "grille": _get(glitch, "grille", 0),
-        "jpeg": _get(glitch, "jpeg", _get(fx, "jpeg", 0.0)),
-        "drift_pattern": str(_get(drift, "pattern", "off") or "off"),
-        "drift_amount": _get(drift, "amount", 0.0),
-        "drift_speed": _get(drift, "loops", 1.0),
-        "drift_position": _get(drift, "position", 50.0),
-        "drift_seed": _get(drift, "seed", _get(seeds, "drift", 0xD81F)),
-        "paste_mode": str(_get(paste, "mode", "off") or "off"),
-        "paste_opacity": _get(paste, "opacity", 0.0),
-        "paste_blend": str(_get(paste, "blend", "overlay") or "overlay"),
-        "paste_seed": _get(paste, "seed", _get(seeds, "paste", 0x9A57)),
-        "pal_seed": _get(seeds, "palette", 0),
-        "chaos_seed": _get(seeds, "chaos", 0),
-        "post_blur": _get(fx, "post_blur", _get(post, "blur", 0.0)),
-        "post_sharpen": _get(fx, "post_sharpen", _get(post, "sharpen", 0)),
-        "fx_stack": _get(params, "fx_stack", None),
-        "motif": _get(params, "motif", None),
-        "stencil": _get(params, "stencil", None),
-        "riso": _get(params, "riso", None),
-        "warp": _get(params, "warp", None),
-        "ascii": _get(params, "ascii", None),
-        "vector_export": bool(_get(params, "vector_export", False)),
-        "vector_cell": _get(params, "vector_cell", 8),
+    sections = {
+        "params": params,
+        "adjust": adjust,
+        "canvas": canvas,
+        "pre": pre,
+        "post": post,
+        "glitch": glitch,
+        "gif": gif,
+        "export": export,
+        "grade": grade,
+        "background": background,
+        "texture": texture,
+        "fx": fx,
+        "dissolve": dissolve,
+        "drift": drift,
+        "paste": paste,
+        "liquids": liquids,
+        "seeds": seeds,
     }
+    flat: dict = {"name": str(name or data.get("base") or "imported_metadata")}
+    for _preset_key, _section, _meta_key, _default in META_MAP:
+        flat[_preset_key] = _get(sections[_section], _meta_key, _default)
+    # -- call-site normalizations (META_EXEMPT): verbatim legacy semantics --
+    flat["method"] = str(_get(params, "method", "bayer4") or "bayer4")
+    flat["palette"] = palette
+    flat["serpentine"] = bool(_get(params, "serpentine", False))
+    flat["linear_light"] = bool(_get(params, "linear_light", False))
+    flat["rosette"] = str(_get(params, "rosette", "standard") or "standard")
+    flat["ratio"] = str(_get(params, "ratio", "1:1") or "1:1")
+    flat["crop_mode"] = str(_get(params, "crop_mode", "cover") or "cover")
+    flat["focus_x"] = focus_x
+    flat["focus_y"] = focus_y
+    flat["gif_export"] = bool(_get(gif, "export", False))
+    flat["gif_mode"] = str(_get(gif, "mode", "both") or "both")
+    flat["gif_pingpong"] = bool(_get(gif, "pingpong", False))
+    flat["bg_mode"] = str(_get(background, "mode", "off") or "off")
+    flat["bg_color"] = str(_get(background, "color", "#000000") or "#000000")
+    flat["bg_color_b"] = str(_get(background, "color_b", "#FFFFFF") or "#FFFFFF")
+    flat["bg_angle"] = float(_get(background, "angle", 0.0) or 0.0)
+    flat["bg_scale"] = float(_get(background, "scale", 100.0) or 100.0)
+    flat["dissolve_mode"] = str(_get(dissolve, "mode", "wind") or "wind")
+    flat["dissolve_stagger"] = str(_get(dissolve, "stagger", "off") or "off")
+    flat["dissolve_ease"] = str(_get(dissolve, "ease", "sine") or "sine")
+    flat["dissolve_path"] = str(_get(dissolve, "path", "pour") or "pour")
+    flat["dissolve_match"] = str(_get(dissolve, "match", "smooth") or "smooth")
+    flat["dissolve_dot_shape"] = str(_get(dissolve, "dot_shape", "square") or "square")
+    flat["dissolve_shade"] = bool(_get(dissolve, "shade", False))
+    flat["dissolve_loop"] = bool(_get(dissolve, "loop", True))
+    flat["export_format"] = str(_get(export, "format", "png") or "png")
+    flat["duotone_dark"] = duo_dark
+    flat["duotone_light"] = duo_light
+    flat["duotone_mid"] = duo_mid
+    flat["gradient_stops"] = [list(s) for s in (_get(grade, "gradient_map", []) or [])]
+    flat["halftone_shape"] = str(_get(texture, "halftone_shape", "dots") or "dots")
+    flat["grain_seed"] = _get(texture, "grain_seed", _get(post, "grain_seed", 0x7A4B))
+    flat["border_color"] = str(_get(texture, "border_color", "#000000") or "#000000")
+    flat["mosh_mode"] = str(_get(glitch, "mosh_mode", "blocks") or "blocks")
+    flat["jpeg"] = _get(glitch, "jpeg", _get(fx, "jpeg", 0.0))
+    flat["drift_pattern"] = str(_get(drift, "pattern", "off") or "off")
+    flat["drift_seed"] = _get(drift, "seed", _get(seeds, "drift", 0xD81F))
+    flat["paste_mode"] = str(_get(paste, "mode", "off") or "off")
+    flat["paste_blend"] = str(_get(paste, "blend", "overlay") or "overlay")
+    flat["paste_seed"] = _get(paste, "seed", _get(seeds, "paste", 0x9A57))
+    flat["post_blur"] = _get(fx, "post_blur", _get(post, "blur", 0.0))
+    flat["post_sharpen"] = _get(fx, "post_sharpen", _get(post, "sharpen", 0))
+    flat["vector_export"] = bool(_get(params, "vector_export", False))
     # Full-random flags (one per liquid engine; loop keeps them together).
     for _k in ("warp", "goo", "caustic", "morpho", "ink"):
         flat[f"{_k}_random"] = bool(_get(liquids, f"{_k}_random", False))
