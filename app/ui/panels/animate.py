@@ -12,11 +12,22 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QVBoxLayout,
 )
-from app.ui.panels.widgets import tight, labeled_slider, mini_slider
+from app.ui.panels.widgets import tight, labeled_slider, mini_slider, hlab
+
+
+def _field_label(text: str, buddy=None, tip: str = "") -> QLabel:
+    """Field label with buddy + tooltip (screen-reader association)."""
+    lab = QLabel(text)
+    if buddy is not None:
+        lab.setBuddy(buddy)
+    if tip:
+        lab.setToolTip(tip)
+    return lab
 
 
 def sync_photo_hint(win) -> None:
@@ -49,15 +60,19 @@ def build_video_section(win, g: QVBoxLayout) -> None:
     Preview = light proxy (Draft/HD/Full); export ALWAYS renders the full
     document, whatever the preview uses."""
     from PySide6.QtWidgets import QRadioButton, QWidget
+    g.setSpacing(8)
     src_row = QHBoxLayout()
+    src_row.setSpacing(8)
     src_row.addWidget(QLabel("Source:"))
     win.rb_motion_still = QRadioButton("Animate still")
     win.rb_motion_still.setToolTip("Procedural motion from the still (recipe FX, march, dissolve, morph)")
+    win.rb_motion_still.setAccessibleName("Motion source: animate still")
     win.rb_motion_still.setChecked(True)
     win.rb_motion_still.toggled.connect(lambda on: on and win._on_motion_source("still"))
     src_row.addWidget(win.rb_motion_still)
     win.rb_motion_clip = QRadioButton("Clip footage")
     win.rb_motion_clip.setToolTip("Imported MP4/GIF/WebP, dithered with the live recipe")
+    win.rb_motion_clip.setAccessibleName("Motion source: clip footage")
     win.rb_motion_clip.toggled.connect(lambda on: on and win._on_motion_source("clip"))
     src_row.addWidget(win.rb_motion_clip, 1)
     g.addLayout(src_row)
@@ -65,12 +80,14 @@ def build_video_section(win, g: QVBoxLayout) -> None:
     win._motion_still_box = QWidget()
     still = QVBoxLayout(win._motion_still_box)
     still.setContentsMargins(0, 0, 0, 0)
+    still.setSpacing(8)
     _build_still_source(win, still)
     g.addWidget(win._motion_still_box)
 
     win._motion_clip_box = QWidget()
     clip_lay = QVBoxLayout(win._motion_clip_box)
     clip_lay.setContentsMargins(0, 0, 0, 0)
+    clip_lay.setSpacing(8)
     build_clip_section(win, clip_lay)
     win._motion_clip_box.setVisible(False)
     g.addWidget(win._motion_clip_box)
@@ -80,12 +97,17 @@ def build_video_section(win, g: QVBoxLayout) -> None:
 def _build_still_source(win, g: QVBoxLayout) -> None:
     from app.gif import GIF_MODES
 
+    g.setSpacing(8)
+
     win.chk_video = QCheckBox("Animate (motion preview)")
     win.chk_video.setToolTip("OFF = still dither · ON = full motion preview on canvas")
+    win.chk_video.setAccessibleName("Animate motion preview")
+    win.chk_video.setMinimumHeight(28)
     win.chk_video.setChecked(False)
     win.chk_video.stateChanged.connect(win._on_video_toggle)
     g.addWidget(win.chk_video)
     row = QHBoxLayout()
+    row.setSpacing(8)
     row.addWidget(QLabel("Mode:"))
     from PySide6.QtWidgets import QComboBox
 
@@ -94,9 +116,12 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     tight(win.cmb_video_mode, 8)
     win.cmb_video_mode.setCurrentText("mix")
     win.cmb_video_mode.setToolTip("March needs an ordered method · others move on any method")
+    win.cmb_video_mode.setAccessibleName("Motion mode")
+    win.cmb_video_mode.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     win.cmb_video_mode.currentTextChanged.connect(lambda _: win._schedule_refresh())
     win.cmb_video_mode.currentTextChanged.connect(lambda _: win._on_video_mode_changed())
     win.cmb_video_mode.currentTextChanged.connect(lambda _: win._sync_photo_hint())
+    row.addWidget(_field_label("Mode:", win.cmb_video_mode))
     row.addWidget(win.cmb_video_mode, 1)
     g.addLayout(row)
     win.lbl_mode_desc = QLabel("")
@@ -112,6 +137,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win._sync_photo_hint = lambda: sync_photo_hint(win)
     win.sld_motion, _ = labeled_slider(win, g, "Motion:", 0, 300, 100, "Animation intensity: 0 = freeze · 100 = classic · up to 300", div=100.0, unit="×")
     mod_row = QHBoxLayout()
+    mod_row.setSpacing(8)
     win.lbl_mod_step = QLabel("Mod step:")
     win.lbl_mod_step.setMinimumWidth(120)
     win.sld_mod_step, win.lbl_mod_step_value = mini_slider(
@@ -135,6 +161,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.btn_use_ordered.setToolTip("Switch to an ordered method so March becomes visible")
     win.btn_use_ordered.clicked.connect(win._use_ordered_method)
     ordered_row = QHBoxLayout()
+    ordered_row.setSpacing(8)
     ordered_row.addStretch()
     ordered_row.addWidget(win.btn_use_ordered)
     g.addLayout(ordered_row)
@@ -144,14 +171,18 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.btn_motion_details.setCheckable(True)
     win.btn_motion_details.setChecked(False)
     win.btn_motion_details.setToolTip("Timing + preview resolution (FPS/Length/proxy)")
+    win.btn_motion_details.setAccessibleName("Show timing and preview details")
+    win.btn_motion_details.toggled.connect(
+        lambda on: win.btn_motion_details.setText(f"Details {'▾' if on else '▸'}"))
     win.btn_motion_details.toggled.connect(win._on_motion_details)
     g.addWidget(win.btn_motion_details)
     win._motion_details_box = _DetailsBox()
     details = QVBoxLayout(win._motion_details_box)
     details.setContentsMargins(0, 0, 0, 0)
+    details.setSpacing(8)
+    hlab(details, "Timing:")
     row2 = QHBoxLayout()
-    win.lbl_video_frames = QLabel("Frames:")
-    row2.addWidget(win.lbl_video_frames)
+    row2.setSpacing(8)
     from PySide6.QtWidgets import QComboBox as _Cmb
 
     from app.gif import GIF_FRAMES_SUGGESTED, GIF_FPS_SUGGESTED
@@ -162,25 +193,30 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.cmb_video_frames.addItems([str(n) for n in GIF_FRAMES_SUGGESTED])
     win.cmb_video_frames.setCurrentText("6")
     win.cmb_video_frames.setToolTip("Suggested: 4/6/8/12/24/32/48/64/96/128/256/450/900 (editable, 2-900; non-particle modes follow Length)")
+    win.cmb_video_frames.setAccessibleName("Frames per loop")
     win.cmb_video_frames.setFixedWidth(72)
     win.cmb_video_frames.currentTextChanged.connect(lambda _: win._schedule_refresh())
     win.cmb_video_frames.currentTextChanged.connect(lambda _: win._sync_duration_ui())
+    win.lbl_video_frames = _field_label("Frames:", win.cmb_video_frames)
+    row2.addWidget(win.lbl_video_frames)
     row2.addWidget(win.cmb_video_frames)
-    win.lbl_video_fps = QLabel("FPS:")
-    row2.addWidget(win.lbl_video_fps)
     win.cmb_video_fps = _Cmb()
     tight(win.cmb_video_fps, 6)
     win.cmb_video_fps.setEditable(True)
     win.cmb_video_fps.addItems([str(n) for n in GIF_FPS_SUGGESTED])
     win.cmb_video_fps.setCurrentText("24")
     win.cmb_video_fps.setToolTip("Suggested: 12/24/30/48/60 (editable, 2-60; GIF stores ~50fps max)")
+    win.cmb_video_fps.setAccessibleName("Frames per second")
     win.cmb_video_fps.setFixedWidth(72)
     win.cmb_video_fps.currentTextChanged.connect(win._on_video_fps_changed)
     win.cmb_video_fps.currentTextChanged.connect(lambda _: win._sync_photo_hint())
+    win.lbl_video_fps = _field_label("FPS:", win.cmb_video_fps)
+    row2.addWidget(win.lbl_video_fps)
     row2.addWidget(win.cmb_video_fps)
+    row2.addStretch(1)
     details.addLayout(row2)
     dur_row = QHBoxLayout()
-    dur_row.addWidget(QLabel("Length:"))
+    dur_row.setSpacing(8)
     from PySide6.QtWidgets import QDoubleSpinBox as _DSpin
 
     win.spn_duration = _DSpin()
@@ -189,20 +225,25 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.spn_duration.setDecimals(2)
     win.spn_duration.setValue(5.0)
     win.spn_duration.setSuffix("s")
-    win.spn_duration.setFixedWidth(128)  # fits 60.00s + step buttons (was 72 read-only)
+    win.spn_duration.setMinimumWidth(96)
+    win.spn_duration.setMaximumWidth(128)
+    win.spn_duration.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
     win.spn_duration.setToolTip("Sacred total: edit to retime the clip (particle: solves Hold · rest: n = Length x FPS). Hold/Frames/FPS re-derive it.")
+    win.spn_duration.setAccessibleName("Clip length in seconds")
     win.spn_duration.valueChanged.connect(lambda _: win._on_duration_changed())
+    dur_row.addWidget(_field_label("Length:", win.spn_duration))
     dur_row.addWidget(win.spn_duration)
     win.lbl_duration = QLabel("")
     win.lbl_duration.setVisible(False)  # removed 2026-12-01: readout clutter
     dur_row.addWidget(win.lbl_duration, 1)
     details.addLayout(dur_row)
+    hlab(details, "Preview output:")
     row3 = QHBoxLayout()
+    row3.setSpacing(8)
     row3.addWidget(QLabel("Size:"))
     win.lbl_video_size = QLabel("canvas")
     win.lbl_video_size.setToolTip("Animation renders at the CANVAS document size")
     row3.addWidget(win.lbl_video_size, 1)
-    row3.addWidget(QLabel("Preview:"))
     win.cmb_video_proxy = QComboBox()
     win.cmb_video_proxy.addItems(["Draft 360p", "Draft 720p", "HD 1080p", "Full (doc)"])
     win.cmb_video_proxy.setCurrentText("Draft 360p")
@@ -210,8 +251,12 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
     win.cmb_video_proxy.setToolTip(
         "Preview resolution only, like video proxies: lighter = instant. "
         "Export always renders at full document size.")
+    win.cmb_video_proxy.setAccessibleName("Preview resolution")
     win.cmb_video_proxy.setMinimumWidth(110)
+    win.cmb_video_proxy.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     win.cmb_video_proxy.currentTextChanged.connect(win._on_video_proxy_changed)
+    win.lbl_preview = _field_label("Preview:", win.cmb_video_proxy)
+    row3.addWidget(win.lbl_preview)
     row3.addWidget(win.cmb_video_proxy)
     details.addLayout(row3)
     from app.ui.mod_controller import build_mod_section
