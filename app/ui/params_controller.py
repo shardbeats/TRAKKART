@@ -4,7 +4,9 @@ Single source of truth for reading the panel (build_params) and applying
 a preset back to the widgets (apply_preset). State and widgets stay on
 MainWindow; behavior now lives in focused modules:
 
-- :mod:`app.ui.params_build` — BINDINGS table, pure preset assembly
+- :mod:`app.ui.params_bindings` — BINDINGS table + widget getters/setters
+  (``gif_anim_mode`` moved along: ``_video_mode_get`` reads it).
+- :mod:`app.ui.params_build` — pure preset assembly
   (``build_params*``), widget apply (``apply_preset*``), doc/motif/ascii
   readers, canvas + preset management.
 - :mod:`app.ui.morph_chain` — morph playlist ops + anim visibility sync.
@@ -37,21 +39,20 @@ from app.ui.morph_chain import (  # noqa: F401
     sync_anim_ui,
     update_morph_short_hint,
 )
-from app.ui.params_build import (  # noqa: F401
+from app.ui.params_binding import anim_combo_int  # noqa: F401
+from app.ui.params_bindings import (  # noqa: F401
     _anim_combo,
     _border_color_get,
     _border_color_set,
     _brand_get,
     _brand_set,
     _check,
-    _coerce_kind,
     _combo,
     _dspin,
     _duo_mid_get,
     _duo_mid_set,
     _glow_radius_get,
     _glow_radius_set,
-    _kinds,
     _lin_get,
     _lin_set,
     _lpi_get,
@@ -71,10 +72,16 @@ from app.ui.params_build import (  # noqa: F401
     _spin,
     _video_mode_get,
     _video_mode_set,
-    anim_combo_int,
+    BINDINGS,
+    gif_anim_mode,
+    ratio_value_of,
+    set_ratio_label,
+)
+from app.ui.params_build import (  # noqa: F401
+    _coerce_kind,
+    _kinds,
     apply_preset,
     apply_preset_obj,
-    BINDINGS,
     build_params,
     build_params_dict,
     build_params_from_dict,
@@ -83,7 +90,6 @@ from app.ui.params_build import (  # noqa: F401
     doc_size,
     gif_anim_fps,
     gif_anim_frames,
-    gif_anim_mode,
     gif_anim_pingpong,
     gif_anim_size,
     import_metadata,
@@ -91,7 +97,6 @@ from app.ui.params_build import (  # noqa: F401
     on_canvas_wh_changed,
     on_preset_changed,
     on_ratio_preset,
-    ratio_value_of,
     read_ascii,
     read_motif,
     read_riso,
@@ -100,7 +105,6 @@ from app.ui.params_build import (  # noqa: F401
     refresh_presets,
     save_current_preset,
     set_anim_combo,
-    set_ratio_label,
     share_export,
     share_import,
     share_pack_export,

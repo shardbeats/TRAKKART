@@ -141,7 +141,7 @@ app/ui/clip_controller.py :: facade (SPLIT E): state/strip/io/playback/recipe/ex
 app/ui/window_assembly.py:: frame + 6-page accordion + action bar + single-canvas preview
 app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
-app/ui/params_controller.py :: facade (SIM A): bindings+build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
+app/ui/params_controller.py :: facade (SIM A): bindings in params_bindings.py, build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
 app/ui/mod_controller.py :: modulation matrix panel (route list + per-source editor + session scrub + M badges + live hint)
 app/ui/curve_editor.py   :: point-envelope curve editor (CurveEditor widget, 2..32 points)
 app/ui/params_binding.py :: widget get/set factories
