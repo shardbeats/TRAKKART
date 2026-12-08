@@ -2,6 +2,26 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.21.0] (sin publicar) — Matriz de modulación por preset
+- Matriz de modulación guardada en el preset (schema 4): 2 LFO (forma,
+  1-8 ciclos, fase, bipolar/unipolar), 2 envelopes de puntos
+  (loop/one-shot), 1 macro y 1 random S&H con semilla. Rutas
+  origen → destino con profundidad % y curva lineal/exp/log; varias
+  rutas al mismo destino se suman y se clampean. Defaults apagados:
+  `mod=None`/`{}` produce bytes idénticos y no toca
+  `tests/reference_hashes.json`.
+- Stills se renderizan en t=0 (scrub de autoría solo para preview); el
+  clip y la animación plana resuelven `t=i/n` por frame; Dissolve/Morph
+  hornean t=0 porque el dither se hace una vez (la UI lo avisa). La
+  matriz viaja en `.trakk`, batch, presets y undo; `meta()` y las
+  fingerprints incluyen su firma.
+- UI: panel de rutas + editor de curva + scrub en MOTION → Details,
+  badge `M` en cada destino modulado, y el hint honesto por modo. Las
+  tres filas de envelopes legacy siguen existiendo en el motor por
+  compatibilidad, pero la UI deja de editarlas. Pines en
+  `tests/test_modulation.py` y `tests/test_mod_ui.py`; diseño en
+  `docs/superpowers/specs/2026-12-07-modulation-matrix-design.md`.
+
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
 - Preview progresivo (dic-2026): el still deja de depender del tamaño de la ventana para su fidelidad. Cada cambio pinta primero el proxy adaptativo de siempre (feedback inmediato) y, tras 500 ms sin interacción en modo `live`, se refina solo a **tamaño de documento** (`export_size`/`canvas_w`-`canvas_h`, limitado por el detalle real de la fuente) en un worker aparte; el proxy sigue en pantalla hasta que el documento aterriza y el zoom/pan no se tocan. Nunca bloquea sliders (un cambio nuevo invalida el refinado pendiente por token) y se salta con export/lote/vídeo/clip, en `still`/`full` y en 100 %. Un fallo del refinado se registra en silencio y deja el proxy (sin botón de reintento). El export y el camino de 100 % no cambian. Pines en `tests/test_preview_refine.py`; diseño en `docs/superpowers/specs/2026-12-07-progressive-preview-design.md`.
 - Animación con fondo (dic-2026, fix): el canvas base de Motion (GIF/MP4) y de Dissolve/Morph se compone con el mismo fondo que el still antes del dither; antes se aplanaba a RGB y el fondo/alfa desaparecía al animar. En una cadena Morph, las imágenes B/C… conservan su alfa y se componen sobre ese fondo respetando su recorte por slot (sin preset o sin alfa el camino sigue siendo RGB). El clip de vídeo sigue RGB (se decodifica sin alfa). Todo apagado por defecto: fuentes opacas producen bytes idénticos y `reference_hashes.json` no cambia. Pines en `tests/test_alpha_bg.py`.
