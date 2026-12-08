@@ -2,6 +2,22 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
+## [2.21.1] (sin publicar) — Limpieza de código (refactor sin cambios de bytes)
+- Refactor interno sin cambios de comportamiento ni de render:
+  `app/coerce.py` + `app/color.py` compartidos; peak/blob/cache de
+  líquidos en `liquid_fields`; contrato headless CLI/MCP
+  (`app/headless.py`); motor aparcado a `app/liquid_motor.py`;
+  constantes de geometría UI (`LABEL_W/SPIN_W/ROW_SPACING`);
+  UI legacy de envelopes retirada (motor intacto); tooltips a EN;
+  `resolve_out` único en export; `BINDINGS` a
+  `app/ui/params_bindings.py`; `apply_liquids` + `dither._prepared`
+  compartido con la cadena GPU; `WindowState` dataclass para los
+  defaults de sesión; `preset_from_metadata` declarativo (`META_MAP`)
+  y clamps de prefs en tabla (`PREF_CLAMPS`).
+- Sin bump de `SCHEMA_VERSION`/`FORMAT_VERSION`, sin renames de
+  preset-keys ni de `win.*`; `tests/reference_hashes.json` intacto.
+  Pin de cobertura nuevo: `tests/test_meta_map.py`.
+
 ## [2.21.0] (sin publicar) — Matriz de modulación por preset
 - Matriz de modulación guardada en el preset (schema 4): 2 LFO (forma,
   1-8 ciclos, fase, bipolar/unipolar), 2 envelopes de puntos
