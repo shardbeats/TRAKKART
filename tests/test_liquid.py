@@ -22,7 +22,10 @@ from app.liquid_fields import (
 from app.liquid_goo import liquid_goo
 
 
-from app.liquid_mix import MOTOR_OIL, WATER_OIL, liquid_mix, liquid_motor_oil
+from app.liquid_mix import WATER_OIL, liquid_mix
+
+
+from app.liquid_motor import MOTOR_OIL, liquid_motor_oil
 
 
 from app import liquid_warp as _lw
