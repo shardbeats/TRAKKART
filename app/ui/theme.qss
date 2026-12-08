@@ -442,6 +442,9 @@ QListWidget::item:hover {
     background-color: #232528;
 }
 
+QLabel#modBadge { color: #E8A33D; font-weight: 700; font-size: 9px;
+                  background: transparent; }
+
 QLabel#previewFrame {
     background-color: #000000;
     border: 1px solid #45474A;

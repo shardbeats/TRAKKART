@@ -144,6 +144,10 @@ class MainWindow(QMainWindow):
         self.morph_list: list = []
         # -- envelopes (session-only curves, candidate #3, never in presets) --
         self._envelopes: dict = {}
+        # -- modulation matrix (preset mod + session scrub/source edits) --
+        self._mod: dict = {}
+        self._mod_scrub: float = 0.0
+        self._mod_source_cfg: dict = {}
         # -- clip import (session-only, <=120f, 720p proxy) --
         self._clip_frames: list = []
         self._clip_info: dict = {}
