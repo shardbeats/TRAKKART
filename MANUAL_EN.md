@@ -40,7 +40,7 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 | DATAMOSH | 10 mosh flavors (incl. codec-style bleed/hold/tear) + amount + size + seed |
 | MORPH | particle chain (Add/Remove/Up/Down) + per-leg Repeat ×1-8 + "Loop (last → first)" for a seamless loop. Dissolve controls: Field, Stagger, Ease, Dots, Travel, Path, Match (smooth/hilbert/radial/morton), Dots shape (square/round), Tint (fades as dots disperse), Trail, Amount, Speed, Wind, Seed, Hold, Shade |
 | LIQUID | pre-dither liquid deformation (0 = off each, goo -> caustic -> warp: warp deforms last so its geometry stays on top): Warp (domain-warp px + Scale 0.5-8× + Seed + Rise 0-1 calm two-speed lava (slow rising flow + twisting detail, tileable anti-tearing, 8% edge fade; Rise=0 intact) + Drift/Twist 0-1 (rise force / tangle, tamed per image) + Full-random opt-in (fresh detail per frame, stable slow flow; still = peak, loop joints rest at 0) + Goo (metaball lift 0-1 + Blobs 1-24 + Merge threshold + Seed + Full-random opt-in) + Caustic (water filaments 0-1 + Scale + Seed + Full-random opt-in; multiplicative so blacks stay black) + Method Water (legacy chain; Water+Oil/Motor recipes parked 2026-11-30, no selector — see parked note) + Motion timeline (Flow Sine/Linear/Ping-pong, Speed 1-4× integer = burst count, Hold 0-3s MORPH-style: 0 = OFF (continuous liquid, no joints); >0 clean-image pauses at each joint to appreciate the original; still = peak, loop-perfect) |
-| MOTION | one line, one source: Animate still (procedural) XOR Clip footage (imported, dithered) + Details (FPS/Length/proxy/envelopes) + ⚠ Rebuild when the preview is stale + photosensitivity note under Mode when phase/hue/both/mix run at ≥30fps (informs only, never limits) + Length 0.5–60s (GIF list ≤900f, MP4 streams; FPS never lowered) |
+| MOTION | one line, one source: Animate still (procedural) XOR Clip footage (imported, dithered) + Details (FPS/Length/proxy/modulation matrix) + ⚠ Rebuild when the preview is stale + photosensitivity note under Mode when phase/hue/both/mix run at ≥30fps (informs only, never limits) + Length 0.5–60s (GIF list ≤900f, MP4 streams; FPS never lowered) |
 
 **Viewport** (View): Full = instant render; Live = debounced (fast
 120ms / heavy 350ms); Still = manual only (F5). For slow machines or
@@ -67,14 +67,23 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   preview can never produce a stale MP4.
 - **Encoder:** MP4 always uses software H.264 (`libx264`, bundled).
   No hardware options, no probing: one encoder that works everywhere.
-- **Envelopes (session-only curves, v2.x #3):** MOTION → Details →
-  Envelopes modulates Motion (×), Drift and Grain over the clip
-  (t = 0→1). Per param: Off = follow the preset; Flat = hold one value;
-  Ramp = sweep v0→v1; LFO = loop-perfect sine breathe (base ± amp).
-  Empty = byte-identical to the flat preset. Session-only like chain
-  crops/repeats: never in presets, never in batch. Motion applies to
-  still-motion only; Drift + Grain also shape clip footage. Changing a
-  curve marks the preview stale (⚠ Rebuild); exports always re-render.
+- **Modulation matrix (preset, v2.21.0):** MOTION → Details →
+  Modulation matrix: 6 sources (2 LFOs sine/triangle/saw/square with
+  loops 1-8, phase and bipolar; 2 point envelopes loop/one-shot;
+  1 macro; 1 seeded S&H) → 28 continuous targets. Per route:
+  depth % of the target range + linear/exp/log curve; routes to the
+  same target are summed and clamped. Empty = byte-identical.
+  Authoring: route list + source editor (curve editor for envelopes)
+  + session Scrub t (preview only); every modulated destination
+  carries an `M` badge and the hint names what is live per mode.
+  Stills render at t=0; clip and plain animation resolve per frame;
+  dissolve/morph bake at t=0 (the dither is made once, so the matrix
+  is not live there). The matrix travels in presets, `.trakk`
+  bundles, batch and exports (meta + fingerprints carry its
+  signature). The legacy `envelopes` engine
+  (`dither_clip(..., envelopes=...)`) is retained for compatibility,
+  but the panel no longer edits it; session envelopes stay out of
+  preset meta.
 - **Gradient map (v2.x #4):** GRADE → Gradient map recolors by
   luminance through an N-stop ink ramp (duotone with more stops:
   Ember/Abyss/Acid/Bone, Off = bypass). It runs as a post-dither FX
@@ -114,9 +123,10 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   instead of freezing). Cache hits paint instantly. A filmstrip under
   the slider shows up to 10 evenly spaced thumbs (raw proxy pixels,
   click to jump); the thumb nearest the canvas carries an amber frame.
-  Motion envelopes rest while footage is selected (still-motion only):
-  the Motion row disables with a hint, Drift/Grain keep shaping both
-  paths. No audio in-app, ever. The canvas
+  The matrix hint names what is live: stills render at t=0 (Scrub is
+  authoring-only preview); with footage selected the matrix stays
+  live per frame, except `motion_amount`, which is still-motion only.
+  No audio in-app, ever. The canvas
   always shows the clip dithered: what you see is what the export
   renders. Phone (VFR) footage is normalized to a constant fps on
   import (rounded source rate), so the frame count always matches real
@@ -137,7 +147,8 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   window — tick **Full length MP4** and the export renders the whole
   clip from Start at (s) to the source end (capped at 3600f / 60s),
   decoded in 120f windows so RAM stays flat. Same pixels as a full-RAM
-  render (global seeds + envelopes). Trim spins do not apply to the
+  render (global seeds + matrix; legacy session envelopes still apply
+  underneath). Trim spins do not apply to the
   full export; GIF/ZIP always stay on the trim range.
 - **MP4 size & quality:** Clip size defaults to **Proxy 720p** (fast,
   reuses the session frames); **Source ≤1920** re-decodes the trim/full
@@ -149,7 +160,8 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
 - **MP4 weight estimate:** the plan rows show `~XB` on clip MP4s (trim
   and full): animated grain/dust multiplies weight ~9x (measured 720p
   bayer4: 0.87MB quiet vs 7.6MB at grain 30 over 120f), so the estimate
-  uses peak noise (preset + envelope) and warns past 100MB / 400MB like
+  uses peak noise (preset flats + legacy session-envelope peak, kept for
+  compatibility; matrix depth is not folded in) and warns past 100MB / 400MB like
   the still MP4. Rough ±2x, warnings only, never blocks.
 - **Framing (no per-clip crop):** the clip cover-fits the still canvas —
   it follows IMAGE → Crop (mode/focus/zoom, `Adjust crop...`). Move the
@@ -310,7 +322,8 @@ never Qt (full spec: `docs/MCP_SPEC.md`).
   exists at startup the last session crashed and TRAKKART offers to
   recover it.
 - **Project (.trakk):** File → Save/Open project stores the image +
-  full recipe + envelopes + morph-chain + clip reference in one offline
+  full recipe (matrix travels in the preset) + legacy session envelopes
+  (compatibility) + morph-chain + clip reference in one offline
   `.trakk` bundle. A missing clip/morph file loads the rest with an
   honest note instead of an error.
 

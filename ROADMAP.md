@@ -793,6 +793,31 @@ Hashes duplicados entre motores equivalentes bajo la config canónica
 - [x] DONE dic-2026: Qt/LGPL verificado sin código (one-dir `build_portable.py --onedir` verificado contra el layout real del venv `PySide6/` con `Qt6*.dll` + `.pyd`; ofertas escritas Qt + FFmpeg en `THIRD-PARTY-NOTICES.md` con ruta frozen `PySide6/` junto a `TRAKKART.exe`; pines en `tests/test_licenses.py`; checklist de release queda FFmpeg-only — la oferta Qt viaja con el binario).
 - CI por tag hibernado → §6 (poco retorno hasta publicar releases).
 
+### v2.21 — Preset modulation matrix (DONE dic-2026, merged to main)
+
+- Motor puro nuevo `app/modulation.py`: normaliza fuentes/rutas, evalúa
+  LFO/envelopes/macro/S&H en `t`/`u` y resuelve rutas a overrides de
+  `RenderSpec`/kwargs (suma por destino + clamp al rango del preset).
+- El preset gana `mod` (schema 3→4, default `None` = off): 2 LFO
+  (sine/triangle/saw/square, loops 1-8, fase, bipolar), 2 envelopes de
+  puntos (loop/one-shot), 1 macro, 1 S&H con semilla → 28 destinos
+  continuos; profundidad % del rango + curva linear/exp/log; vacía =
+  byte-idéntica (`reference_hashes.json` intacto).
+- Stills a t=0 (Scrub solo autoría); clip y animación plana resuelven
+  por frame (`t=i/n`); dissolve/morph hornean a t=0 sobre una copia del
+  preset (el dither se hace una vez). Viaja en preset/`.trakk`/batch/
+  undo; `meta()` + fingerprints llevan su firma.
+- UI: lista de rutas + editor por fuente (`CurveEditor`,
+  `app/ui/curve_editor.py`) + scrub en MOTION → Details, badge `M` en
+  cada destino modulado y hint honesto por modo
+  (`app/ui/mod_controller.py`). Las tres filas legacy de envelopes
+  siguen en el motor por compatibilidad, pero el panel ya no las edita.
+- Puerta verde: pytest (`tests/test_modulation.py` +
+  `tests/test_mod_ui.py`) + fuzz + flake8.
+- [ ] BACKLOG: drawable-LFO (`shape: custom`, plan guardado en
+  `docs/superpowers/plans/2026-12-08-drawable-lfo.md`) — los envelopes
+  en loop ya cubren ~90%.
+
 ## 4. Decisions made (do not reopen without reason)
 
 - Clean, maintainable, modular code is a priority: the apps must stay

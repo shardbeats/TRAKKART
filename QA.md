@@ -120,6 +120,17 @@ Current suite: 1458 tests (1306 fast + 152 slow; `slow` = whole files with `pyte
 `tools/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
 If you add a scenario, update the `gherkin` gate in `tools/quality_metrics.py` and this file.
 
+## Modulation matrix (v2.21)
+
+Matrix coverage lives in pytest (`tests/test_modulation.py`: engine
+normalize/eval/resolve/apply; `tests/test_mod_ui.py`: panel routes,
+curve editor, scrub, `M` badges, live hint) + the standard gate
+(`pytest -m "not slow" -n auto` + flake8). No new Gherkin scenarios by
+design. The legacy session-envelopes engine (`app/envelopes.py`,
+`dither_clip(..., envelopes=...)`, `clip.feature` scenarios) stays
+pinned for compatibility; the panel now edits the matrix, and session
+envelopes stay out of preset meta.
+
 ## Clip import + v2.1 crash hunt (nov-2026)
 
 ```

@@ -107,11 +107,12 @@ app/ascii.py             :: ASCII engine (charset ramp, phase-animable)
 app/cmyk.py              :: CMYK halftone (print ink)
 app/pipeline.py          :: RenderSpec + render_spec/render + meta_dict (no text since v0.14)
 app/render_params.py     :: shared normalizers (delegates to RenderSpec.from_preset)
+app/modulation.py          :: preset modulation matrix (pure: normalize sources/routes, eval LFO/env/macro/S&H at t/u, resolve+apply to RenderSpec/kwargs; 28 targets, schema 4)
 app/palettes.py          :: original palettes
 app/palette_library.py   :: named palette JSONs (bundled + user) + BW equivalence
 app/palette_gen.py       :: random ramp/harmony palettes in Oklch (seedable)
 app/palette_extract.py   :: median-cut auto-extract (numpy only)
-app/presets.py           :: facade (SPLIT F): schema in preset_schema.py, model in preset_model.py, store IO in preset_store.py
+app/presets.py           :: facade (SPLIT F): schema in preset_schema.py, model in preset_model.py, store IO in preset_store.py; schema v4 adds the preset modulation matrix (`mod`, default None = off)
 app/batch.py             :: sequential/multiprocess batch (fallback + cancel) + history
 app/exporter.py          :: facade (SPLIT K): names in export_names.py, plan+estimates in export_estimate.py, writers in export_writers.py
 app/export_prefs.py      :: last-config prefs (recent + src_name guard, always-rename)
@@ -141,6 +142,8 @@ app/ui/window_assembly.py:: frame + 6-page accordion + action bar + single-canva
 app/ui/menus.py          :: File/Edit/View/Help menus
 app/ui/panels/           :: accordion builders (IMAGE/DITHER/COLOR/FX/DATAMOSH/MOTION)
 app/ui/params_controller.py :: facade (SIM A): bindings+build in params_build.py, morph in morph_chain.py, recipe undo in recipe_undo.py, method stepping in method_stepping.py
+app/ui/mod_controller.py :: modulation matrix panel (route list + per-source editor + session scrub + M badges + live hint)
+app/ui/curve_editor.py   :: point-envelope curve editor (CurveEditor widget, 2..32 points)
 app/ui/params_binding.py :: widget get/set factories
 app/ui/video_controller.py  :: animated preview + Draft/HD/Full proxy + Length readout
 app/ui/preview_controller.py:: still preview (sync or background thread)
