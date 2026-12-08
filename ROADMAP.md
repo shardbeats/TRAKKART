@@ -814,6 +814,11 @@ Hashes duplicados entre motores equivalentes bajo la config canónica
   siguen en el motor por compatibilidad, pero el panel ya no las edita.
 - Puerta verde: pytest (`tests/test_modulation.py` +
   `tests/test_mod_ui.py`) + fuzz + flake8.
+- Post-revisión UI solo-estructura (MOTION + LIQUID, dic-2026):
+  jerarquía, espaciado 8px, a11y con nombres explícitos, filas que
+  ceden a 320px, copy consistente; pines en
+  `tests/test_motion_section.py` + `tests/test_liquid_section.py`,
+  sin cambios de render. Recetas de modulación en MANUAL.md/EN.
 - [ ] BACKLOG: drawable-LFO (`shape: custom`, plan guardado en
   `docs/superpowers/plans/2026-12-08-drawable-lfo.md`) — los envelopes
   en loop ya cubren ~90%.

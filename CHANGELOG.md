@@ -21,6 +21,16 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
   compatibilidad, pero la UI deja de editarlas. Pines en
   `tests/test_modulation.py` y `tests/test_mod_ui.py`; diseño en
   `docs/superpowers/specs/2026-12-07-modulation-matrix-design.md`.
+- UI solo-estructura en MOTION y LIQUID (dic-2026, post-revisión):
+  subcabeceras Timing/Preview, espaciado 8px, etiquetas con buddy y
+  nombres accesibles explícitos, fila compacta Size/Preview que cede
+  a 320px, copy consistente (EN + unidades ×); sin cambios de
+  render, señales ni rangos. Pines en `tests/test_motion_section.py`
+  y `tests/test_liquid_section.py`.
+- Recetas de modulación en el manual (ES + EN): qué conectar a LFOs
+  y envelopes con valores listos para copiar (deriva de color,
+  deriva orbital en cuadratura, fundido en U, strobe, caos con S&H)
+  más la lista de "no hagas esto".
 
 ## [2.20.0] (sin publicar) — Botón Spotify 9:16 + warmup numba + .trakk
 - Preview progresivo (dic-2026): el still deja de depender del tamaño de la ventana para su fidelidad. Cada cambio pinta primero el proxy adaptativo de siempre (feedback inmediato) y, tras 500 ms sin interacción en modo `live`, se refina solo a **tamaño de documento** (`export_size`/`canvas_w`-`canvas_h`, limitado por el detalle real de la fuente) en un worker aparte; el proxy sigue en pantalla hasta que el documento aterriza y el zoom/pan no se tocan. Nunca bloquea sliders (un cambio nuevo invalida el refinado pendiente por token) y se salta con export/lote/vídeo/clip, en `still`/`full` y en 100 %. Un fallo del refinado se registra en silencio y deja el proxy (sin botón de reintento). El export y el camino de 100 % no cambian. Pines en `tests/test_preview_refine.py`; diseño en `docs/superpowers/specs/2026-12-07-progressive-preview-design.md`.

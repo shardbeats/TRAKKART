@@ -83,6 +83,33 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   (`dither_clip(..., envelopes=...)`) se conserva por compatibilidad,
   pero el panel ya no lo edita; las envelopes de sesión siguen fuera
   de la meta del preset.
+- **Recetas de modulación (qué conectar a LFOs y envelopes):** regla
+  de oro: profundidad pequeña (5–20 %) en destinos de grado
+  (`brightness`, `contrast`, `saturation`) y grande (40–100 %) en
+  destinos de efecto (`threshold`, `glow`, `pre_hue`). Una fuente
+  protagonista + una de acento (≤20 %): dos fuentes fuertes al mismo
+  destino se suman y saturan al clamp. Fases "musicales" 0 / 0.25 /
+  0.5 / 0.75 (`lfo2` arranca en 0.25, en cuadratura con `lfo1`).
+  Para empezar: `lfo1` sine 1 ciclo → `pre_hue` 15 % (deriva de
+  color); `env1` → `glow_intensity` 50 % exp (reveal que crece a
+  mitad del clip); `lfo1` → `drift_amount` 30 % + `lfo2` →
+  `drift_position` 30 % (deriva orbital en vez de vaivén);
+  `env2` → `fade` 50 % (fundido en U; con profundidad negativa se
+  invierte); `lfo1` triangle 2 ciclos → `grain` 20 % (grano que
+  late). Siguiente nivel: `square` → `threshold` 30–60 %
+  (posterizado estroboscópico); `saw` → `bg_angle` 100 % (rotación
+  continua, el salto 360°→0° no se nota al cerrar el loop);
+  `sine` → `bg_scale` 25 % log (zoom que respira); `triangle` →
+  `split_tone` 40 % (las tintas oscilan); `lfo1` → `glow_intensity`
+  en positivo + `lfo2` → `vignette` en negativo (el clip
+  inhala/exhala luz). Dramaturgia: `env1` → `motion_amount` marca
+  *cuándo* hay movimiento y `lfo1` → `drift_amount` marca *cómo*
+  tiembla. Caos controlado (una sola por preset): `sh` rate 8–12 →
+  `grain` 30 % (parpadeo fílmico, mismo seed = mismo parpadeo);
+  `sh` rate 4–8 → `threshold` 60 % (glitch repetible); `square` →
+  `jpeg` (la compresión entra a cortes). No modular `pre_blur` y
+  `post_blur` a la vez con profundidad alta (papilla); rate de `sh`
+  por encima de ~16 es ruido indistinguible.
 - **Gradient map (v2.x #4):** GRADE → Gradient map recolors by
   luminance through an N-stop ink ramp (duotone with more stops:
   Ember/Abyss/Acid/Bone, Off = bypass). It runs as a post-dither FX

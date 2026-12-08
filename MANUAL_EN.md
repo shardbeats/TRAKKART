@@ -84,6 +84,32 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   (`dither_clip(..., envelopes=...)`) is retained for compatibility,
   but the panel no longer edits it; session envelopes stay out of
   preset meta.
+- **Modulation recipes (what to route to LFOs and envelopes):** rule
+  of thumb: small depth (5–20 %) on grade destinations
+  (`brightness`, `contrast`, `saturation`), large (40–100 %) on
+  effect destinations (`threshold`, `glow`, `pre_hue`). One lead
+  source + one accent (≤20 %): two hot sources on the same target
+  sum and saturate at the clamp. "Musical" phases 0 / 0.25 / 0.5 /
+  0.75 (`lfo2` starts at 0.25, in quadrature with `lfo1`). Starter
+  set: `lfo1` sine 1 loop → `pre_hue` 15 % (slow color drift);
+  `env1` → `glow_intensity` 50 % exp (reveal swelling mid-clip);
+  `lfo1` → `drift_amount` 30 % + `lfo2` → `drift_position` 30 %
+  (orbital drift instead of back-and-forth); `env2` → `fade` 50 %
+  (U-shaped fade; negative depth flips it); `lfo1` triangle 2 loops
+  → `grain` 20 % (breathing grain). Next level: `square` →
+  `threshold` 30–60 % (strobe posterize); `saw` → `bg_angle` 100 %
+  (endless rotation — the 360°→0° wrap is seamless at loop close);
+  `sine` → `bg_scale` 25 % log (breathing zoom); `triangle` →
+  `split_tone` 40 % (inks oscillate); `lfo1` → `glow_intensity`
+  positive + `lfo2` → `vignette` negative (the clip inhales/exhales
+  light). Drama: `env1` → `motion_amount` scores *when* there is
+  movement, `lfo1` → `drift_amount` scores *how* it trembles.
+  Controlled chaos (one per preset): `sh` rate 8–12 → `grain` 30 %
+  (film flicker, same seed = same flicker); `sh` rate 4–8 →
+  `threshold` 60 % (repeatable glitch); `square` → `jpeg`
+  (compression cuts in and out). Do not drive `pre_blur` and
+  `post_blur` together at high depth (mush); `sh` rates above ~16
+  are indistinguishable noise.
 - **Gradient map (v2.x #4):** GRADE → Gradient map recolors by
   luminance through an N-stop ink ramp (duotone with more stops:
   Ember/Abyss/Acid/Bone, Off = bypass). It runs as a post-dither FX
