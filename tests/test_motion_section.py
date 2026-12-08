@@ -21,3 +21,22 @@ def test_motion_layout_spacing_and_stretch(window):
 def test_motion_labels_have_buddies(window):
     assert window.lbl_video_frames.buddy() is window.cmb_video_frames
     assert window.lbl_video_fps.buddy() is window.cmb_video_fps
+
+
+def test_motion_a11y_names(window):
+    assert window.cmb_video_mode.accessibleName() == "Motion mode"
+    assert window.cmb_video_frames.accessibleName() == "Frames per loop"
+    assert window.cmb_video_fps.accessibleName() == "Frames per second"
+    assert window.spn_duration.accessibleName() == "Clip length in seconds"
+    assert window.cmb_video_proxy.accessibleName() == "Preview resolution"
+    assert window.chk_video_pingpong.accessibleName() == "Ping-pong loop"
+    assert window.lbl_stale.accessibleName() == "Preview status"
+    assert window.btn_rebuild.accessibleName() == "Rebuild stale preview"
+
+
+def test_motion_button_roles(window):
+    assert window.btn_video_play.isDefault()
+    assert window.btn_video_play.minimumHeight() >= 32
+    assert window.btn_rebuild.objectName() == "opBtn"
+    assert window.btn_motion_details.toolTip() != ""
+    assert "Details" in window.btn_motion_details.text()
