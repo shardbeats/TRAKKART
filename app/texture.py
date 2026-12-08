@@ -9,9 +9,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-
-def _rgb(img: Image.Image) -> Image.Image:
-    return img.convert("RGB")
+from app.color import ensure_rgb, luma01, parse_hex
 
 
 def halftone(img: Image.Image, cell: int = 0, shape: str = "dots") -> Image.Image:
@@ -23,9 +21,9 @@ def halftone(img: Image.Image, cell: int = 0, shape: str = "dots") -> Image.Imag
     if c < 3:
         return img
     c = min(12, c)
-    arr = np.asarray(_rgb(img), dtype=np.float32)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     h, w = arr.shape[:2]
-    lum = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+    lum = luma01(arr)
     if shape == "lines":
         phase = (np.arange(w, dtype=np.float32) % c) / c  # 0..1 per column
         mask = (phase[None, :] < lum).astype(np.float32)
@@ -46,7 +44,7 @@ def dust(img: Image.Image, amount: float = 0.0, seed: int = 0xD57) -> Image.Imag
         return img
     p = min(0.02, a / 100.0 * 0.02)  # up to 2% of pixels
     rng = np.random.default_rng(int(seed))
-    arr = np.array(_rgb(img))
+    arr = np.array(ensure_rgb(img))
     h, w = arr.shape[:2]
     n = int(h * w * p)
     if n <= 0:
@@ -67,23 +65,15 @@ def dust(img: Image.Image, amount: float = 0.0, seed: int = 0xD57) -> Image.Imag
     return Image.fromarray(out)
 
 
-def _parse_hex(color: str) -> tuple[int, int, int]:
-    s = (color or "").strip().lstrip("#")
-    if len(s) != 6:
-        raise ValueError(f"not #RRGGBB: {color!r}")
-    try:
-        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
-    except ValueError:
-        raise ValueError(f"not #RRGGBB: {color!r}") from None
-
-
 def border(img: Image.Image, px: int = 0, color: str = "#000000") -> Image.Image:
     """Solid frame around (poster style). 0 = off."""
     b = int(px)
     if b <= 0:
         return img
     b = min(64, b)
-    rgb = _parse_hex(color)
+    rgb = parse_hex(color)
+    if rgb is None:
+        raise ValueError(f"not #RRGGBB: {color!r}")
     out = Image.new("RGB", (img.width + 2 * b, img.height + 2 * b), rgb)
     out.paste(img.convert("RGB"), (b, b))
     return out
@@ -95,7 +85,7 @@ def letterbox(img: Image.Image, pct: int = 0) -> Image.Image:
     if p <= 0:
         return img
     p = min(25, p)
-    arr = np.array(_rgb(img))
+    arr = np.array(ensure_rgb(img))
     h = arr.shape[0]
     bar = max(1, round(h * p / 100.0))
     out = arr.copy()

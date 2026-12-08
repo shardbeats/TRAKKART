@@ -10,24 +10,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-
-def _rgb(img: Image.Image) -> Image.Image:
-    return img.convert("RGB")
-
-
-def _luminance(arr: np.ndarray) -> np.ndarray:
-    """Rec.601 luminance in 0-1."""
-    return (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
-
-
-def _parse_hex(color: str) -> tuple[int, int, int] | None:
-    s = (color or "").strip().lstrip("#")
-    if len(s) != 6:
-        return None
-    try:
-        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
-    except ValueError:
-        return None
+from app.color import ensure_rgb, luma01, parse_hex, smoothstep01
 
 
 def gradient_map(
@@ -40,16 +23,16 @@ def gradient_map(
 
     Empty in either = off. The midpoint moves the cut (classic color stops).
     """
-    c0 = _parse_hex(color_dark)
-    c1 = _parse_hex(color_light)
+    c0 = parse_hex(color_dark)
+    c1 = parse_hex(color_light)
     if c0 is None or c1 is None:
         return img
     t = float(np.clip(mid, 0.0, 100.0)) / 100.0
     # Smooth ±7.5% transition around the midpoint (less banding).
-    arr = np.asarray(_rgb(img), dtype=np.float32)
-    lum = _luminance(arr)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    lum = luma01(arr)
     x = np.clip((lum - (t - 0.075)) / 0.15, 0.0, 1.0)
-    k = x * x * (3.0 - 2.0 * x)  # smoothstep
+    k = smoothstep01(x)  # smoothstep
     a = np.array(c0, dtype=np.float32)[None, None, :]
     b = np.array(c1, dtype=np.float32)[None, None, :]
     return Image.fromarray(np.clip(a + (b - a) * k[..., None], 0, 255).astype(np.uint8))
@@ -61,7 +44,7 @@ def posterize(img: Image.Image, levels: int = 0) -> Image.Image:
     if lv < 2:
         return img
     lv = min(8, lv)
-    arr = np.asarray(_rgb(img), dtype=np.float32)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     q = np.round(arr / 255.0 * (lv - 1)) / (lv - 1) * 255.0
     return Image.fromarray(np.clip(q, 0, 255).astype(np.uint8))
 
@@ -77,8 +60,8 @@ def split_tone(img: Image.Image, strength: float = 0.0) -> Image.Image:
     if s <= 0:
         return img
     s = min(1.0, s)
-    arr = np.asarray(_rgb(img), dtype=np.float32)
-    lum = _luminance(arr)[..., None]
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    lum = luma01(arr)[..., None]
     warm = _SPLIT_WARM[None, None, :] * lum
     cool = _SPLIT_COOL[None, None, :] * (1.0 - lum)
     graded = arr * (1.0 - s) + (arr * 0.5 + (warm + cool) * 0.25) * s
@@ -91,8 +74,8 @@ def fade(img: Image.Image, amount: float = 0.0) -> Image.Image:
     if s <= 0:
         return img
     s = min(1.0, s)
-    arr = np.asarray(_rgb(img), dtype=np.float32)
-    lum = _luminance(arr)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    lum = luma01(arr)
     lift = s * 64.0 * (1.0 - lum) ** 2  # shadows only, like the film matte
     return Image.fromarray(np.clip(arr + lift[..., None], 0, 255).astype(np.uint8))
 
@@ -113,7 +96,7 @@ def normalize_stops(stops) -> list[tuple[float, tuple[int, int, int]]]:
         try:
             pos_raw, color = entry
             pos = max(0.0, min(100.0, float(pos_raw)))
-            rgb = _parse_hex(str(color or ""))
+            rgb = parse_hex(str(color or ""))
         except (TypeError, ValueError):
             continue
         if rgb is None:
@@ -132,8 +115,8 @@ def gradient_stops(img: Image.Image, stops) -> Image.Image:
     pts = normalize_stops(stops)
     if len(pts) < 2:
         return img
-    arr = np.asarray(_rgb(img), dtype=np.float32)
-    lum = np.clip(_luminance(arr), 0.0, 1.0) * 100.0
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    lum = np.clip(luma01(arr), 0.0, 1.0) * 100.0
     pos = np.array([p for p, _ in pts], dtype=np.float32)
     inks = np.array([c for _, c in pts], dtype=np.float32)
     # Piecewise-linear per channel over the stop positions.

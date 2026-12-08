@@ -22,6 +22,8 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageFilter
 
+from app.color import luma01
+
 WARP_LINES_DEFAULTS: dict = {"pitch_scale": 1.0, "amp": 0.8}
 
 #: Hard cap for the bend amplitude (engine + UI cap).
@@ -86,7 +88,7 @@ def warp_lines_render(
 
     arr = np.asarray(base, dtype=np.float32)
     h, w = arr.shape[:2]
-    lum = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+    lum = luma01(arr)
     lum = lum.astype(np.float32)
     del arr
 

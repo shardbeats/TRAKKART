@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import math
 
+from app.coerce import clamp, num
+
 ENVELOPE_PARAMS: dict[str, tuple[float, float]] = {
     "motion_amount": (0.0, 3.0),
     "drift_amount": (0.0, 100.0),
@@ -31,24 +33,6 @@ ENVELOPE_PARAMS: dict[str, tuple[float, float]] = {
 }
 
 KINDS = ("off", "flat", "ramp", "lfo", "keys")
-
-
-def _clamp(v, lo: float, hi: float) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        f = lo
-    if not math.isfinite(f):
-        return float(lo)
-    return max(float(lo), min(float(hi), f))
-
-
-def _num(v, default: float = 0.0) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return float(default)
-    return f if math.isfinite(f) else float(default)
 
 
 def normalize_envelope(raw, param: str) -> dict | None:
@@ -59,18 +43,18 @@ def normalize_envelope(raw, param: str) -> dict | None:
     if raw is None:
         return None
     if isinstance(raw, (int, float)):
-        return {"kind": "flat", "value": _clamp(raw, lo, hi)}
+        return {"kind": "flat", "value": clamp(raw, lo, hi)}
     if not isinstance(raw, dict):
         return None
     kind = str(raw.get("kind", "off") or "off").lower()
     if kind == "off":
         return None
     if kind == "flat":
-        return {"kind": "flat", "value": _clamp(raw.get("value", lo), lo, hi)}
+        return {"kind": "flat", "value": clamp(raw.get("value", lo), lo, hi)}
     if kind == "ramp":
         return {"kind": "ramp",
-                "v0": _clamp(raw.get("v0", lo), lo, hi),
-                "v1": _clamp(raw.get("v1", raw.get("v0", lo)), lo, hi)}
+                "v0": clamp(raw.get("v0", lo), lo, hi),
+                "v1": clamp(raw.get("v1", raw.get("v0", lo)), lo, hi)}
     if kind == "lfo":
         try:
             loops = int(raw.get("loops", 1))
@@ -78,8 +62,8 @@ def normalize_envelope(raw, param: str) -> dict | None:
             loops = 1
         loops = max(1, min(4, loops))
         return {"kind": "lfo",
-                "base": _clamp(raw.get("base", lo), lo, hi),
-                "amp": max(0.0, _num(raw.get("amp", 0.0))),
+                "base": clamp(raw.get("base", lo), lo, hi),
+                "amp": max(0.0, num(raw.get("amp", 0.0), 0.0)),
                 "loops": loops}
     if kind == "keys":
         pts = []
@@ -90,7 +74,7 @@ def normalize_envelope(raw, param: str) -> dict | None:
         for p in raw_pts:
             try:
                 t, v = p
-                pts.append([_clamp(_num(t), 0.0, 1.0), _clamp(v, lo, hi)])
+                pts.append([clamp(num(t, 0.0), 0.0, 1.0), clamp(v, lo, hi)])
             except (TypeError, ValueError):
                 continue
         if not pts:
@@ -117,41 +101,41 @@ def eval_envelope(spec, progress: float, fallback: float, param: str) -> float:
     """Value at t in [0,1]. Empty spec -> clamped fallback. Deterministic."""
     lo, hi = ENVELOPE_PARAMS.get(param, (0.0, 100.0))
     if spec is None:
-        return _clamp(fallback, lo, hi)
+        return clamp(fallback, lo, hi)
     try:
-        t = _clamp(progress, 0.0, 1.0)
+        t = clamp(progress, 0.0, 1.0)
     except Exception:  # noqa: BLE001
         t = 0.0
     kind = str(spec.get("kind", "off"))
     if kind == "flat":
-        return _clamp(spec.get("value", fallback), lo, hi)
+        return clamp(spec.get("value", fallback), lo, hi)
     if kind == "ramp":
-        v0 = _num(spec.get("v0", fallback), fallback)
-        v1 = _num(spec.get("v1", v0), v0)
-        return _clamp(v0 + (v1 - v0) * t, lo, hi)
+        v0 = num(spec.get("v0", fallback), fallback)
+        v1 = num(spec.get("v1", v0), v0)
+        return clamp(v0 + (v1 - v0) * t, lo, hi)
     if kind == "lfo":
-        base = _num(spec.get("base", fallback), fallback)
-        amp = max(0.0, _num(spec.get("amp", 0.0)))
+        base = num(spec.get("base", fallback), fallback)
+        amp = max(0.0, num(spec.get("amp", 0.0), 0.0))
         try:
             loops = max(1, min(4, int(spec.get("loops", 1))))
         except (TypeError, ValueError):
             loops = 1
         v = base + amp * math.sin(2.0 * math.pi * loops * t)
-        return _clamp(round(v, 6), lo, hi)
+        return clamp(round(v, 6), lo, hi)
     if kind == "keys":
         pts = list(spec.get("points", []) or [])
         if not pts:
-            return _clamp(fallback, lo, hi)
+            return clamp(fallback, lo, hi)
         if t <= pts[0][0]:
-            return _clamp(pts[0][1], lo, hi)
+            return clamp(pts[0][1], lo, hi)
         if t >= pts[-1][0]:
-            return _clamp(pts[-1][1], lo, hi)
+            return clamp(pts[-1][1], lo, hi)
         for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
             if t0 <= t <= t1:
                 span = (t1 - t0) or 1.0
-                return _clamp(v0 + (v1 - v0) * (t - t0) / span, lo, hi)
-        return _clamp(pts[-1][1], lo, hi)
-    return _clamp(fallback, lo, hi)
+                return clamp(v0 + (v1 - v0) * (t - t0) / span, lo, hi)
+        return clamp(pts[-1][1], lo, hi)
+    return clamp(fallback, lo, hi)
 
 
 def frame_values(envelopes, progress: float, fallback: dict) -> dict:
@@ -159,7 +143,7 @@ def frame_values(envelopes, progress: float, fallback: dict) -> dict:
     env = normalize_envelopes(envelopes)
     out: dict = {}
     for param in ENVELOPE_PARAMS:
-        base = _num((fallback or {}).get(param, 0.0))
+        base = num((fallback or {}).get(param, 0.0), 0.0)
         out[param] = eval_envelope(env.get(param), progress, base, param)
     return out
 
@@ -174,24 +158,24 @@ def envelope_peak(envelopes, param: str, fallback: float = 0.0) -> float:
     spec = normalize_envelope((envelopes or {}).get(param)
                               if isinstance(envelopes, dict) else None, param)
     if spec is None:
-        return _clamp(fallback, lo, hi)
+        return clamp(fallback, lo, hi)
     kind = str(spec.get("kind", "off"))
     if kind == "flat":
-        return _clamp(spec.get("value", fallback), lo, hi)
+        return clamp(spec.get("value", fallback), lo, hi)
     if kind == "ramp":
-        v0 = _num(spec.get("v0", fallback), fallback)
-        v1 = _num(spec.get("v1", v0), v0)
-        return _clamp(max(v0, v1), lo, hi)
+        v0 = num(spec.get("v0", fallback), fallback)
+        v1 = num(spec.get("v1", v0), v0)
+        return clamp(max(v0, v1), lo, hi)
     if kind == "lfo":
-        base = _num(spec.get("base", fallback), fallback)
-        amp = max(0.0, _num(spec.get("amp", 0.0)))
-        return _clamp(base + amp, lo, hi)
+        base = num(spec.get("base", fallback), fallback)
+        amp = max(0.0, num(spec.get("amp", 0.0), 0.0))
+        return clamp(base + amp, lo, hi)
     if kind == "keys":
         pts = list(spec.get("points", []) or [])
         if not pts:
-            return _clamp(fallback, lo, hi)
-        return _clamp(max(v for _, v in pts), lo, hi)
-    return _clamp(fallback, lo, hi)
+            return clamp(fallback, lo, hi)
+        return clamp(max(v for _, v in pts), lo, hi)
+    return clamp(fallback, lo, hi)
 
 
 def envelopes_signature(envelopes) -> str:

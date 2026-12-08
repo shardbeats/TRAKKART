@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image
 
 from app.adjust import Adjust, apply_adjust
+from app.color import luma01, luma_rec601
 from app.kernels import COEFFS, ED_METHODS, run_kernel
 
 from app.ordered_maps import ANALYTIC_SCREENS, threshold_bias
@@ -298,7 +299,7 @@ def _detail_unsharp(base: Image.Image, amount: float, pixel_size: int) -> Image.
 
     sigma = 0.8 + 0.6 * max(1, int(pixel_size or 1))
     arr = np.asarray(base.convert("RGB"), dtype=np.float32)
-    lum = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+    lum = luma_rec601(arr)
     blurred = np.asarray(
         Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8), mode="L").filter(
             ImageFilter.GaussianBlur(radius=float(sigma))),
@@ -321,7 +322,7 @@ def _tone_weighted_grain(base: Image.Image, amount: float, seed: int,
     if g == 0.0 or float(amount) <= 0:
         return base
     arr = np.asarray(base.convert("RGB"), dtype=np.float32)
-    lum = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+    lum = luma01(arr)
     w = np.maximum(0.0, 1.0 + g * (1.0 - 2.0 * lum)).astype(np.float32)
     rng = np.random.default_rng(int(seed))
     noise = rng.uniform(-float(amount), float(amount), arr.shape).astype(np.float32)

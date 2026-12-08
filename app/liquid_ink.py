@@ -34,6 +34,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from app.coerce import coerce_float, coerce_int, coerce_seed
 from app.liquid_fields import remap_bilinear, sample_blobs
 
 INK_DYE_SIDE = 512
@@ -89,55 +90,37 @@ class InkParams:
     vel_side: int = INK_VEL_SIDE
 
 
-def _as_float(value, default: float) -> float:
-    if value is None:
-        return float(default)
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return float(default)
-
-
-def _as_int(value, default: int) -> int:
-    if value is None:
-        return int(default)
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return int(default)
-
-
 def _ink_params(*, splats=None, spread=None, scale=1.0, flow=_INK_FLOW, swirl=1.0,
                 dye_gain=None, splat_sigma=None, vorticity=None,
                 vel_diss=None, dye_diss=None, cfl=None, pressure=None,
                 vel_side=None) -> InkParams:
     """Clamp UI/direct-API values into a hashable InkParams (never raises)."""
     return InkParams(
-        splats=max(1, _as_int(splats, _INK_SPLATS)),
-        spread=max(1, _as_int(spread, _INK_SPLAT_SPAN)),
-        scale=max(1e-3, _as_float(scale, 1.0)),
-        flow=max(0.0, _as_float(flow, _INK_FLOW)),
-        swirl=max(0.0, _as_float(swirl, 1.0)),
-        dye_gain=max(0.0, _as_float(dye_gain, _INK_SPLAT_DYE)),
-        splat_sigma=max(1e-3, _as_float(splat_sigma, _INK_SPLAT_SIGMA)),
-        vorticity=max(0.0, _as_float(vorticity, _INK_VORTICITY)),
-        vel_diss=max(0.0, _as_float(vel_diss, _INK_VEL_DISSIPATE)),
-        dye_diss=max(0.0, _as_float(dye_diss, _INK_DYE_DISSIPATE)),
-        cfl=max(1e-3, _as_float(cfl, _INK_CFL)),
-        pressure=max(0, _as_int(pressure, PRESSURE_ITERS)),
-        vel_side=max(4, _as_int(vel_side, INK_VEL_SIDE)),
+        splats=max(1, coerce_int(splats, _INK_SPLATS)),
+        spread=max(1, coerce_int(spread, _INK_SPLAT_SPAN)),
+        scale=max(1e-3, coerce_float(scale, 1.0)),
+        flow=max(0.0, coerce_float(flow, _INK_FLOW)),
+        swirl=max(0.0, coerce_float(swirl, 1.0)),
+        dye_gain=max(0.0, coerce_float(dye_gain, _INK_SPLAT_DYE)),
+        splat_sigma=max(1e-3, coerce_float(splat_sigma, _INK_SPLAT_SIGMA)),
+        vorticity=max(0.0, coerce_float(vorticity, _INK_VORTICITY)),
+        vel_diss=max(0.0, coerce_float(vel_diss, _INK_VEL_DISSIPATE)),
+        dye_diss=max(0.0, coerce_float(dye_diss, _INK_DYE_DISSIPATE)),
+        cfl=max(1e-3, coerce_float(cfl, _INK_CFL)),
+        pressure=max(0, coerce_int(pressure, PRESSURE_ITERS)),
+        vel_side=max(4, coerce_int(vel_side, INK_VEL_SIDE)),
     )
 
 
 def _detail_sharpen(detail) -> float:
     """Detail 0..1 -> unsharp gain (0.35 = 0.1; 0 = soft, 1 = crisp)."""
-    d = _INK_DETAIL if detail is None else min(1.0, max(0.0, _as_float(detail, _INK_DETAIL)))
+    d = _INK_DETAIL if detail is None else min(1.0, max(0.0, coerce_float(detail, _INK_DETAIL)))
     return _INK_SHARPEN * (d / _INK_DETAIL)
 
 
 def _alpha_edges(density) -> tuple[float, float]:
     """Density 0..1 -> alpha smoothstep edges (0.5 = current 0.30/0.62)."""
-    d = _INK_DENSITY if density is None else min(1.0, max(0.0, _as_float(density, _INK_DENSITY)))
+    d = _INK_DENSITY if density is None else min(1.0, max(0.0, coerce_float(density, _INK_DENSITY)))
     k = 0.5 - d
     return _INK_ALPHA_E0 + k * 0.60, _INK_ALPHA_E1 + k * 0.66
 
@@ -179,8 +162,8 @@ def _splat_colors(base, dh: int, dw: int, seed, splats) -> np.ndarray:
     b = np.asarray(base)
     if b.dtype != np.uint8:
         b = np.clip(b, 0, 255).astype(np.uint8)
-    n = max(1, _as_int(splats, _INK_SPLATS))
-    s = _coerce_seed(seed)
+    n = max(1, coerce_int(splats, _INK_SPLATS))
+    s = coerce_seed(seed)
     rgb = np.asarray(Image.fromarray(b).resize((dw, dh), Image.LANCZOS),
                      dtype=np.float32) / 255.0
     centers, _, _ = sample_blobs(dh, dw, n, s)
@@ -258,14 +241,6 @@ def _coerce_walls(walls, h: int, w: int) -> np.ndarray:
 def _wall_fingerprint(wall: np.ndarray) -> bytes:
     """Stable 8-byte digest of the (possibly large) wall mask."""
     return hashlib.blake2b(wall.tobytes(), digest_size=8).digest()
-
-
-def _coerce_seed(seed) -> int:
-    """Coerce any seed to a uint32 int (bad types -> 0, never raises)."""
-    try:
-        return int(seed) % (2 ** 32)
-    except (TypeError, ValueError):
-        return 0
 
 
 def ink_walls(luma_small) -> np.ndarray:
@@ -567,7 +542,7 @@ def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
         n = max(0, int(steps))
     except (TypeError, ValueError):
         n = INK_STILL_STEPS
-    s = _coerce_seed(seed)
+    s = coerce_seed(seed)
     mode = ink_color if ink_color in ("photo", "shadow", "black") else "black"
     colors = splat_colors
     if mode == "photo" and colors is None:
@@ -691,11 +666,11 @@ def liquid_ink(arr, amount, seed: int = 0x1CE, progress: float | None = None,
         steps = INK_STILL_STEPS
     else:
         steps = int(float(progress) * INK_ANIM_STEPS)
-    side = INK_DYE_SIDE if dye_side is None else max(1, _as_int(dye_side, INK_DYE_SIDE))
+    side = INK_DYE_SIDE if dye_side is None else max(1, coerce_int(dye_side, INK_DYE_SIDE))
     fit = min(1.0, float(side) / float(max(h, w)))
     dh = max(1, int(round(h * fit)))
     dw = max(1, int(round(w * fit)))
-    d = 0.0 if deform is None else max(0.0, min(1.0, _as_float(deform, _INK_DEFORM)))
+    d = 0.0 if deform is None else max(0.0, min(1.0, coerce_float(deform, _INK_DEFORM)))
     carry = d > 0.0
     colors = _splat_colors(base, dh, dw, seed, splats) if mode == "photo" else None
     raw, pig, off_y, off_x = _bake(dh, dw, seed, steps, walls=walls, splats=splats,
