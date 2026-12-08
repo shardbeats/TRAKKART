@@ -136,7 +136,7 @@ app/dnd.py               :: drop classification (http/data/blob/local/ignore)
 app/safety.py            :: size/vector guards (TooBigError)
 app/ops.py               :: rotate/flip/invert + undo cap 20
 app/services/            :: render / export / image_io services
-app/ui/main_window.py    :: MainWindow facade (R2 + SPLIT G): setup + refresh router + delegation; view-logic groups in window_preview/video/keys/dialogs/clip.py
+app/ui/main_window.py    :: MainWindow facade (R2 + SPLIT G): setup + refresh router + delegation; session defaults in window_state.WindowState; view-logic groups in window_preview/video/keys/dialogs/clip.py
 app/ui/clip_controller.py :: facade (SPLIT E): state/strip/io/playback/recipe/export in clip_state/strip/io/playback/recipe/export.py
 app/ui/window_assembly.py:: frame + 6-page accordion + action bar + single-canvas preview
 app/ui/menus.py          :: File/Edit/View/Help menus
