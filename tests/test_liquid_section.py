@@ -51,3 +51,36 @@ def test_liquid_side_rows_use_grid_spacing(window):
         row = _row_of(box, getattr(window, attr))
         assert row is not None, attr
         assert row.spacing() == 8, attr
+
+
+def _value_label(box, slider):
+    from PySide6.QtWidgets import QLabel
+
+    row = _row_of(box, slider)
+    assert row is not None
+    w = row.itemAt(2).widget()
+    assert isinstance(w, QLabel)
+    return w
+
+
+def test_liquid_copy_is_english(window):
+    tip = window.sld_ink_deform.toolTip()
+    assert "Arrastra" not in tip and "flujo" not in tip
+    assert "pigment only" in tip
+
+
+def test_liquid_percent_sliders_share_unit(window):
+    box = window._liquid_box
+    for attr, val in (("sld_ink_deform", 50), ("sld_ink_density", 50),
+                      ("sld_ink_detail", 35)):
+        lbl = _value_label(box, getattr(window, attr))
+        getattr(window, attr).setValue(val)
+        assert lbl.text().endswith("×"), attr
+
+
+def test_liquid_no_abbreviated_labels(window):
+    from PySide6.QtWidgets import QLabel
+
+    texts = [w.text() for w in window._liquid_box.findChildren(QLabel)]
+    assert "Vel. fade:" not in texts
+    assert "Velocity fade:" in texts

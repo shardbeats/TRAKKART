@@ -170,8 +170,8 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
                                     div=100.0, unit="×")
     win.sld_ink_deform, _ = labeled_slider(
         win, g, "Deform:", 0, 100, 50,
-        "Arrastra la foto con el flujo 0-1 (0 = solo pigmento, 1 = imagen deformada)",
-        div=100.0)
+        "Drags the photo with the flow 0-1 (0 = pigment only, 1 = deformed image)",
+        div=100.0, unit="×")
     win.sld_ink_scale, _ = labeled_slider(
         win, g, "Scale:", 25, 250, 100,
         "Splat size 0.25-2.5× (small buds vs dense masses)",
@@ -187,7 +187,7 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     win.sld_ink_density, _ = labeled_slider(
         win, g, "Density:", 0, 100, 50,
         "Alpha curve: 0 = light veils with white, 100 = dense black masses",
-        div=100.0)
+        div=100.0, unit="×")
     irow = QHBoxLayout()
     irow.setSpacing(8)
     for _label, _attr, _lo, _hi, _val, _tip in (
@@ -214,7 +214,7 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
     win.sld_ink_detail, _ = labeled_slider(
         win, g, "Detail:", 0, 100, 35,
         "Filament sharpness 0-1 (0 = soft dye, 1 = crisp tendrils)",
-        div=100.0)
+        div=100.0, unit="×")
     seed_row(g, win, "spn_ink_seed", "btn_ink_dice", "Seed:", 0x1CE,
              "Deterministic splat layout (same seed = same ink)",
              "Re-roll the splat layout",
@@ -228,7 +228,7 @@ def build_liquid_section(win, g: QVBoxLayout) -> None:
         "Curl confinement 0-60 (higher keeps more ripples alive)",
         div=10.0)
     win.sld_ink_vel_diss, _ = labeled_slider(
-        win, adv, "Vel. fade:", 0, 100, 18,
+        win, adv, "Velocity fade:", 0, 100, 18,
         "Velocity dissipation per step 0-1 (low = longer momentum)",
         div=100.0)
     win.sld_ink_dye_diss, _ = labeled_slider(
