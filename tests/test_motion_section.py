@@ -40,3 +40,18 @@ def test_motion_button_roles(window):
     assert window.btn_rebuild.objectName() == "opBtn"
     assert window.btn_motion_details.toolTip() != ""
     assert "Details" in window.btn_motion_details.text()
+
+
+def test_clip_labels_have_buddies(window):
+    from PySide6.QtWidgets import QLabel
+
+    by_text = {w.text(): w for w in window._motion_clip_box.findChildren(QLabel)}
+    assert by_text["Start at (s):"].buddy() is window.spn_clip_start_s
+    assert by_text["Trim:"].buddy() is window.spn_clip_start
+
+
+def test_clip_spacing_and_names(window):
+    assert window._motion_clip_box.layout().spacing() == 8
+    assert window.spn_clip_start_s.accessibleName() != ""
+    assert window.sld_clip.accessibleName() != ""
+    assert window.btn_clip_play.accessibleName() != ""
