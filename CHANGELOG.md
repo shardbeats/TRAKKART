@@ -2,7 +2,7 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [2.21.1] (sin publicar) — Limpieza de código (refactor sin cambios de bytes)
+## [2.21.1] - 2026-12-09 — Limpieza de código (refactor sin cambios de bytes)
 - Refactor interno sin cambios de comportamiento ni de render:
   `app/coerce.py` + `app/color.py` compartidos; peak/blob/cache de
   líquidos en `liquid_fields`; contrato headless CLI/MCP
@@ -17,6 +17,11 @@ Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 - Sin bump de `SCHEMA_VERSION`/`FORMAT_VERSION`, sin renames de
   preset-keys ni de `win.*`; `tests/reference_hashes.json` intacto.
   Pin de cobertura nuevo: `tests/test_meta_map.py`.
+- Primer tag 2.x desde v1.7.0: este release acumula todo lo descrito
+  en 2.15.0–2.21.0 (ninguna de esas tuvo tag propio). Artefactos
+  sin firmar: `TRAKKART-portable-2.21.1.zip` + `TRAKKART-Setup-2.21.1.exe`;
+  notas del release con offer escrita FFmpeg/Qt (ver
+  `THIRD-PARTY-NOTICES.md`).
 
 ## [2.21.0] (sin publicar) — Matriz de modulación por preset
 - Matriz de modulación guardada en el preset (schema 4): 2 LFO (forma,

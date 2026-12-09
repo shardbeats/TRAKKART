@@ -168,9 +168,9 @@ Root cause of the WhatsApp bug: `Path("")` == `Path(".")` -> `is_dir()` True + u
 
 ### v1.0 — Standalone release
 TRAKK apps 100% standalone: no TRAKKOUT/TRAKKNAME bridges or shared naming. Each app lives on its own.
-- [ ] EN docs + screenshots (DONE: README/MANUAL in English, 4 shots
-  in `docs/screenshots/`) + GitHub release 2.x (OPEN, owner-gated:
-  tags stop at v1.7.0; publish from a built + smoke-tested 2.x).
+- [x] EN docs + screenshots (README/MANUAL in English, 4 shots
+  in `docs/screenshots/`) + GitHub release 2.x (DONE dic-2026:
+  tag `v2.21.1` + release con portable ZIP + Setup exe, ver §8.5).
 
 ### v1.1 — Color Pro (done)
 Gap: auto-extracted palettes, depth control, lock/shuffle per swatch, Source category.
@@ -1275,27 +1275,24 @@ YT thumb 1280x720 16:9; square 1080x1080; 4:5 1080x1350; safe areas with
 - Cloud AI, accounts, uploads, login, auto-update/store: they break
   offline-first and §6. In-app text layer: already removed in v0.14.
 
-### Recommended (next) — updated nov-2026: the whole queue above is
-DONE (R1–R14, morph F1/F2, candidates 1–10 incl. the PyAV CUT).
-What remains is owner-gated, not code: publish the 2.x GitHub
-release (tags stop at v1.7.0; `gh` is authenticated), and approve
-a plan for §10 step 4b (GPU post-FX) before any implementation
-there. No code-signing cert: ships unsigned + SmartScreen note.
+### Recommended (next) — updated dic-2026: the whole queue above is
+DONE (R1–R14, morph F1/F2, candidates 1–10 incl. the PyAV CUT) and
+the 2.x GitHub release is published (`v2.21.1`, 2026-12-09:
+accumulated since v1.7.0, portable ZIP + Setup exe, unsigned).
+What remains is owner-gated, not code: approve a plan for §10
+step 4b (GPU post-FX) before any implementation there.
+No code-signing cert: ships unsigned + SmartScreen note.
 
-### Release v2.15.0 — calendario (owner-gated, no olvidar)
+### Release v2.21.1 — publicado (owner-gated, hecho 9 dic 2026)
 - Decisión (owner nov-2026): UN solo release acumulado, sin tags 2.x
-  intermedios. Salto grande `1.7.0 → 2.15.0` (clip import + caza de bugs
-  QThread + Spotify 9:16 + iconos + todo lo 2.8–2.15); después se vuelve
-  a releases pequeños normales. No adelantar al 10 dic.
-- Contenido: `[2.15.0]` = Spotify 9:16 exacto + fix iconos ventana/acceso
-  directo (`tests/test_window_icon.py`). `main` ya va en `2.20.0`
-  (LIQUID mergeado dic-2026); el tag sale de `main`. GPL-3.0-only.
-- Dry-run en curso (27 nov): `build_portable.py --full-tests` +
-  `build_installer.py` + smoke local + `FFMPEG-BUILD-INFO.txt`.
-- Freeze ~8 dic: solo bugfix (gates 5/5 + fuzzer + flake8 antes de commit).
-- 10–15 dic, con GO explícito del owner: tag `v2.15.0` + GitHub release
-  (portable ZIP + Setup exe + `MANUAL.md` + párrafo licencia + nota
-  SmartScreen, checklist en `installer/SIGNING.md`).
+  intermedios. Salto grande `1.7.0 → 2.21.1` (clip import + caza de bugs
+  QThread + Spotify 9:16 + iconos + LIQUID + matriz de modulación +
+  limpieza de código 2.8–2.21); después se vuelve a releases
+  pequeños normales.
+- Contenido: `[2.21.1]` = tag de `main` + GitHub release (portable ZIP
+  + Setup exe + notas EN con párrafo licencia + offer FFmpeg/Qt,
+  checklist en `installer/SIGNING.md`). GPL-3.0-only, `LICENSE` intacto
+  como LicenseFile del instalador, `reference_hashes.json` intacto.
 
 ## 9. Professional polish — visual UI + preview fluency (done)
 

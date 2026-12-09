@@ -92,7 +92,7 @@ the exact binary name, SHA-256, `ffmpeg -version` output (including the
    license text available; `pip show -f PySide6` on request.
 4. Do not remove copyright headers from bundled wheels/binaries.
 
-Last reviewed: nov-2026, Python 3.11/3.14, PySide6 6.6–6.12, Pillow 10+,
+Last reviewed: dic-2026 (release v2.21.1: Python 3.14, PySide6 6.12, Pillow 10+,
 numpy 1.24+, numba 0.60+, imageio 2.31+, imageio-ffmpeg 0.4.9+.
 
 ## JetBrains Mono (OFL-1.1)

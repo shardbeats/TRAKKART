@@ -1,5 +1,5 @@
 ; TRAKKART installer (Inno Setup 6).
-; Version comes from the command line: ISCC /DMyVersion=2.20.0 installer/trakkart.iss
+; Version comes from the command line: ISCC /DMyVersion=2.21.1 installer/trakkart.iss
 ; (build_installer.py does this automatically from app.__version__).
 ; Expects the one-dir build in dist/portable/TRAKKART (python build_portable.py).
 
