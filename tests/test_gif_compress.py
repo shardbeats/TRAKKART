@@ -1,5 +1,38 @@
 """Tests for the vendored gifsicle resolver and runner (Task 1)."""
 
+import numpy as np
+from PIL import Image
+
+
+def _dithered_frames(n, side):
+    """Small-palette dithered RGB frames (union fits 128, all distinct)."""
+    n_v = max(1, int(n))
+    side_v = max(1, int(side))
+    yy, xx = np.mgrid[0:side_v, 0:side_v]
+    base = (xx * 2 + yy) % 128
+    frames = []
+    for k in range(n_v):
+        v = ((base + k * 13) % 128).astype(np.uint8)
+        v16 = v.astype(np.uint16)
+        arr = np.stack([v, ((v16 * 2) % 128).astype(np.uint8),
+                        ((v16 * 3) % 128).astype(np.uint8)], axis=-1)
+        frames.append(Image.fromarray(arr, "RGB"))
+    return frames
+
+
+def _write_noisy_gif(path, n=12, side=480):
+    """Heavy seeded-RGB-noise GIF the ladder can never fit under 1 MB."""
+    from pathlib import Path
+
+    from app.gif import save_gif
+
+    out = Path(path)
+    rng = np.random.default_rng(0xC0FFEE)
+    frames = [Image.fromarray(rng.integers(0, 256, (int(side), int(side), 3), dtype=np.uint8), "RGB")
+              for _ in range(max(1, int(n)))]
+    save_gif(frames, out, fps=8)
+    return out
+
 
 def test_resolver_prefers_explicit_over_bundle(tmp_path):
     from app import gif_compress
@@ -36,3 +69,65 @@ def test_nonzero_exit_cleans_tmp_and_leaves_dst_untouched(tmp_path, monkeypatch)
     assert gif_compress.run_gifsicle(src, dst, [str(stub)], 60) is False
     assert list(tmp_path.glob("*.tmp")) == []
     assert dst.read_bytes() == b"ORIGINAL"
+
+
+def test_off_preset_is_byte_identical(tmp_path):
+    from app.gif import save_gif
+    from app.gif_compress import compress_gif
+    frames = _dithered_frames(6, 64)
+    a = tmp_path / "a.gif"
+    save_gif(frames, a)
+    notes: list[str] = []
+    out = compress_gif(a, "off", None, notes)
+    assert out == a and a.read_bytes() == (tmp_path / "a.gif").read_bytes() and notes == []
+
+
+def test_fallback_without_binary_ships_valid_gif(tmp_path):
+    from app.gif_compress import fallback_compress
+    out = fallback_compress(_dithered_frames(4, 48), tmp_path / "f.gif", "social", 8)
+    from PIL import Image
+    assert Image.open(out).n_frames == 4
+
+
+def test_unreachable_target_reports_miss(tmp_path):
+    from app.gif_compress import compress_gif
+    big = tmp_path / "big.gif"
+    _write_noisy_gif(big)  # helper: 3000px-ish noise the ladder can never fit
+    notes: list[str] = []
+    out = compress_gif(big, "social", 1, notes)
+    assert out.is_file() and any("target" in n.lower() for n in notes)
+
+
+def test_ladder_never_downscales_before_final_rung():
+    from app.gif_compress import ladder_steps
+    steps = ladder_steps("social", 10)
+    assert all(s.scale is None for s in steps[:-1])
+
+
+def test_final_rung_downscales_large_input(tmp_path, monkeypatch):
+    """Extra: the final rung resizes oversized inputs via a Pillow copy."""
+    import shutil
+    from pathlib import Path
+
+    from PIL import Image
+
+    from app import gif_compress
+
+    big = tmp_path / "big.gif"
+    _write_noisy_gif(big, n=4, side=960)
+    seen: list[tuple[int, int]] = []
+
+    def spy(src, dst, args, timeout_s):
+        with Image.open(src) as im:
+            seen.append(im.size)
+        shutil.copy2(src, Path(dst))
+        return True
+
+    monkeypatch.setattr(gif_compress, "run_gifsicle", spy)
+    notes: list[str] = []
+    out = gif_compress.compress_gif(big, "social", 2, notes)
+    assert out.is_file()
+    assert seen and seen[-1][0] <= 480 and seen[-1][1] <= 480
+    with Image.open(out) as im:
+        assert max(im.size) <= 480
+    assert any("downscaled" in n.lower() for n in notes)

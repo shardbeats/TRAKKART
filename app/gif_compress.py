@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 GIFSICLE_VERSION = "1.97"
 GIF_COMPRESS_MODES = ("off", "balanced", "social")
@@ -139,3 +140,277 @@ def run_gifsicle(src: Path, dst: Path, args: list[str], timeout_s: int) -> bool:
             pass
         return False
     return True
+
+
+class LadderStep(NamedTuple):
+    """One compression attempt: gifsicle ``flags`` plus a downscale cap.
+
+    ``scale`` is a max-long-side cap in pixels (``None`` keeps full
+    resolution); only the final rung of a targeted ladder may carry one.
+    """
+
+    flags: list[str]
+    scale: float | None
+
+
+PRESET_FLAGS: dict[str, list[str]] = {
+    "balanced": ["-O3", "--lossy=80"],
+    "social": ["-O3", "--lossy=150", "--colors=128"],
+}
+
+#: Second social rung: same lossy squeeze with a halved palette.
+_SOCIAL_SMALL_FLAGS: list[str] = ["-O3", "--lossy=150", "--colors=64"]
+
+#: Final-rung downscale cap (px): inputs with a longer side than this are
+#: shrunk to fit before the last gifsicle pass. Matches GIF_MAX_SIDE so
+#: routine clips keep full resolution while oversized ones still fit a
+#: target; small inputs therefore never downscale (the rung just retries
+#: the harder flags at full resolution).
+_FINAL_RUNG_CAP_PX = 480.0
+
+#: Per-rung gifsicle timeout (s).
+_RUN_TIMEOUT_S = 120
+
+#: Decimal megabytes (matches the plan-line estimates elsewhere).
+_MB = 1_000_000
+
+#: Note appended when gifsicle is missing or every rung fails.
+_FALLBACK_NOTE = "gifsicle unavailable, Pillow fallback used"
+
+
+def _mb_str(n_bytes: int) -> str:
+    """Format a byte count as decimal MB with one decimal."""
+    return f"{max(0, int(n_bytes)) / _MB:.1f}"
+
+
+def ladder_steps(preset: str, target_mb: int | None) -> list[LadderStep]:
+    """Compression rungs for ``preset``: first rung under target wins.
+
+    ``off`` needs no work (empty ladder); unknown presets fall back to
+    ``balanced``. Without a target (or for ``balanced``) there is a single
+    best-effort rung at full resolution. The targeted ``social`` ladder
+    tightens the palette first and only the final rung may downscale
+    (capped at ``_FINAL_RUNG_CAP_PX`` long side).
+    """
+    name = str(preset if preset is not None else "balanced")
+    if name == "off":
+        return []
+    if name not in PRESET_FLAGS:
+        name = "balanced"
+    if target_mb is None or name == "balanced":
+        return [LadderStep(flags=list(PRESET_FLAGS[name]), scale=None)]
+    return [
+        LadderStep(flags=list(PRESET_FLAGS["social"]), scale=None),
+        LadderStep(flags=list(_SOCIAL_SMALL_FLAGS), scale=None),
+        LadderStep(flags=list(_SOCIAL_SMALL_FLAGS), scale=_FINAL_RUNG_CAP_PX),
+    ]
+
+
+def fallback_compress(frames, path: str | Path, preset: str, fps: int) -> Path:
+    """Pillow-only recompress: dedupe exact-duplicate consecutive frames.
+
+    Collapses runs of identical frames (durations merge: Pillow already
+    fuses identical hold frames cheaply, so dropping them is the whole
+    merge), steps the shared palette down to 64 colors for ``social``,
+    then writes via ``save_gif``. Dependency-free by design.
+    """
+    from PIL import Image
+
+    from app.gif import save_gif
+
+    if not frames:
+        raise ValueError("no frames")
+    try:
+        fps_v = max(2, min(60, int(fps)))
+    except (TypeError, ValueError):
+        fps_v = 8
+    kept: list[Image.Image] = []
+    for frame in frames:
+        cur = frame if frame.mode == "RGB" else frame.convert("RGB")
+        if kept:
+            prev = kept[-1]
+            if prev.size == cur.size and prev.tobytes() == cur.tobytes():
+                continue
+        kept.append(cur)
+    if str(preset) == "social" and kept:
+        base = kept[0].quantize(colors=64, method=Image.MEDIANCUT, dither=Image.NONE)
+        kept = [item.quantize(palette=base, dither=Image.NONE).convert("RGB") for item in kept]
+    return save_gif(kept, Path(path), fps=fps_v)
+
+
+def _target_bytes(target_mb: int | None) -> int | None:
+    """Target in bytes, or None for best-effort (missing/invalid/non-positive)."""
+    if target_mb is None:
+        return None
+    try:
+        value = int(float(target_mb) * _MB)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _read_frames(dest: Path) -> tuple[list, int]:
+    """Read back GIF frames as RGB plus fps from the first duration."""
+    from PIL import Image
+
+    frames: list[Image.Image] = []
+    fps = 8
+    with Image.open(dest) as im:
+        try:
+            duration = int(im.info.get("duration", 0))
+        except (TypeError, ValueError):
+            duration = 0
+        if duration > 0:
+            fps = max(2, min(60, round(1000 / duration)))
+        try:
+            count = im.n_frames
+        except AttributeError:
+            count = 1
+        for index in range(max(1, int(count))):
+            try:
+                im.seek(index)
+            except EOFError:
+                break
+            frames.append(im.convert("RGB"))
+    if not frames:
+        raise ValueError(f"no frames in {dest}")
+    return frames, fps
+
+
+def _scratch_tmp(dest: Path, suffix: str) -> Path:
+    """Create an empty temp file next to ``dest`` (same dir, caller deletes)."""
+    fd, name = tempfile.mkstemp(prefix=dest.name + ".", suffix=suffix, dir=str(dest.parent))
+    os.close(fd)
+    return Path(name)
+
+
+def _run_ladder(dest: Path, preset: str, steps: list[LadderStep], orig_size: int,
+                target_mb: int | None, target_bytes: int | None, notify: list[str]) -> Path | None:
+    """Try each rung on a same-dir temp file; first rung under target wins.
+
+    The finished temp is atomically moved onto ``dest`` (``os.replace``).
+    Returns ``dest`` on success (notes appended) or None when every rung
+    failed, so the caller can route to the Pillow fallback.
+    """
+    from PIL import Image
+
+    from app.gif import save_gif
+
+    pending: list[Path] = []
+    best_tmp: Path | None = None
+    best_size: int | None = None
+    try:
+        for step in steps:
+            out_tmp = _scratch_tmp(dest, ".cmp.tmp")
+            pending.append(out_tmp)
+            src = dest
+            scaled_mark = ""
+            scratch: Path | None = None
+            try:
+                if step.scale is not None:
+                    with Image.open(dest) as im:
+                        width, height = im.size
+                    cap = float(step.scale)
+                    longest = max(int(width), int(height))
+                    if cap > 0 and longest > cap:
+                        ratio = cap / longest
+                        new_size = (max(1, int(width * ratio)), max(1, int(height * ratio)))
+                        frames, fps = _read_frames(dest)
+                        small = [frame.resize(new_size, Image.BICUBIC) for frame in frames]
+                        # Pillow infers format from the suffix: the input copy
+                        # must end in .gif (outputs keep .cmp.tmp; gifsicle
+                        # takes -o explicitly and ignores the suffix).
+                        scratch = _scratch_tmp(dest, ".gif")
+                        pending.append(scratch)
+                        # Pillow copy of the input (never mutates the caller file).
+                        save_gif(small, scratch, fps=fps)
+                        src = scratch
+                        scaled_mark = f", downscaled to {new_size[0]}x{new_size[1]}"
+                ok = run_gifsicle(src, out_tmp, list(step.flags), _RUN_TIMEOUT_S)
+            except Exception:  # noqa: BLE001 - timeouts route to fallback (defensive: runner never raises)
+                ok = False
+            if not ok:
+                continue
+            try:
+                size = out_tmp.stat().st_size
+            except OSError:
+                continue
+            if best_size is None or size < best_size:
+                best_tmp, best_size = out_tmp, size
+            if target_bytes is None or size <= target_bytes:
+                os.replace(out_tmp, dest)
+                pending.remove(out_tmp)
+                if best_tmp is out_tmp:
+                    best_tmp = None
+                notify.append(f"GIF compressed {_mb_str(orig_size)}→{_mb_str(size)}MB ({preset}{scaled_mark})")
+                return dest
+        if best_tmp is not None and best_size is not None:
+            os.replace(best_tmp, dest)
+            pending.remove(best_tmp)
+            notify.append(f"GIF target {target_mb}MB missed, shipping smallest {_mb_str(best_size)}MB")
+            return dest
+        return None
+    finally:
+        for tmp in pending:
+            try:
+                tmp.unlink(missing_ok=True)
+            except Exception:  # noqa: BLE001 - best-effort cleanup
+                pass
+
+
+def _fallback_ship(dest: Path, preset: str, orig_size: int, target_mb: int | None,
+                   target_bytes: int | None, notify: list[str]) -> Path:
+    """Pillow fallback route: recompress in place, then report size vs target."""
+    frames, fps = _read_frames(dest)
+    fallback_compress(frames, dest, preset, fps)
+    notify.append(_FALLBACK_NOTE)
+    try:
+        new_size = dest.stat().st_size
+    except OSError:
+        new_size = orig_size
+    if target_bytes is not None and new_size > target_bytes:
+        notify.append(f"GIF target {target_mb}MB missed, shipping smallest {_mb_str(new_size)}MB")
+    else:
+        notify.append(f"GIF compressed {_mb_str(orig_size)}→{_mb_str(new_size)}MB ({preset})")
+    return dest
+
+
+def compress_gif(path: str | Path, preset: str, target_mb: int | None, notify: list[str]) -> Path:
+    """Compress the GIF at ``path`` in place, reporting each step to ``notify``.
+
+    ``off`` returns the input untouched (no notes). Otherwise each ladder
+    rung runs gifsicle on a same-dir temp file and the first rung under
+    ``target_mb`` (or the single best-effort rung when it is None) is
+    moved onto ``path``. A missing binary, timeout, or non-zero exit on
+    every rung routes to the Pillow fallback plus a note; a target no rung
+    reaches ships the smallest attempt plus a miss note. Never raises:
+    any unexpected failure ships the original with a skip note.
+    """
+    dest = Path(path)
+    name = str(preset if preset is not None else "off")
+    if name == "off":
+        return dest
+    if name not in GIF_COMPRESS_MODES:
+        name = "balanced"
+    try:
+        try:
+            orig_size = dest.stat().st_size
+        except OSError:
+            try:
+                notify.append("GIF compression skipped, shipping original")
+            except Exception:  # noqa: BLE001 - notify is best effort
+                pass
+            return dest
+        target_bytes = _target_bytes(target_mb)
+        steps = ladder_steps(name, target_mb)
+        if gifsicle_exe() is not None and steps:
+            shipped = _run_ladder(dest, name, steps, orig_size, target_mb, target_bytes, notify)
+            if shipped is not None:
+                return shipped
+        return _fallback_ship(dest, name, orig_size, target_mb, target_bytes, notify)
+    except Exception:  # noqa: BLE001 - compress_gif never raises (TimeoutExpired lands here too)
+        try:
+            notify.append("GIF compression skipped, shipping original")
+        except Exception:  # noqa: BLE001 - notify is best effort
+            pass
+        return dest
