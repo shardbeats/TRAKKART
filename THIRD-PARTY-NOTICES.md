@@ -16,6 +16,7 @@ portable folder / installer.
 | imageio | BSD-2-Clause | Video/image writer API. https://imageio.readthedocs.io/ |
 | imageio-ffmpeg | BSD-2-Clause (Python wrapper) | The wrapper is BSD-2; the FFmpeg executable it ships is **GPLv3** (see below). https://github.com/imageio/imageio-ffmpeg |
 | FFmpeg (bundled executable) | **GPLv3** | MP4 decode/encode binary. See “FFmpeg GPLv3” below. https://ffmpeg.org/ |
+| gifsicle (bundled executable) | **GPL-2.0** | GIF optimizer binary. See “gifsicle GPL-2.0” below. http://www.lcdf.org/gifsicle/ |
 
 ## Bundled binaries
 
@@ -33,6 +34,15 @@ portable folder / installer.
   source, and the whole TRAKKART work is distributed under GPL-3.0-only
   (MIT for versions ≤ v1.7.0). This is the project's reading
   of the licenses, not legal advice.
+- **gifsicle** (`third_party/gifsicle/gifsicle.exe`, v1.97 Windows port):
+  **GPL-2.0-only.** GIF optimizer (`-O3 --lossy`, palette trims, downscale
+  ladder) behind the export dialog's GIF compression presets.
+  TRAKKART runs `gifsicle.exe` as a **separate process** (subprocess call,
+  never linked into the GPL Python code); the bundle carries the exe via
+  `--add-data` plus a copy next to `TRAKKART.exe`, resolved at runtime
+  with a PATH fallback. The GPL applies to the distributed gifsicle
+  binary and its corresponding source. This is the project's reading
+  of the license, not legal advice.
 - **Qt DLLs** (via PySide6): LGPLv3. Relink right: in the frozen
   one-dir build the libraries live in the `PySide6/` folder next to the
   installed `TRAKKART.exe` (`TRAKKART/_internal/PySide6/` in the portable
@@ -73,6 +83,30 @@ the exact binary name, SHA-256, `ffmpeg -version` output (including the
    bundle GPL FFmpeg libraries (x264/x265); audit them the same way
    before shipping.
 
+## gifsicle GPL-2.0 — what every release must ship
+
+`build_portable.py` writes `GIFSICLE-BUILD-INFO.txt` next to the exe with
+the exact binary name, SHA-256, `gifsicle --version` output and source
+links. Keep it in the ZIP/installer. The vendored source record lives in
+`third_party/gifsicle/BUILD-INFO.txt` (version, archive, SHA-256).
+
+1. **License text:** ship `licenses/GPL-2.0.txt` (gifsicle) with the app.
+2. **Build record:** ship `GIFSICLE-BUILD-INFO.txt` (generated at build
+   time; never hand-edited).
+3. **Corresponding source:** keep the upstream source for the exact
+   gifsicle version (http://www.lcdf.org/gifsicle/) plus the Windows port
+   archive (https://eternallybored.org/misc/gifsicle/releases/) available
+   for as long as the release is distributed.
+4. **Written offer:** the release notes state that the corresponding
+   source for the bundled GPL-2.0 gifsicle is available on request through
+   the project repository (https://github.com/shardbeats/TRAKKART),
+   valid for at least three years from the release date.
+5. **No extra restrictions:** do not add terms on the gifsicle binary or
+   source beyond GPL-2.0.
+6. **About box:** names the bundled gifsicle as GPL-2.0 (Help → About).
+7. **Relink N/A:** gifsicle ships as a binary, not a library — there is
+   nothing to relink (unlike LGPL Qt).
+
 ## Build / installer tools (not shipped)
 
 | Component | License |
@@ -84,7 +118,8 @@ the exact binary name, SHA-256, `ffmpeg -version` output (including the
 ## Compliance checklist for the release
 
 1. Ship `LICENSE` (GPL-3.0-only) + `NOTICE.md` + `LICENSING.md` + this file + `licenses/GPL-3.0.txt`
-   + `licenses/LGPL-3.0.txt` + `FFMPEG-BUILD-INFO.txt` alongside the app.
+   + `licenses/LGPL-3.0.txt` + `licenses/GPL-2.0.txt` + `FFMPEG-BUILD-INFO.txt`
+   + `GIFSICLE-BUILD-INFO.txt` alongside the app.
    `build_portable.py` copies/bundles all of them.
 2. Keep the source links above alive and publish the written offer in the
    release notes (FFmpeg GPLv3).

@@ -14,7 +14,8 @@ def about_text() -> str:
         "No accounts, no cloud.\n"
         "\n"
         "TRAKKART code: GPL-3.0-only (see LICENSE + LICENSING.md + THIRD-PARTY-NOTICES.md).\n"
-        "Bundled FFmpeg: GPLv3 (licenses/GPL-3.0.txt)."
+        "Bundled FFmpeg: GPLv3 (licenses/GPL-3.0.txt).\n"
+        "Bundled gifsicle: GPL-2.0 (licenses/GPL-2.0.txt)."
     )
 
 

@@ -328,3 +328,12 @@ def test_motion_section_compress_moves_plan_estimate(qt_app, tmp_path):
         assert totals["social"] < totals["off"]
     finally:
         close_dialog(dlg)
+
+
+def test_compliance_files_present():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    assert (root / "licenses" / "GPL-2.0.txt").is_file()
+    assert (root / "third_party" / "gifsicle" / "BUILD-INFO.txt").is_file()
+    text = (root / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    assert "gifsicle" in text.lower() and "GPL-2.0" in text

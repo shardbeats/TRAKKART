@@ -62,7 +62,7 @@ def write_version_info(version: str, exe_name: str = "TRAKKART.exe") -> Path:
         "    StringStruct('FileDescription', 'TRAKKART - offline cover art studio'),\n"
         "    StringStruct('FileVersion', '%s'),\n"
         "    StringStruct('InternalName', '%s'),\n"
-        "    StringStruct('LegalCopyright', 'GPL-3.0-only (app); bundled FFmpeg is GPLv3'),\n"
+        "    StringStruct('LegalCopyright', 'GPL-3.0-only (app); bundled FFmpeg is GPLv3; bundled gifsicle is GPL-2.0'),\n"
         "    StringStruct('OriginalFilename', '%s'),\n"
         "    StringStruct('ProductName', 'TRAKKART'),\n"
         "    StringStruct('ProductVersion', '%s')])]),\n"
@@ -121,6 +121,49 @@ def write_ffmpeg_info(py: str) -> None:
         print("[TRAKKART] wrote FFMPEG-BUILD-INFO.txt")
     except Exception as e:  # noqa: BLE001
         print(f"[TRAKKART] WARNING: FFMPEG-BUILD-INFO.txt not written: {e}")
+
+
+def gifsicle_build_info() -> str:
+    """Release record for the bundled GPL-2.0 gifsicle (version + hash + sources).
+
+    GPL-2.0 compliance needs the exact binary identified and its source
+    reachable; never hand-edit the generated file.
+    """
+    exe = ROOT / "third_party" / "gifsicle" / "gifsicle.exe"
+    version = subprocess.check_output(
+        [str(exe), "--version"], text=True, stderr=subprocess.STDOUT,
+    )
+    digest = hashlib.sha256()
+    with open(exe, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return (
+        "gifsicle build shipped with this TRAKKART release\n"
+        "==================================================\n\n"
+        f"Executable: {exe.name}\n"
+        f"SHA-256: {digest.hexdigest()}\n\n"
+        f"{version}\n"
+        "License: GPL-2.0-only, separate process (see licenses/GPL-2.0.txt).\n\n"
+        "Corresponding source\n"
+        "--------------------\n"
+        "gifsicle upstream (match the version printed above):\n"
+        "  http://www.lcdf.org/gifsicle/ (Eddie Kohler)\n"
+        "Windows port archive pinned by third_party/gifsicle/BUILD-INFO.txt:\n"
+        "  https://eternallybored.org/misc/gifsicle/releases/\n\n"
+        "Written offer: the corresponding source for this GPL-2.0 binary is\n"
+        "available on request through https://github.com/shardbeats/TRAKKART\n"
+        "for at least three years from the release date.\n"
+    )
+
+
+def write_gifsicle_info() -> None:
+    """Best-effort: write GIFSICLE-BUILD-INFO.txt next to the built exe."""
+    try:
+        info = gifsicle_build_info()
+        (EXE_DIR / "GIFSICLE-BUILD-INFO.txt").write_text(info, encoding="utf-8")
+        print("[TRAKKART] wrote GIFSICLE-BUILD-INFO.txt")
+    except Exception as e:  # noqa: BLE001
+        print(f"[TRAKKART] WARNING: GIFSICLE-BUILD-INFO.txt not written: {e}")
 
 
 def maybe_sign(exe: Path) -> None:
@@ -255,11 +298,15 @@ def main() -> int:
         if p.exists():
             cmd[cmd.index("main.py"):cmd.index("main.py")] = [
                 "--add-data", f"{p}{os.pathsep}."]
-    for name in ("GPL-3.0.txt", "LGPL-3.0.txt"):
+    for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "GPL-2.0.txt"):
         p = ROOT / "licenses" / name
         if p.exists():
             cmd[cmd.index("main.py"):cmd.index("main.py")] = [
                 "--add-data", f"{p}{os.pathsep}licenses"]
+    gif_exe = ROOT / "third_party" / "gifsicle" / "gifsicle.exe"
+    if gif_exe.exists():
+        cmd[cmd.index("main.py"):cmd.index("main.py")] = [
+            "--add-data", f"{gif_exe}{os.pathsep}third_party/gifsicle"]
     icon = ROOT / "icon.ico"
     if icon.exists():
         cmd[cmd.index("main.py"):cmd.index("main.py")] = ["--icon", str(icon)]
@@ -279,7 +326,11 @@ def main() -> int:
     lic_dir = ROOT / "licenses"
     if lic_dir.is_dir():
         shutil.copytree(lic_dir, EXE_DIR / "licenses", dirs_exist_ok=True)
+    gif_dir = ROOT / "third_party" / "gifsicle"
+    if gif_dir.is_dir():
+        shutil.copytree(gif_dir, EXE_DIR / "third_party" / "gifsicle", dirs_exist_ok=True)
     write_ffmpeg_info(py)
+    write_gifsicle_info()
 
     out = ROOT / "dist" / f"TRAKKART-portable-{version}.zip"
     if out.exists():
