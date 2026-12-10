@@ -119,6 +119,10 @@ def run_gifsicle(src: Path, dst: Path, args: list[str], timeout_s: int) -> bool:
             creationflags=flags,
         )
         if proc.returncode != 0:
+            try:
+                tmp.unlink(missing_ok=True)
+            except Exception:  # noqa: BLE001 - best-effort cleanup
+                pass
             return False
     except Exception:  # noqa: BLE001 - timeout, missing binary, spawn errors
         try:
