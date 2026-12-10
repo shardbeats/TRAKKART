@@ -125,7 +125,9 @@ def run_cli(argv: list[str] | None = None) -> int:
     if src.is_dir():
         from app.batch import batch_process
 
-        results = batch_process(src, dst, preset, skip_existing=True, jobs=1)
+        results = batch_process(src, dst, preset, skip_existing=True, jobs=1,
+                                gif_compress=str(args.gif_compress),
+                                gif_target_mb=args.gif_target_mb)
     elif src.is_file():
         if src.suffix.lower() not in EXTS:
             return _fail(f"not an image (need {'/'.join(EXTS)}): {src}")

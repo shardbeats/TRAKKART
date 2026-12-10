@@ -195,3 +195,49 @@ def test_timeout_kill_falls_back_with_note(tmp_path, monkeypatch):
                  _dithered_frames(4, 48), 8,
                  gif_compress="balanced", gif_target_mb=None, notify=notes)
     assert result["anim"].is_file() and notes != []
+
+
+def test_cli_folder_forwards_gif_compress_off(tmp_path, monkeypatch):
+    import app.batch as batch_mod
+    import app.cli as cli_mod
+    from app.presets import Preset
+    seen: dict = {}
+
+    def _spy(input_dir, out_dir, preset, **kw):
+        seen.update(kw)
+        return []
+    monkeypatch.setattr(batch_mod, "batch_process", _spy)
+    monkeypatch.setattr("app.presets.load_preset",
+                        lambda name: Preset(name="t", method="bayer4"))
+    src = tmp_path / "in"
+    src.mkdir()
+    Image.new("RGB", (32, 32), (10, 20, 30)).save(src / "a.png")
+    rc = cli_mod.run_cli(["--preset", "t", "--in", str(src),
+                          "--out", str(tmp_path / "o"),
+                          "--gif-compress", "off"])
+    assert rc == 0
+    assert seen.get("gif_compress") == "off"
+
+
+def test_batch_folder_off_keeps_legacy_bytes(tmp_path):
+    from pathlib import Path
+    from app.batch import batch_process, build_extras
+    from app.gif import save_gif
+    from app.presets import Preset
+    from app.services.image_io import load_path
+    src = tmp_path / "in"
+    src.mkdir()
+    Image.new("RGB", (32, 32), (10, 20, 30)).save(src / "a.png")
+    preset = Preset(name="t", method="bayer4", palette="BW",
+                    gif_export=True, gif_frames=2)
+    results = batch_process(src, tmp_path / "off", preset, jobs=1,
+                            gif_compress="off", gif_target_mb=None)
+    assert results[0]["status"] == "ok"
+    (gif,) = [o for o in results[0]["outputs"] if o.endswith("_gif.gif")]
+    ref = tmp_path / "ref.gif"
+    from app.export_estimate import _main_dims
+    from app.export_writers import _fit_anim_to_doc
+    frames = build_extras(load_path(src / "a.png"), preset)[1]
+    main_w, main_h = _main_dims(preset.meta(), preset.export_size)
+    save_gif(_fit_anim_to_doc(frames, main_w, main_h), ref)
+    assert Path(gif).read_bytes() == ref.read_bytes()
