@@ -43,6 +43,8 @@ class ExportPrefs:
     gif_fps: int = 8
     gif_size: int = 1200
     gif_pingpong: bool = False
+    gif_compress: str = "balanced"
+    gif_target_mb: int = 10
     mp4_size: str = "1080p"  # Canvas | 1080p | 720p (main image stays canvas)
     overwrite: str = "rename"  # fixed: never lose a file (engine keeps all modes)
     size: int = 3000  # RECORD-ONLY (R1): last exported canvas size, never drives init_size
@@ -104,6 +106,7 @@ PREF_CLAMPS: tuple = (
     ("gif_frames", 2, 64, 6),
     ("gif_fps", 2, 60, 8),
     ("gif_size", 64, 8000, 1200),
+    ("gif_target_mb", 1, 100, 10),
     ("quality", 1, 100, 90),
     ("dpi", 72, 600, 300),
 )
@@ -112,6 +115,7 @@ PREF_CLAMPS: tuple = (
 def normalize_prefs(prefs: ExportPrefs) -> ExportPrefs:
     """Clamp every numeric/enum pref (corrupt JSON -> safe defaults)."""
     from app.gif import GIF_MODES
+    from app.gif_compress import GIF_COMPRESS_MODES
 
     for _attr, _lo, _hi, _default in PREF_CLAMPS:
         setattr(prefs, _attr, _clamp_int(getattr(prefs, _attr, _default), _lo, _hi, _default))
@@ -130,6 +134,8 @@ def normalize_prefs(prefs: ExportPrefs) -> ExportPrefs:
             pass
     if str(getattr(prefs, "gif_mode", "")) not in GIF_MODES:
         prefs.gif_mode = "both"
+    if str(getattr(prefs, "gif_compress", "")) not in GIF_COMPRESS_MODES:
+        prefs.gif_compress = "balanced"
     try:
         from app.gif import MP4_SIZES
 

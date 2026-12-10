@@ -151,3 +151,9 @@ def test_compressed_estimate_is_conservative_upper_bound(tmp_path):
         notes: list[str] = []
         compress_gif(gif, preset, None, notes)
         assert gif.stat().st_size <= est
+
+
+def test_corrupt_compress_pref_normalizes_to_balanced():
+    from app.export_prefs import ExportPrefs, normalize_prefs
+    p = normalize_prefs(ExportPrefs(gif_compress="turbo", gif_target_mb=9999))
+    assert (p.gif_compress, p.gif_target_mb) == ("balanced", 100)
