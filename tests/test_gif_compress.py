@@ -131,3 +131,23 @@ def test_final_rung_downscales_large_input(tmp_path, monkeypatch):
     with Image.open(out) as im:
         assert max(im.size) <= 480
     assert any("downscaled" in n.lower() for n in notes)
+
+
+def test_compressed_estimate_is_conservative_upper_bound(tmp_path):
+    # Calibration scope: dithered + flat art (Step 3). White noise
+    # (_write_noisy_gif) is out of scope on purpose: palette-quantized
+    # noise carries ~7 bits/px entropy, above the 4 bits/px estimate_gif
+    # assumes, so no ratio <= 1 can bound it (measured 3.46MB compressed
+    # vs 1.38MB base with the vendored binary). Dithered art is the
+    # worst realistic case the ratio table was measured on.
+    from app.anim.plan import estimate_gif, estimate_gif_compressed
+    from app.gif import save_gif
+    from app.gif_compress import compress_gif
+    for preset in ("balanced", "social"):
+        est = estimate_gif_compressed(12, 480, 480, 0, preset)
+        assert est <= estimate_gif(12, 480, 480, 0)
+        gif = tmp_path / f"{preset}.gif"
+        save_gif(_dithered_frames(12, 480), gif)
+        notes: list[str] = []
+        compress_gif(gif, preset, None, notes)
+        assert gif.stat().st_size <= est
