@@ -116,6 +116,7 @@ def export_full(
     morph_src: Image.Image | None = None,
     envelopes=None,
     progress=None,
+    notify: list | None = None,
 ) -> tuple[dict[str, Path], list[str]]:
     """Render, generate SVG/GIF/MP4/WebP/separations on request, write bundle and log.
 
@@ -288,6 +289,7 @@ def export_full(
         res, out_dir, options, meta=preset.meta(),
         vector_svg=svg, gif_frames=frames if want_gif else None, gif_fps=fps,
         gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
+        notify=notify,
     )
     if list_skipped:
         skipped = [*list_skipped, *skipped]

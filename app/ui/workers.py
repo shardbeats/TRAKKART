@@ -137,6 +137,7 @@ class ExportWorker(WorkerBase):
         self.sp404 = bool(sp404)
         self.morph_src = morph_src
         self.envelopes = dict(envelopes or {})
+        self.notes: list[str] = []  # compression notes for the done dialog + status
 
     def work(self) -> None:
         from app.services.export_service import export_full
@@ -160,7 +161,7 @@ class ExportWorker(WorkerBase):
             apng=self.apng,
             sep=self.sep, sep_trap=self.sep_trap, morph_src=self.morph_src,
             sp404=self.sp404, envelopes=self.envelopes,
-            progress=_progress,
+            progress=_progress, notify=self.notes,
         )
         self.finished_ok.emit(dict(paths), list(skipped))
 

@@ -92,11 +92,18 @@ def _dialog_kwargs(*, base, out_dir, selection, gopts, vector_cells,
                    still_enabled=True, parent=None) -> dict:
     """Single assembly for `ExportDialog`: one ordered dict, unified tail."""
     flags = _extra_flags(gopts)
+    try:
+        gif_target_mb = gopts.get("gif_target_mb", 10)
+        gif_target_mb = None if gif_target_mb is None else int(gif_target_mb)
+    except (TypeError, ValueError):
+        gif_target_mb = 10
     return {
         "base": base, "out_dir": out_dir, "selection": selection,
         "gif_frames": int(gopts["frames"]), "gif_mode": str(gopts["mode"]),
         "gif_fps": int(gopts["fps"]),
         "gif_pingpong": bool(gopts["pingpong"]),
+        "gif_compress": str(gopts.get("gif_compress", "balanced")),
+        "gif_target_mb": gif_target_mb,
         "vector_cells": vector_cells, "preset": preset,
         "size": int(size), "format": str(format), "quality": int(quality),
         "mp4": flags["mp4"], "mp4_size": flags["mp4_size"],

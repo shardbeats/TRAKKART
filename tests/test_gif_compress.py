@@ -241,3 +241,90 @@ def test_batch_folder_off_keeps_legacy_bytes(tmp_path):
     main_w, main_h = _main_dims(preset.meta(), preset.export_size)
     save_gif(_fit_anim_to_doc(frames, main_w, main_h), ref)
     assert Path(gif).read_bytes() == ref.read_bytes()
+
+
+def _make_motion_dialog(qt_app, tmp_path, **kw):
+    """Minimal ExportDialog for the motion-section tests.
+
+    No qtbot in the repo (offscreen `qt_app` + direct construction is the
+    house pattern, e.g. `test_export_dialog_warns_list_budget_before_render`).
+    """
+    from PIL import Image
+
+    from app.ui.export_dialog import ExportDialog
+    return ExportDialog(Image.new("RGB", (64, 64)), {"ratio": "1:1"},
+                        base="d", out_dir=str(tmp_path), **kw)
+
+
+def test_motion_section_has_compress_combo_english_tooltip(qt_app, tmp_path):
+    from tests.conftest import close_dialog
+
+    dlg = _make_motion_dialog(qt_app, tmp_path)
+    try:
+        texts = [dlg.cmb_gif_compress.itemText(i)
+                 for i in range(dlg.cmb_gif_compress.count())]
+        assert texts == ["off", "balanced", "social"]
+        assert dlg.cmb_gif_compress.toolTip().isascii()
+        assert dlg.cmb_gif_compress.toolTip().strip() != ""
+        assert dlg.spn_gif_target_mb.toolTip().isascii()
+        assert dlg.spn_gif_target_mb.minimum() == 1
+        assert dlg.spn_gif_target_mb.maximum() == 100
+    finally:
+        close_dialog(dlg)
+
+
+def test_motion_section_compress_drives_opts_and_spin(qt_app, tmp_path):
+    from tests.conftest import close_dialog
+
+    dlg = _make_motion_dialog(qt_app, tmp_path)
+    try:
+        gopts = dlg._gif_opts()
+        assert (gopts["gif_compress"], gopts["gif_target_mb"]) == ("balanced", 10)
+        assert dlg.spn_gif_target_mb.isEnabled() is False
+        dlg.cmb_gif_compress.setCurrentText("social")
+        assert dlg.spn_gif_target_mb.isEnabled() is True
+        dlg.spn_gif_target_mb.setValue(25)
+        gopts = dlg.options()[2]
+        assert (gopts["gif_compress"], gopts["gif_target_mb"]) == ("social", 25)
+        dlg.cmb_gif_compress.setCurrentText("off")
+        assert dlg.spn_gif_target_mb.isEnabled() is False
+        assert dlg._gif_opts()["gif_compress"] == "off"
+    finally:
+        close_dialog(dlg)
+
+
+def test_export_done_surfaces_notify_in_dialog_and_status(qt_app, tmp_path, monkeypatch):
+    from app.ui import export_flow as _ef
+
+    seen: dict = {}
+    monkeypatch.setattr(_ef, "show_exported",
+                        lambda *a, **k: seen.update(args=a, kwargs=k))
+    status: list[str] = []
+    win = type("W", (), {"_export_worker": None,
+                         "_status": lambda self, m: status.append(m)})()
+    note = "GIF target 10MB missed, shipping smallest 12.0MB"
+    _ef.on_export_done(win, {"anim": tmp_path / "a.gif"}, [], "b",
+                       str(tmp_path), notify=[note])
+    assert seen["args"][2] == ["a.gif"]  # names reach the dialog
+    assert note in seen["kwargs"].get("notify", [""])[0]
+    assert any(note in m for m in status)  # one status line, never log-only
+
+
+def test_motion_section_compress_moves_plan_estimate(qt_app, tmp_path):
+    import re
+
+    from tests.conftest import close_dialog
+
+    dlg = _make_motion_dialog(qt_app, tmp_path)
+    try:
+        dlg.chk_anim.setChecked(True)
+        totals: dict[str, float] = {}
+        for preset in ("off", "social"):
+            dlg.cmb_gif_compress.setCurrentText(preset)
+            m = re.search(r"~([\d.]+)(MB|KB|B)", dlg.lbl_total.text())
+            assert m, dlg.lbl_total.text()
+            mult = {"B": 1, "KB": 1024, "MB": 1024 * 1024}[m.group(2)]
+            totals[preset] = float(m.group(1)) * mult
+        assert totals["social"] < totals["off"]
+    finally:
+        close_dialog(dlg)

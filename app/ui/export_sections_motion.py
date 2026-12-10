@@ -13,12 +13,15 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
                          mp4_size: str = "1080p", webp: bool = False,
                          apng: bool = False, gif_frames: int = 6,
                          gif_mode: str = "both", gif_fps: int = 8,
-                         gif_pingpong: bool = False) -> None:
-    """Create motion checkboxes + MP4 size row + GIF spec label."""
-    from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel
+                         gif_pingpong: bool = False,
+                         gif_compress: str = "balanced",
+                         gif_target_mb: int | None = 10) -> None:
+    """Create motion checkboxes + MP4 size row + GIF compress row + spec label."""
+    from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSpinBox
 
+    from app.gif_compress import GIF_COMPRESS_MODES
     from app.ui.dialog_fields import normalize_gif_spec
-    from app.ui.panels.widgets import hlab
+    from app.ui.panels.widgets import ROW_SPACING, SPIN_W, hlab
 
     dlg.chk_anim = QCheckBox("Animated GIF")
     dlg.chk_anim.setChecked(selection.anim)
@@ -56,6 +59,36 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
     dlg.cmb_mp4_size.currentTextChanged.connect(dlg._refresh_plan)
     mp4_row.addWidget(dlg.cmb_mp4_size, 1)
     col.addLayout(mp4_row)
+    # -- GIF compression (R3 keys): off ships legacy bytes, balanced/social
+    # run gifsicle; the target only applies to social (1-100MB) --
+    from PySide6.QtWidgets import QComboBox as _Cmb2
+
+    compress_row = QHBoxLayout()
+    compress_row.setSpacing(ROW_SPACING)
+    compress_row.addWidget(QLabel("GIF compression:"))
+    dlg.cmb_gif_compress = _Cmb2()
+    dlg.cmb_gif_compress.addItems(list(GIF_COMPRESS_MODES))
+    cur_compress = str(gif_compress)
+    if cur_compress not in GIF_COMPRESS_MODES:
+        cur_compress = "balanced"
+    dlg.cmb_gif_compress.setCurrentText(cur_compress)
+    dlg.cmb_gif_compress.setToolTip("GIF weight: off ships legacy bytes, balanced trims weight, social targets 1-100MB")
+    dlg.cmb_gif_compress.currentTextChanged.connect(lambda _t: _on_compress_changed(dlg))
+    compress_row.addWidget(dlg.cmb_gif_compress, 1)
+    compress_row.addWidget(QLabel("Target MB:"))
+    dlg.spn_gif_target_mb = QSpinBox()
+    dlg.spn_gif_target_mb.setRange(1, 100)
+    try:
+        target = 10 if gif_target_mb is None else int(gif_target_mb)
+    except (TypeError, ValueError):
+        target = 10
+    dlg.spn_gif_target_mb.setValue(max(1, min(100, target)))
+    dlg.spn_gif_target_mb.setFixedWidth(SPIN_W)
+    dlg.spn_gif_target_mb.setToolTip("GIF size target in MB for social compression (1-100)")
+    dlg.spn_gif_target_mb.valueChanged.connect(lambda _v: dlg._refresh_plan())
+    compress_row.addWidget(dlg.spn_gif_target_mb)
+    col.addLayout(compress_row)
+    _sync_compress_enabled(dlg)
     # -- animation: no duplicates (edited only in VIDEO); on/off here --
     dlg._gif_spec = normalize_gif_spec(gif_frames, gif_mode, gif_fps, gif_pingpong)
     dlg.lbl_gifspec = QLabel()
@@ -63,6 +96,23 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
     dlg.lbl_gifspec.setObjectName("subtitleLabel")
     col.addWidget(dlg.lbl_gifspec)
     sync_gifspec_label(dlg)
+
+
+def _sync_compress_enabled(dlg) -> None:
+    """The MB target only applies to `social`; other presets ignore it."""
+    try:
+        dlg.spn_gif_target_mb.setEnabled(str(dlg.cmb_gif_compress.currentText()) == "social")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _on_compress_changed(dlg) -> None:
+    """Combo change re-runs the plan refresh (same pattern as `cmb_mp4_size`)."""
+    _sync_compress_enabled(dlg)
+    try:
+        dlg._refresh_plan()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def sync_gifspec_label(dlg) -> None:
@@ -95,6 +145,8 @@ def sync_gifspec_label(dlg) -> None:
 
 def gif_opts(dlg) -> dict:
     """Live GIF/extra-output flags for the plan and ``options()``."""
+    from app.gif_compress import GIF_COMPRESS_MODES
+
     g = dict(getattr(dlg, "_gif_spec", {}))
     g["size"] = int(getattr(dlg, "_doc_size", 3000))  # canvas rules the still + GIF
     g["pingpong"] = bool(g.get("pingpong", False))
@@ -110,6 +162,15 @@ def gif_opts(dlg) -> dict:
         g["mp4_size"] = str(dlg.cmb_mp4_size.currentText())
     except Exception:  # noqa: BLE001
         g["mp4_size"] = "1080p"
+    try:
+        cur = str(dlg.cmb_gif_compress.currentText())
+    except Exception:  # noqa: BLE001
+        cur = "balanced"
+    g["gif_compress"] = cur if cur in GIF_COMPRESS_MODES else "balanced"
+    try:
+        g["gif_target_mb"] = max(1, min(100, int(dlg.spn_gif_target_mb.value())))
+    except Exception:  # noqa: BLE001
+        g["gif_target_mb"] = 10
     return g
 
 

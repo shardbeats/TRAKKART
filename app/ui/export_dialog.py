@@ -74,6 +74,8 @@ class ExportDialog(QDialog):
         gif_mode: str = "both",
         gif_fps: int = 8,
         gif_pingpong: bool = False,
+        gif_compress: str = "balanced",
+        gif_target_mb: int | None = 10,
         vector_cells: tuple[int, int] | None = None,
         preset=None,
         size: int = 3000,
@@ -141,7 +143,9 @@ class ExportDialog(QDialog):
         build_motion_section(self, col, sel, mp4=mp4, mp4_size=mp4_size,
                              webp=webp, apng=apng, gif_frames=gif_frames,
                              gif_mode=gif_mode, gif_fps=gif_fps,
-                             gif_pingpong=gif_pingpong)
+                             gif_pingpong=gif_pingpong,
+                             gif_compress=gif_compress,
+                             gif_target_mb=gif_target_mb)
         build_print_section(self, col, sep=sep, sep_trap=sep_trap, sp404=sp404)
         for chk in (self.chk_image, self.chk_thumb,
                     self.chk_vector, self.chk_anim, self.chk_webp, self.chk_apng, self.chk_tiff, self.chk_social, self.chk_sep, self.chk_trap, self.chk_meta,
