@@ -109,6 +109,8 @@ def export(win, quick: bool = False) -> None:
         init_gopts = _gif_opts_from_preset(preset)
         if prefs.out_dir and prefs_match:
             init_gopts["mp4_size"] = getattr(prefs, "mp4_size", "1080p")
+            init_gopts["gif_compress"] = getattr(prefs, "gif_compress", "balanced")
+            init_gopts["gif_target_mb"] = getattr(prefs, "gif_target_mb", 10)
             for key in ("mp4", "webp", "apng", "tiff", "social", "sep", "sep_trap", "sp404"):
                 init_gopts[key] = bool(getattr(prefs, key, False))
         if getattr(win, "_video_on", False):
@@ -161,6 +163,12 @@ def export(win, quick: bool = False) -> None:
         ))
         # Clip-only runs never touch still prefs (they belong to an image).
         if win.src is not None:
+            try:
+                _ctmb = gopts.get("gif_target_mb",
+                                  getattr(prefs, "gif_target_mb", 10))
+                _ctmb = None if _ctmb is None else int(_ctmb)
+            except (TypeError, ValueError):
+                _ctmb = 10
             save_prefs(ExportPrefs(
                 out_dir=str(out_dir), base=options.base,
                 image=options.selection.image,
@@ -178,6 +186,9 @@ def export(win, quick: bool = False) -> None:
                 gif_frames=int(gopts["frames"]), gif_mode=str(gopts["mode"]),
                 gif_fps=int(gopts["fps"]), gif_size=int(gopts["size"]),
                 gif_pingpong=bool(gopts["pingpong"]),
+                gif_compress=str(gopts.get("gif_compress",
+                                           getattr(prefs, "gif_compress", "balanced"))),
+                gif_target_mb=_ctmb,
                 mp4_size=str(gopts.get("mp4_size", "1080p")),
                 overwrite="rename",  # per-run choice is not persisted (quick is always safe)
                 size=options.size, format=options.format, quality=options.quality,

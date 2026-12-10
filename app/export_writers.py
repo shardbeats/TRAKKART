@@ -157,6 +157,9 @@ def export_with_options(
     vector_svg: str | None = None,
     gif_frames: list[Image.Image] | None = None,
     gif_fps: int = 8,
+    gif_compress: str = "balanced",
+    gif_target_mb: int | None = 10,
+    notify: list | None = None,
 ) -> tuple[dict[str, Path], list[str]]:
     """Exports per options. Returns (written paths, keys skipped by skip)."""
     out_dir = Path(out_dir)
@@ -171,7 +174,8 @@ def export_with_options(
         keys = list(names)
     if options.overwrite == "skip" and keys and all((out_dir / f).exists() for f in names.values()):
         return {}, keys  # nothing to do: everything exists
-    return _write_bundle(img, out_dir, base, keys, options, meta, vector_svg, gif_frames, gif_fps), []
+    return _write_bundle(img, out_dir, base, keys, options, meta, vector_svg, gif_frames, gif_fps,
+                         gif_compress, gif_target_mb, notify), []
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +226,19 @@ def _attach_vector(result: dict, info: dict, out_dir: Path, base: str,
 
 
 def _attach_anim(result: dict, info: dict, out_dir: Path, base: str,
-                 suffix: str, gif_frames: list, fps: int | None) -> None:
+                 suffix: str, gif_frames: list, fps: int | None,
+                 gif_compress: str = "balanced",
+                 gif_target_mb: int | None = 10,
+                 notify: list | None = None) -> None:
+    """Save the GIF bundle entry, then compress in place (R1 order).
+
+    `save_gif` writes the legacy bytes first; `compress_gif` runs only
+    when `gif_compress` is not `"off"` (legacy bytes stay identical).
+    `compress_gif` never raises (R4), and this wrapper is defensive too:
+    every path still ships a valid GIF. `notify` collects the step notes
+    (a throwaway list when None). `info["gif"]["bytes"]` is the final
+    on-disk size (post-compression).
+    """
     from app.gif import save_gif
 
     panim = out_dir / f"{base}{suffix}"
@@ -230,6 +246,14 @@ def _attach_anim(result: dict, info: dict, out_dir: Path, base: str,
         save_gif(gif_frames, panim)  # legacy: engine default
     else:
         save_gif(gif_frames, panim, fps=int(fps))
+    if str(gif_compress) != "off":
+        try:
+            from app.gif_compress import compress_gif
+
+            notes = notify if isinstance(notify, list) else []
+            compress_gif(panim, str(gif_compress), gif_target_mb, notes)
+        except Exception:  # noqa: BLE001 - R4: still ship the valid GIF
+            pass
     info["files"].append(panim.name)
     entry: dict = {"bytes": panim.stat().st_size, "frames": len(gif_frames)}
     if fps is not None:
@@ -282,6 +306,9 @@ def _write_bundle(
     vector_svg: str | None,
     gif_frames: list[Image.Image] | None,
     gif_fps: int = 8,
+    gif_compress: str = "balanced",
+    gif_target_mb: int | None = 10,
+    notify: list | None = None,
 ) -> dict[str, Path]:
     """Real writing of the set (every variant goes through here)."""
     main_w, main_h = _main_dims(meta, options.size)
@@ -321,7 +348,8 @@ def _write_bundle(
         _attach_vector(result, info, out_dir, base, SUFFIXES["vector"], vector_svg)
     if gif_frames and "anim" in keys:
         gif_frames = _fit_anim_to_doc(gif_frames, main_w, main_h)
-        _attach_anim(result, info, out_dir, base, SUFFIXES["anim"], gif_frames, gif_fps)
+        _attach_anim(result, info, out_dir, base, SUFFIXES["anim"], gif_frames, gif_fps,
+                     gif_compress, gif_target_mb, notify)
     if "metadata" in keys:
         _attach_meta(result, info, out_dir, base, SUFFIXES["metadata"])
     return result
@@ -346,6 +374,9 @@ def _write_legacy_bundle(
     meta: dict | None,
     vector_svg: str | None,
     gif_frames: list[Image.Image] | None,
+    gif_compress: str = "off",
+    gif_target_mb: int | None = None,
+    notify: list | None = None,
 ) -> dict[str, Path]:
     ratio = (meta or {}).get("ratio", "1:1")
     if ratio == CUSTOM_RATIO:
@@ -391,7 +422,8 @@ def _write_legacy_bundle(
     if vector_svg and "vector" in keys:
         _attach_vector(result, info, out_dir, base, _LEGACY_SUFFIXES["vector"], vector_svg)
     if gif_frames and "anim" in keys:
-        _attach_anim(result, info, out_dir, base, _LEGACY_SUFFIXES["anim"], gif_frames, None)
+        _attach_anim(result, info, out_dir, base, _LEGACY_SUFFIXES["anim"], gif_frames, None,
+                     gif_compress, gif_target_mb, notify)
     if "metadata" in keys:
         _attach_meta(result, info, out_dir, base, _LEGACY_SUFFIXES["metadata"])
     return result
@@ -404,6 +436,9 @@ def export_bundle(
     meta: dict | None = None,
     vector_svg: str | None = None,
     gif_frames: list[Image.Image] | None = None,
+    gif_compress: str = "off",
+    gif_target_mb: int | None = None,
+    notify: list | None = None,
 ) -> dict[str, Path]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -412,4 +447,7 @@ def export_bundle(
         keys.insert(3, "vector")
     if gif_frames:
         keys.insert(4 if "vector" in keys else 3, "anim")
-    return _write_legacy_bundle(img, out_dir, sanitize_base(base), keys, meta, vector_svg, gif_frames)
+    return _write_legacy_bundle(out_dir=out_dir, base=sanitize_base(base), keys=keys, meta=meta,
+                                img=img, vector_svg=vector_svg, gif_frames=gif_frames,
+                                gif_compress=gif_compress, gif_target_mb=gif_target_mb,
+                                notify=notify)

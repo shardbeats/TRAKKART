@@ -36,6 +36,12 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
         quality = max(0, min(10, int(clip.get("quality", 8))))
     except (TypeError, ValueError):
         quality = 8
+    gif_compress = str(clip.get("gif_compress", "balanced"))
+    try:
+        gif_target_mb = clip.get("gif_target_mb", 10)
+        gif_target_mb = None if gif_target_mb is None else int(gif_target_mb)
+    except (TypeError, ValueError):
+        gif_target_mb = 10
     names: list[str] = []
     full_mp4 = bool(clip.get("mp4") and clip.get("full"))
     short_span = len(span)
@@ -60,7 +66,7 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
                 continue
             try:
                 _cc.render_clip_export(win, kind, preset, span, fps, out, track,
-                                       res, quality)
+                                       res, quality, gif_compress, gif_target_mb)
             except Exception as e:  # noqa: BLE001
                 QMessageBox.warning(win, "TRAKKART", f"Clip export error ({kind}): {e}")
                 continue

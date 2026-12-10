@@ -12,6 +12,8 @@ def _gif_opts_from_prefs(prefs) -> dict:
             "fps": getattr(prefs, "gif_fps", 8),
             "size": getattr(prefs, "gif_size", 1200),
             "pingpong": getattr(prefs, "gif_pingpong", False),
+            "gif_compress": getattr(prefs, "gif_compress", "balanced"),
+            "gif_target_mb": getattr(prefs, "gif_target_mb", 10),
             "mp4_size": getattr(prefs, "mp4_size", "1080p"),
             "mp4": getattr(prefs, "mp4", False),
             "webp": getattr(prefs, "webp", False),
@@ -28,6 +30,8 @@ def _gif_opts_from_preset(preset) -> dict:
             "fps": int(getattr(preset, "gif_fps", 8)),
             "size": int(getattr(preset, "gif_size", 1200)),
             "pingpong": bool(getattr(preset, "gif_pingpong", False)),
+            "gif_compress": str(getattr(preset, "gif_compress", "balanced")),
+            "gif_target_mb": getattr(preset, "gif_target_mb", 10),
             "mp4_size": "1080p",
             "mp4": False, "webp": False, "apng": False, "tiff": False, "social": False,
             "sep": False, "sep_trap": False, "sp404": False}
@@ -62,6 +66,11 @@ def _run_kwargs(*, base, out_dir, selection, gif_opts, overwrite, size,
     """
     flags = _extra_flags(gif_opts)
     go = dict(gif_opts) if isinstance(gif_opts, dict) else gif_opts
+    go_get = go if isinstance(go, dict) else {}
+    try:
+        gif_target_mb = None if go_get.get("gif_target_mb") is None else int(go_get.get("gif_target_mb"))
+    except (TypeError, ValueError):
+        gif_target_mb = 10
     return {
         "base": base, "out_dir": out_dir, "selection": selection,
         "gif_opts": go, "overwrite": overwrite,
@@ -72,6 +81,8 @@ def _run_kwargs(*, base, out_dir, selection, gif_opts, overwrite, size,
         "dpi": int(dpi or 300), "icc": bool(icc),
         "sep": flags["sep"], "sep_trap": flags["sep_trap"],
         "sp404": flags["sp404"], "clip": clip,
+        "gif_compress": str(go_get.get("gif_compress", "balanced")),
+        "gif_target_mb": gif_target_mb,
     }
 
 

@@ -157,3 +157,41 @@ def test_corrupt_compress_pref_normalizes_to_balanced():
     from app.export_prefs import ExportPrefs, normalize_prefs
     p = normalize_prefs(ExportPrefs(gif_compress="turbo", gif_target_mb=9999))
     assert (p.gif_compress, p.gif_target_mb) == ("balanced", 100)
+
+
+def test_attach_anim_off_keeps_legacy_bytes(tmp_path):
+    from app.export_writers import _attach_anim
+    result, info = {}, {"files": []}
+    _attach_anim(result, info, tmp_path, "b", "_gif.gif",
+                 _dithered_frames(4, 48), 8,
+                 gif_compress="off", gif_target_mb=None, notify=[])
+    from app.gif import save_gif
+    ref = tmp_path / "ref.gif"
+    save_gif(_dithered_frames(4, 48), ref)
+    assert result["anim"].read_bytes() == ref.read_bytes()
+
+
+def test_attach_anim_missing_binary_still_ships_gif(tmp_path, monkeypatch):
+    import app.gif_compress as gc
+    from app.export_writers import _attach_anim
+    monkeypatch.setattr(gc, "gifsicle_exe", lambda explicit=None: None)
+    result, info, notes = {}, {"files": []}, []
+    _attach_anim(result, info, tmp_path, "b", "_gif.gif",
+                 _dithered_frames(4, 48), 8,
+                 gif_compress="social", gif_target_mb=10, notify=notes)
+    assert result["anim"].is_file() and notes != []
+
+
+def test_timeout_kill_falls_back_with_note(tmp_path, monkeypatch):
+    import subprocess
+    import app.gif_compress as gc
+    from app.export_writers import _attach_anim
+
+    def _hang(*a, **k):
+        raise subprocess.TimeoutExpired(cmd="gifsicle", timeout=1)
+    monkeypatch.setattr(gc, "run_gifsicle", _hang)
+    result, info, notes = {}, {"files": []}, []
+    _attach_anim(result, info, tmp_path, "b", "_gif.gif",
+                 _dithered_frames(4, 48), 8,
+                 gif_compress="balanced", gif_target_mb=None, notify=notes)
+    assert result["anim"].is_file() and notes != []

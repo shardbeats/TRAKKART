@@ -29,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Output directory (created).")
     ap.add_argument("--list-presets", action="store_true",
                     help="Print available preset names and exit.")
+    ap.add_argument("--gif-compress", default="balanced",
+                    help="GIF compression preset: off, balanced, social.")
+    ap.add_argument("--gif-target-mb", type=int, default=10,
+                    help="GIF target size in MB (best effort).")
     return ap
 
 
@@ -37,7 +41,9 @@ def _fail(msg: str) -> int:
     return 2
 
 
-def _single(src: Path, dst: Path, preset) -> dict:
+def _single(src: Path, dst: Path, preset,
+            gif_compress: str = "balanced",
+            gif_target_mb: int | None = 10) -> dict:
     """One file through the batch bundle path (safety guard included)."""
     from PIL import Image
 
@@ -64,7 +70,9 @@ def _single(src: Path, dst: Path, preset) -> dict:
         svg, frames = build_extras(img, preset)
         paths, _ = export_with_options(res, dst, opts, meta=preset.meta(),
                                        vector_svg=svg, gif_frames=frames,
-                                       gif_fps=int(getattr(preset, "gif_fps", 8)))
+                                       gif_fps=int(getattr(preset, "gif_fps", 8)),
+                                       gif_compress=str(gif_compress),
+                                       gif_target_mb=gif_target_mb)
         return {"file": src.name, "status": "ok",
                 "outputs": [str(p) for p in paths.values()]}
     except Exception as e:  # noqa: BLE001
@@ -121,7 +129,9 @@ def run_cli(argv: list[str] | None = None) -> int:
     elif src.is_file():
         if src.suffix.lower() not in EXTS:
             return _fail(f"not an image (need {'/'.join(EXTS)}): {src}")
-        results = [_single(src, dst, preset)]
+        results = [_single(src, dst, preset,
+                           gif_compress=str(args.gif_compress),
+                           gif_target_mb=args.gif_target_mb)]
     else:
         return _fail(f"--in not found: {src}")
     ok = sum(1 for r in results if r.get("status") == "ok")

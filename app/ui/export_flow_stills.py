@@ -43,7 +43,10 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
                      tiff: bool = False, social: bool = False,
                      dpi: int = 300, icc: bool = False,
                      sep: bool = False, sep_trap: bool = False,
-                     sp404: bool = False, clip: dict | None = None) -> None:
+                     sp404: bool = False,
+                     gif_compress: str = "balanced",
+                     gif_target_mb: int | None = 10,
+                     clip: dict | None = None) -> None:
     """Blocking export (tests + fallback): the pre-worker behavior, intact."""
     from dataclasses import replace
     from pathlib import Path
@@ -80,6 +83,7 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
             gif_frames=int(go.get("frames", 6)), gif_mode=mode_go,
             gif_fps=int(go.get("fps", 8)), gif_size=int(go.get("size", 1200)),
             gif_pingpong=bool(go.get("pingpong", False)),
+            gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
             size=int(size), format=str(format), quality=int(quality),
             mp4=bool(mp4),
             mp4_fps=int(go.get("fps", 8)),
@@ -149,7 +153,10 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                tiff: bool = False, social: bool = False,
                dpi: int = 300, icc: bool = False,
                sep: bool = False, sep_trap: bool = False,
-               sp404: bool = False, clip: dict | None = None,
+               sp404: bool = False,
+               gif_compress: str = "balanced",
+               gif_target_mb: int | None = 10,
+               clip: dict | None = None,
                _sync: bool = False) -> None:
     """Render full-res + bundle (+MP4/WebP/seps) per options. Stills always full-res;
     MP4 uses its own size (Canvas/1080p/720p) so 3000px docs don't ship GBs;
@@ -173,7 +180,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                          size=size, format=format, quality=quality, mp4=mp4,
                          mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
                          social=social, dpi=dpi, icc=icc, sep=sep,
-                         sep_trap=sep_trap, sp404=sp404, clip=clip)
+                         sep_trap=sep_trap, sp404=sp404,
+                         gif_compress=gif_compress, gif_target_mb=gif_target_mb,
+                         clip=clip)
         return
     running = getattr(win, "_export_worker", None)
     try:
@@ -228,6 +237,7 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         gif_frames=int(go.get("frames", 6)), gif_mode=mode_go,
         gif_fps=int(go.get("fps", 8)), gif_size=int(go.get("size", 1200)),
         gif_pingpong=bool(go.get("pingpong", False)),
+        gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
         size=int(size), format=str(format), quality=int(quality),
         mp4=bool(mp4), mp4_fps=int(go.get("fps", 8)),
         mp4_size=str(go.get("mp4_size", mp4_size)),

@@ -96,6 +96,8 @@ def export_full(
     gif_fps: int | None = None,
     gif_size: int | None = None,
     gif_pingpong: bool | None = None,
+    gif_compress: str = "balanced",
+    gif_target_mb: int | None = 10,
     size: int | None = None,
     format: str | None = None,
     quality: int | None = None,
@@ -120,6 +122,8 @@ def export_full(
     Returns (written paths, keys skipped). Without `selection` it equals
     the classic full bundle. size/format/quality/dpi override the preset
     (chosen by the dialog); None = preset value.
+    `gif_compress`/`gif_target_mb` (Task-4 prefs defaults) compress the
+    GIF in place after `save_gif`; `"off"` ships the legacy bytes.
     MP4 is written as an extra `{base}_vid.mp4` file outside the bundle
     (single-export; batch keeps the GIF route). Stills stay full-doc;
     MP4 renders at `mp4_size` (Canvas/1080p/720p, default 1080p) so a
@@ -283,6 +287,7 @@ def export_full(
     paths, skipped = export_with_options(
         res, out_dir, options, meta=preset.meta(),
         vector_svg=svg, gif_frames=frames if want_gif else None, gif_fps=fps,
+        gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
     )
     if list_skipped:
         skipped = [*list_skipped, *skipped]
