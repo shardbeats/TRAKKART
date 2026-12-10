@@ -65,11 +65,12 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
     notes: list[str] = []  # compression notes: dialog text + one status line
-    clip_names = _run_clip_exports(win, base, out_dir, clip, preset)
+    clip_names = _run_clip_exports(win, base, out_dir, clip, preset, notify=notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         # Clip-only export (no still open): still bundle skipped.
         if clip_names:
-            _ef.show_exported(win, Path(out_dir).resolve(), clip_names)
+            _ef.show_exported(win, Path(out_dir).resolve(), clip_names,
+                              notify=notes)
         else:
             QMessageBox.information(win, "TRAKKART", "Nothing selected to export.")
         return
@@ -207,11 +208,14 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         preset = replace(preset, vector_black=True)
     # Clip files render synchronously first (same pass as the dialog plan);
     # stills follow on the worker (or not at all when clip-only).
-    clip_names = _run_clip_exports(win, base, out_dir, clip, preset)
+    clip_notes: list[str] = []
+    clip_names = _run_clip_exports(win, base, out_dir, clip, preset,
+                                   notify=clip_notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         from pathlib import Path as _P
 
-        _ef.show_exported(win, _P(out_dir).resolve(), clip_names)
+        _ef.show_exported(win, _P(out_dir).resolve(), clip_names,
+                          notify=clip_notes)
         return
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
@@ -253,7 +257,7 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     worker.finished_ok.connect(
         lambda paths, skipped, _w=worker: on_export_done(
             win, paths, skipped, base, out_dir,
-            notify=list(getattr(_w, "notes", []) or [])))
+            notify=[*clip_notes, *list(getattr(_w, "notes", []) or [])]))
     worker.error.connect(lambda msg: on_export_error(win, msg))
     worker.progress.connect(
         lambda stage, done, total: _on_export_progress(win, stage, done, total))

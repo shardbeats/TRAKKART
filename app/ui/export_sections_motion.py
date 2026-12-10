@@ -72,7 +72,7 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
     if cur_compress not in GIF_COMPRESS_MODES:
         cur_compress = "balanced"
     dlg.cmb_gif_compress.setCurrentText(cur_compress)
-    dlg.cmb_gif_compress.setToolTip("GIF weight: off ships legacy bytes, balanced trims weight, social targets 1-100MB")
+    dlg.cmb_gif_compress.setToolTip("GIF weight: off ships legacy bytes, balanced lossy-trims weight, social targets 1-100MB")
     dlg.cmb_gif_compress.currentTextChanged.connect(lambda _t: _on_compress_changed(dlg))
     compress_row.addWidget(dlg.cmb_gif_compress, 1)
     compress_row.addWidget(QLabel("Target MB:"))

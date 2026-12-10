@@ -61,22 +61,25 @@ def _single(src: Path, dst: Path, preset,
         img = Image.open(src).convert("RGB")
         check_image(img)  # never OOM on a huge file: becomes an error
     except Exception as e:  # noqa: BLE001
-        return {"file": src.name, "status": "error", "error": str(e)}
+        return {"file": src.name, "status": "error", "error": str(e), "notes": []}
     if all(o.exists() and o.stat().st_mtime >= src.stat().st_mtime for o in outs):
         return {"file": src.name, "status": "skipped",
-                "outputs": [str(o) for o in outs]}
+                "outputs": [str(o) for o in outs], "notes": []}
     try:
         res = render_single_image(img, preset)
         svg, frames = build_extras(img, preset)
+        notes: list[str] = []
         paths, _ = export_with_options(res, dst, opts, meta=preset.meta(),
                                        vector_svg=svg, gif_frames=frames,
                                        gif_fps=int(getattr(preset, "gif_fps", 8)),
                                        gif_compress=str(gif_compress),
-                                       gif_target_mb=gif_target_mb)
+                                       gif_target_mb=gif_target_mb,
+                                       notify=notes)
         return {"file": src.name, "status": "ok",
-                "outputs": [str(p) for p in paths.values()]}
+                "outputs": [str(p) for p in paths.values()],
+                "notes": notes}
     except Exception as e:  # noqa: BLE001
-        return {"file": src.name, "status": "error", "error": str(e)}
+        return {"file": src.name, "status": "error", "error": str(e), "notes": []}
 
 
 def run_cli(argv: list[str] | None = None) -> int:
@@ -143,6 +146,8 @@ def run_cli(argv: list[str] | None = None) -> int:
     for r in results:
         if r.get("status") == "ok":
             print(f"ok {r['file']} -> {len(r.get('outputs', []))} file(s)")
+            for n in r.get("notes", []) or []:
+                print(f"note {r['file']}: {n}")
         elif r.get("status") == "skipped":
             print(f"skipped {r['file']} (outputs newer)")
     for name, err in errors:

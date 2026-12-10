@@ -122,12 +122,12 @@ links. Keep it in the ZIP/installer. The vendored source record lives in
    + `GIFSICLE-BUILD-INFO.txt` alongside the app.
    `build_portable.py` copies/bundles all of them.
 2. Keep the source links above alive and publish the written offer in the
-   release notes (FFmpeg GPLv3).
+   release notes (FFmpeg GPLv3 + gifsicle GPL-2.0).
 3. Keep the LGPLv3 relink right for Qt (dynamic DLLs) and make the Qt
    license text available; `pip show -f PySide6` on request.
 4. Do not remove copyright headers from bundled wheels/binaries.
 
-Last reviewed: dic-2026 (release v2.21.1: Python 3.14, PySide6 6.12, Pillow 10+,
+Last reviewed: dic-2026 (release v2.22.0: Python 3.14, PySide6 6.12, Pillow 10+,
 numpy 1.24+, numba 0.60+, imageio 2.31+, imageio-ffmpeg 0.4.9+.
 
 ## JetBrains Mono (OFL-1.1)

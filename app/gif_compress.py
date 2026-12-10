@@ -15,6 +15,8 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
+from app.anim.limits import GIF_MAX_SIDE
+
 GIFSICLE_VERSION = "1.97"
 GIF_COMPRESS_MODES = ("off", "balanced", "social")
 
@@ -162,11 +164,11 @@ PRESET_FLAGS: dict[str, list[str]] = {
 _SOCIAL_SMALL_FLAGS: list[str] = ["-O3", "--lossy=150", "--colors=64"]
 
 #: Final-rung downscale cap (px): inputs with a longer side than this are
-#: shrunk to fit before the last gifsicle pass. Matches GIF_MAX_SIDE so
-#: routine clips keep full resolution while oversized ones still fit a
-#: target; small inputs therefore never downscale (the rung just retries
-#: the harder flags at full resolution).
-_FINAL_RUNG_CAP_PX = 480.0
+#: shrunk to fit before the last gifsicle pass. Single source: GIF_MAX_SIDE
+#: (app.anim.limits), so routine clips keep full resolution while oversized
+#: ones still fit a target; small inputs therefore never downscale (the rung
+#: just retries the harder flags at full resolution).
+_FINAL_RUNG_CAP_PX = float(GIF_MAX_SIDE)
 
 #: Per-rung gifsicle timeout (s).
 _RUN_TIMEOUT_S = 120
@@ -362,7 +364,18 @@ def _fallback_ship(dest: Path, preset: str, orig_size: int, target_mb: int | Non
                    target_bytes: int | None, notify: list[str]) -> Path:
     """Pillow fallback route: recompress in place, then report size vs target."""
     frames, fps = _read_frames(dest)
-    fallback_compress(frames, dest, preset, fps)
+    # Pillow infers GIF from the suffix, so the staged copy must end in
+    # .gif; published onto dest only on success (same pattern as run_gifsicle).
+    tmp = _scratch_tmp(dest, ".gif")
+    try:
+        fallback_compress(frames, tmp, preset, fps)
+        os.replace(tmp, dest)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001 - best-effort cleanup
+            pass
+        raise
     notify.append(_FALLBACK_NOTE)
     try:
         new_size = dest.stat().st_size

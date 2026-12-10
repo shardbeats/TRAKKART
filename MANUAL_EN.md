@@ -232,7 +232,7 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   | `balanced` | one best-effort gifsicle pass (`-O3 --lossy=80`), no downscale |
   | `social` | ladder toward the target: full-resolution squeeze, a 64-color pass, then a final pass capped at 480px long side; first rung under target wins, otherwise the smallest ships with an honest note |
 
-  "Redes ≤10 MB" is the `social` preset with the default 10 MB target:
+  "Social ≤10 MB" is the `social` preset with the default 10 MB target:
   networks (WhatsApp, Instagram, X…) reject or recompress heavy GIFs, so
   the ladder squeezes until the file fits under 10 MB (or ships the
   smallest attempt and says so). The plan estimates with a per-preset

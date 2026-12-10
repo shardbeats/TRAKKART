@@ -132,6 +132,7 @@ def gifsicle_build_info() -> str:
     exe = ROOT / "third_party" / "gifsicle" / "gifsicle.exe"
     version = subprocess.check_output(
         [str(exe), "--version"], text=True, stderr=subprocess.STDOUT,
+        timeout=60,
     )
     digest = hashlib.sha256()
     with open(exe, "rb") as fh:

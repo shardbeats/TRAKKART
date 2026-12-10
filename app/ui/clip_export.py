@@ -140,7 +140,8 @@ def render_clip_export(win, kind: str, preset, span: list, fps: int,
                        out, track: str = "", res: str = "proxy",
                        quality: int = 8,
                        gif_compress: str = "balanced",
-                       gif_target_mb: int | None = 10):
+                       gif_target_mb: int | None = 10,
+                       notify: list | None = None):
     """Render one clip export (no dialogs; raises on error). Returns the path.
 
     `out` is the exact destination; callers own the naming policy
@@ -151,6 +152,7 @@ def render_clip_export(win, kind: str, preset, span: list, fps: int,
     The GIF branch saves via `save_gif` first, then compresses in place
     (same R1 order as the bundle writer); `"off"` ships legacy bytes.
     Defaults match the Task-4 prefs (`balanced`/`10`).
+    `notify` collects the GIF compression step notes (throwaway when None).
     """
     from pathlib import Path
 
@@ -175,7 +177,8 @@ def render_clip_export(win, kind: str, preset, span: list, fps: int,
             # R4: compress_gif never raises, but a slow box must never
             # lose the clip: the saved GIF above already ships valid.
             try:
-                compress_gif(out, str(gif_compress), gif_target_mb, [])
+                notes = notify if isinstance(notify, list) else []
+                compress_gif(out, str(gif_compress), gif_target_mb, notes)
             except Exception:  # noqa: BLE001
                 pass
         return out
@@ -279,9 +282,11 @@ def export_clip(win, kind: str, fps: int | None = None, track: str | None = None
         track = str(getattr(win, "_clip_audio", "") or "").strip()
     try:
         _cc._busy(win, True, f"Exporting clip ({kind})... {len(span)}f @{fps}fps")
+        notes: list[str] = []
         try:
             out = _cc._free_path(out_dir / _cc.clip_names(base)[kind])
-            _cc.render_clip_export(win, kind, preset, span, fps, out, track)
+            _cc.render_clip_export(win, kind, preset, span, fps, out, track,
+                                   notify=notes)
         finally:
             _cc._busy(win, False)
     except KeyError:
@@ -299,7 +304,9 @@ def export_clip(win, kind: str, fps: int | None = None, track: str | None = None
         QMessageBox.warning(win, "TRAKKART", f"Clip export error: {e}")
         return None
     try:
-        win._status(f"Clip {kind} exported: {out.name} ({len(span)}f @{fps}fps)")
+        clean = [str(n) for n in notes if str(n).strip()]
+        tail = f" ({' · '.join(clean)})" if clean else ""
+        win._status(f"Clip {kind} exported: {out.name} ({len(span)}f @{fps}fps){tail}")
     except Exception:  # noqa: BLE001
         pass
     return out
