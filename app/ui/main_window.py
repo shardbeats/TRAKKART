@@ -1315,6 +1315,8 @@ class MainWindow(QMainWindow):
                     dpi: int = 300, icc: bool = False,
                     sep: bool = False, sep_trap: bool = False,
                     sp404: bool = False, _sync: bool = False,
+                    gif_compress: str = "balanced",
+                    gif_target_mb: int | None = 10,
                     clip: dict | None = None) -> None:
         """Render full-res + bundle per options. Stills full-res, MP4 sized."""
         from app.ui import export_flow as _ef
@@ -1324,4 +1326,6 @@ class MainWindow(QMainWindow):
                        size=size, format=format, quality=quality, mp4=mp4,
                        mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
                        social=social, dpi=dpi, icc=icc, sep=sep,
-                       sep_trap=sep_trap, sp404=bool(sp404), _sync=_sync, clip=clip)
+                       sep_trap=sep_trap, sp404=bool(sp404), _sync=_sync,
+                       gif_compress=gif_compress, gif_target_mb=gif_target_mb,
+                       clip=clip)

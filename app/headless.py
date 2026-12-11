@@ -19,13 +19,21 @@ def seed_bundled() -> None:
     ensure_bundled_palettes(get_palettes_dir())
 
 
-def single_bundle(src, dst, preset) -> dict:
-    """One file through the batch bundle path (thin over `cli._single`)."""
+def single_bundle(src, dst, preset,
+                  gif_compress: str = "balanced",
+                  gif_target_mb: int | None = 10) -> dict:
+    """One file through the batch bundle path (thin over `cli._single`).
+
+    The MCP render keeps the current behavior through these defaults;
+    callers that decide otherwise pass explicit values (R3 canonical
+    keys: `"gif_compress"` str, `"gif_target_mb"` int).
+    """
     from pathlib import Path
 
     from app.cli import _single
 
-    return _single(Path(src), Path(dst), preset)
+    return _single(Path(src), Path(dst), preset,
+                   gif_compress=gif_compress, gif_target_mb=gif_target_mb)
 
 
 __all__ = ["seed_bundled", "single_bundle"]

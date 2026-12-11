@@ -29,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="Output directory (created).")
     ap.add_argument("--list-presets", action="store_true",
                     help="Print available preset names and exit.")
+    ap.add_argument("--gif-compress", default="balanced",
+                    help="GIF compression preset: off, balanced, social.")
+    ap.add_argument("--gif-target-mb", type=int, default=10,
+                    help="GIF target size in MB (best effort).")
     return ap
 
 
@@ -37,7 +41,9 @@ def _fail(msg: str) -> int:
     return 2
 
 
-def _single(src: Path, dst: Path, preset) -> dict:
+def _single(src: Path, dst: Path, preset,
+            gif_compress: str = "balanced",
+            gif_target_mb: int | None = 10) -> dict:
     """One file through the batch bundle path (safety guard included)."""
     from PIL import Image
 
@@ -55,20 +61,25 @@ def _single(src: Path, dst: Path, preset) -> dict:
         img = Image.open(src).convert("RGB")
         check_image(img)  # never OOM on a huge file: becomes an error
     except Exception as e:  # noqa: BLE001
-        return {"file": src.name, "status": "error", "error": str(e)}
+        return {"file": src.name, "status": "error", "error": str(e), "notes": []}
     if all(o.exists() and o.stat().st_mtime >= src.stat().st_mtime for o in outs):
         return {"file": src.name, "status": "skipped",
-                "outputs": [str(o) for o in outs]}
+                "outputs": [str(o) for o in outs], "notes": []}
     try:
         res = render_single_image(img, preset)
         svg, frames = build_extras(img, preset)
+        notes: list[str] = []
         paths, _ = export_with_options(res, dst, opts, meta=preset.meta(),
                                        vector_svg=svg, gif_frames=frames,
-                                       gif_fps=int(getattr(preset, "gif_fps", 8)))
+                                       gif_fps=int(getattr(preset, "gif_fps", 8)),
+                                       gif_compress=str(gif_compress),
+                                       gif_target_mb=gif_target_mb,
+                                       notify=notes)
         return {"file": src.name, "status": "ok",
-                "outputs": [str(p) for p in paths.values()]}
+                "outputs": [str(p) for p in paths.values()],
+                "notes": notes}
     except Exception as e:  # noqa: BLE001
-        return {"file": src.name, "status": "error", "error": str(e)}
+        return {"file": src.name, "status": "error", "error": str(e), "notes": []}
 
 
 def run_cli(argv: list[str] | None = None) -> int:
@@ -117,11 +128,15 @@ def run_cli(argv: list[str] | None = None) -> int:
     if src.is_dir():
         from app.batch import batch_process
 
-        results = batch_process(src, dst, preset, skip_existing=True, jobs=1)
+        results = batch_process(src, dst, preset, skip_existing=True, jobs=1,
+                                gif_compress=str(args.gif_compress),
+                                gif_target_mb=args.gif_target_mb)
     elif src.is_file():
         if src.suffix.lower() not in EXTS:
             return _fail(f"not an image (need {'/'.join(EXTS)}): {src}")
-        results = [_single(src, dst, preset)]
+        results = [_single(src, dst, preset,
+                           gif_compress=str(args.gif_compress),
+                           gif_target_mb=args.gif_target_mb)]
     else:
         return _fail(f"--in not found: {src}")
     ok = sum(1 for r in results if r.get("status") == "ok")
@@ -131,6 +146,8 @@ def run_cli(argv: list[str] | None = None) -> int:
     for r in results:
         if r.get("status") == "ok":
             print(f"ok {r['file']} -> {len(r.get('outputs', []))} file(s)")
+            for n in r.get("notes", []) or []:
+                print(f"note {r['file']}: {n}")
         elif r.get("status") == "skipped":
             print(f"skipped {r['file']} (outputs newer)")
     for name, err in errors:

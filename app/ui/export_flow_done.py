@@ -124,11 +124,32 @@ def skipped_note(skipped) -> str:
     return ", ".join(labels)
 
 
-def show_exported(win, out_dir, names: list[str], note: str = "") -> None:
+def _clean_notes(notify) -> list[str]:
+    """Non-blank compression notes (never None downstream)."""
+    try:
+        return [str(n) for n in (notify or []) if str(n).strip()]
+    except TypeError:
+        return []
+
+
+def status_tail(note: str, notify=None) -> str:
+    """One-line export status suffix: skipped keys + compression notes."""
+    bits = []
+    if note:
+        bits.append(f"skipped: {note}")
+    bits.extend(_clean_notes(notify))
+    return f" ({' · '.join(bits)})" if bits else ""
+
+
+def show_exported(win, out_dir, names: list[str], note: str = "",
+                  notify=None) -> None:
     """Exported dialog with a 'Show in folder' action (module-level for tests).
 
     `note` names the parts skipped (budget/exists) so the result is honest
-    without a second modal. Tests stub this like QMessageBox.information.
+    without a second modal. `notify` appends the compression step notes
+    (fallback/missed-target) to the same text: every skip/fallback/
+    missed-target surfaces here AND in one `win._status(...)` line at the
+    call site — never log-only. Tests stub this like QMessageBox.information.
     """
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
@@ -137,6 +158,8 @@ def show_exported(win, out_dir, names: list[str], note: str = "") -> None:
     text = "Exported:\n" + "\n".join(names)
     if note:
         text += f"\n\nSkipped: {note}"
+    for line in _clean_notes(notify):
+        text += f"\n{line}"
     msg = QMessageBox(QMessageBox.Icon.Information, "TRAKKART",
                       text,
                       QMessageBox.StandardButton.Close, win)
@@ -222,7 +245,8 @@ def _reset_export_progress(win) -> None:
         pass
 
 
-def on_export_done(win, paths: dict, skipped, base: str, out_dir) -> None:
+def on_export_done(win, paths: dict, skipped, base: str, out_dir,
+                   notify=None) -> None:
     """Export worker success slot (GUI thread): dialogs + status + cleanup."""
     from pathlib import Path
 
@@ -242,10 +266,10 @@ def on_export_done(win, paths: dict, skipped, base: str, out_dir) -> None:
         win._status(f"Export skipped (exists): {base}")
         return
     note = skipped_note(skipped)
+    notes = _clean_notes(notify)
     _ef.show_exported(win, Path(out_dir).resolve(),
-                      [p.name for p in paths.values()], note)
-    tail = f" (skipped: {note})" if note else ""
-    win._status(f"Exported to {Path(out_dir).resolve()}{tail}")
+                      [p.name for p in paths.values()], note, notify=notes)
+    win._status(f"Exported to {Path(out_dir).resolve()}{status_tail(note, notes)}")
 
 
 def on_export_error(win, msg: str) -> None:
@@ -259,6 +283,7 @@ def on_export_error(win, msg: str) -> None:
     win._report_error("Export error", msg)
 
 
-__all__ = ["resolve_collision", "show_exported", "estimate_vector_cells",
+__all__ = ["resolve_collision", "show_exported", "status_tail",
+           "estimate_vector_cells",
            "_morph_imgs", "morph_src_for_mode", "_snapshot_morph",
            "on_export_done", "on_export_error"]

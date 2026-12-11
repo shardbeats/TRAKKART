@@ -12,6 +12,7 @@ from __future__ import annotations
 from app.ui.export_flow_clip import _run_clip_exports
 from app.ui.export_flow_done import (
     _snapshot_morph, morph_src_for_mode, on_export_done, on_export_error,
+    status_tail,
 )
 
 
@@ -43,7 +44,10 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
                      tiff: bool = False, social: bool = False,
                      dpi: int = 300, icc: bool = False,
                      sep: bool = False, sep_trap: bool = False,
-                     sp404: bool = False, clip: dict | None = None) -> None:
+                     sp404: bool = False,
+                     gif_compress: str = "balanced",
+                     gif_target_mb: int | None = 10,
+                     clip: dict | None = None) -> None:
     """Blocking export (tests + fallback): the pre-worker behavior, intact."""
     from dataclasses import replace
     from pathlib import Path
@@ -60,11 +64,13 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
         preset = replace(preset, vector_black=True)
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
-    clip_names = _run_clip_exports(win, base, out_dir, clip, preset)
+    notes: list[str] = []  # compression notes: dialog text + one status line
+    clip_names = _run_clip_exports(win, base, out_dir, clip, preset, notify=notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         # Clip-only export (no still open): still bundle skipped.
         if clip_names:
-            _ef.show_exported(win, Path(out_dir).resolve(), clip_names)
+            _ef.show_exported(win, Path(out_dir).resolve(), clip_names,
+                              notify=notes)
         else:
             QMessageBox.information(win, "TRAKKART", "Nothing selected to export.")
         return
@@ -80,6 +86,7 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
             gif_frames=int(go.get("frames", 6)), gif_mode=mode_go,
             gif_fps=int(go.get("fps", 8)), gif_size=int(go.get("size", 1200)),
             gif_pingpong=bool(go.get("pingpong", False)),
+            gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
             size=int(size), format=str(format), quality=int(quality),
             mp4=bool(mp4),
             mp4_fps=int(go.get("fps", 8)),
@@ -94,6 +101,7 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
             sp404=bool(sp404),
             morph_src=morph_src_for_mode(win, mode_go),
             envelopes=env,
+            notify=notes,
         )
     except VideoBackendMissing as e:
         QMessageBox.warning(win, "TRAKKART", str(e))
@@ -107,9 +115,9 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
         return
     note = skipped_note(skipped)
     _ef.show_exported(win, Path(out_dir).resolve(),
-                      [p.name for p in paths.values()] + list(clip_names), note)
-    tail = f" (skipped: {note})" if note else ""
-    win._status(f"Exported to {Path(out_dir).resolve()}{tail}")
+                      [p.name for p in paths.values()] + list(clip_names), note,
+                      notify=notes)
+    win._status(f"Exported to {Path(out_dir).resolve()}{status_tail(note, notes)}")
 
 
 def _on_export_progress(win, stage: str, done: int, total: int) -> None:
@@ -149,7 +157,10 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                tiff: bool = False, social: bool = False,
                dpi: int = 300, icc: bool = False,
                sep: bool = False, sep_trap: bool = False,
-               sp404: bool = False, clip: dict | None = None,
+               sp404: bool = False,
+               gif_compress: str = "balanced",
+               gif_target_mb: int | None = 10,
+               clip: dict | None = None,
                _sync: bool = False) -> None:
     """Render full-res + bundle (+MP4/WebP/seps) per options. Stills always full-res;
     MP4 uses its own size (Canvas/1080p/720p) so 3000px docs don't ship GBs;
@@ -173,7 +184,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                          size=size, format=format, quality=quality, mp4=mp4,
                          mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
                          social=social, dpi=dpi, icc=icc, sep=sep,
-                         sep_trap=sep_trap, sp404=sp404, clip=clip)
+                         sep_trap=sep_trap, sp404=sp404,
+                         gif_compress=gif_compress, gif_target_mb=gif_target_mb,
+                         clip=clip)
         return
     running = getattr(win, "_export_worker", None)
     try:
@@ -195,11 +208,14 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         preset = replace(preset, vector_black=True)
     # Clip files render synchronously first (same pass as the dialog plan);
     # stills follow on the worker (or not at all when clip-only).
-    clip_names = _run_clip_exports(win, base, out_dir, clip, preset)
+    clip_notes: list[str] = []
+    clip_names = _run_clip_exports(win, base, out_dir, clip, preset,
+                                   notify=clip_notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         from pathlib import Path as _P
 
-        _ef.show_exported(win, _P(out_dir).resolve(), clip_names)
+        _ef.show_exported(win, _P(out_dir).resolve(), clip_names,
+                          notify=clip_notes)
         return
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
@@ -228,6 +244,7 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         gif_frames=int(go.get("frames", 6)), gif_mode=mode_go,
         gif_fps=int(go.get("fps", 8)), gif_size=int(go.get("size", 1200)),
         gif_pingpong=bool(go.get("pingpong", False)),
+        gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
         size=int(size), format=str(format), quality=int(quality),
         mp4=bool(mp4), mp4_fps=int(go.get("fps", 8)),
         mp4_size=str(go.get("mp4_size", mp4_size)),
@@ -238,7 +255,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         parent=win,
     )
     worker.finished_ok.connect(
-        lambda paths, skipped: on_export_done(win, paths, skipped, base, out_dir))
+        lambda paths, skipped, _w=worker: on_export_done(
+            win, paths, skipped, base, out_dir,
+            notify=[*clip_notes, *list(getattr(_w, "notes", []) or [])]))
     worker.error.connect(lambda msg: on_export_error(win, msg))
     worker.progress.connect(
         lambda stage, done, total: _on_export_progress(win, stage, done, total))

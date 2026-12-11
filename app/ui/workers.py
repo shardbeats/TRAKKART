@@ -88,6 +88,8 @@ class ExportWorker(WorkerBase):
                  gif_frames: int = 6, gif_mode: str = "both",
                  gif_fps: int = 8, gif_size: int = 1200,
                  gif_pingpong: bool = False,
+                 gif_compress: str = "balanced",
+                 gif_target_mb: int | None = 10,
                  size: int = 3000, format: str = "png", quality: int = 90,
                  mp4: bool = False, mp4_size: str = "1080p",
                  mp4_fps: int = 8,
@@ -113,6 +115,11 @@ class ExportWorker(WorkerBase):
         self.gif_fps = int(gif_fps)
         self.gif_size = int(gif_size)
         self.gif_pingpong = bool(gif_pingpong)
+        self.gif_compress = str(gif_compress)
+        try:
+            self.gif_target_mb = None if gif_target_mb is None else int(gif_target_mb)
+        except (TypeError, ValueError):
+            self.gif_target_mb = 10
         self.size = int(size)
         self.format = str(format)
         self.quality = int(quality)
@@ -130,6 +137,7 @@ class ExportWorker(WorkerBase):
         self.sp404 = bool(sp404)
         self.morph_src = morph_src
         self.envelopes = dict(envelopes or {})
+        self.notes: list[str] = []  # compression notes for the done dialog + status
 
     def work(self) -> None:
         from app.services.export_service import export_full
@@ -143,7 +151,9 @@ class ExportWorker(WorkerBase):
             selection=self.selection, overwrite=self.overwrite,
             gif_frames=self.gif_frames, gif_mode=self.gif_mode,
             gif_fps=self.gif_fps, gif_size=self.gif_size,
-            gif_pingpong=self.gif_pingpong, size=self.size,
+            gif_pingpong=self.gif_pingpong,
+            gif_compress=self.gif_compress, gif_target_mb=self.gif_target_mb,
+            size=self.size,
             format=self.format, quality=self.quality, mp4=self.mp4,
             mp4_fps=self.mp4_fps, mp4_size=self.mp4_size,
             webp=self.webp, tiff=self.tiff, social=self.social, dpi=self.dpi,
@@ -151,7 +161,7 @@ class ExportWorker(WorkerBase):
             apng=self.apng,
             sep=self.sep, sep_trap=self.sep_trap, morph_src=self.morph_src,
             sp404=self.sp404, envelopes=self.envelopes,
-            progress=_progress,
+            progress=_progress, notify=self.notes,
         )
         self.finished_ok.emit(dict(paths), list(skipped))
 

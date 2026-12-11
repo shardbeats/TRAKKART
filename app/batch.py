@@ -102,14 +102,20 @@ def _bg_warning(preset) -> str:
 
 
 def _render_one(args: tuple) -> dict:
-    """Top-level worker (multiprocess): (path_str, out_str, base, preset_dict)."""
+    """Top-level worker (multiprocess): (path_str, out_str, base, preset_dict[, compress, target]).
+
+    The trailing compression pair is optional (older in-flight tuples):
+    it defaults to the Task-4 prefs (`"balanced"`/`10`).
+    """
     import json as _json
 
     from app.exporter import export_with_options as _export_with_options
     from app.presets import Preset as _Preset
     from app.services.image_io import load_path as _load_path
 
-    path_str, out_str, base, preset_dict = args
+    path_str, out_str, base, preset_dict = args[:4]
+    gif_compress = args[4] if len(args) > 4 else "balanced"
+    gif_target_mb = args[5] if len(args) > 5 else 10
     try:
         p = _Preset.from_dict(_json.loads(preset_dict))
         img = _load_path(Path(path_str))
@@ -117,18 +123,24 @@ def _render_one(args: tuple) -> dict:
         svg, frames = build_extras(img, p)
         opts = options_from_preset(p)
         opts.base = base
+        notes: list[str] = []
         paths, _ = _export_with_options(res, out_str, opts, meta=p.meta(),
                                         vector_svg=svg, gif_frames=frames,
-                                        gif_fps=int(getattr(p, "gif_fps", 8)))
+                                        gif_fps=int(getattr(p, "gif_fps", 8)),
+                                        gif_compress=str(gif_compress),
+                                        gif_target_mb=gif_target_mb,
+                                        notify=notes)
         out = {"file": Path(path_str).name, "status": "ok",
                "outputs": [str(x) for x in paths.values()],
+               "notes": notes,
                "seeds": (p.meta().get("seeds", {}) or {})}
         warn = _bg_warning(p)
         if warn:
             out["warning"] = warn
         return out
     except Exception as e:  # noqa: BLE001
-        return {"file": Path(path_str).name, "status": "error", "error": str(e)}
+        return {"file": Path(path_str).name, "status": "error", "error": str(e),
+                "notes": []}
 
 
 def batch_process(
@@ -141,11 +153,15 @@ def batch_process(
     jobs: int = 1,
     cancel: list | None = None,
     seed_mode: str = "off",
+    gif_compress: str = "balanced",
+    gif_target_mb: int | None = 10,
 ) -> list[dict]:
     """Process every image in input_dir. jobs>1 uses multiprocessing.
     cancel=[True] stops between files (Cancel button).
     seed_mode: "off" (same seeds everywhere) | "increment" (seeds +i per
-    file, reproducible) | "randomize" (fresh seeds per file)."""
+    file, reproducible) | "randomize" (fresh seeds per file).
+    `gif_compress`/`gif_target_mb` (Task-4 prefs defaults, R3 keys) decide
+    the GIF surface per bundle; `"off"` ships legacy bytes."""
     import json as _json
     from concurrent.futures import ProcessPoolExecutor
 
@@ -155,6 +171,11 @@ def batch_process(
     if not src.is_dir():
         raise NotADirectoryError(f"input is not a folder: {src}")
     dst.mkdir(parents=True, exist_ok=True)
+    gif_compress = str(gif_compress)
+    try:
+        gif_target_mb = None if gif_target_mb is None else int(gif_target_mb)
+    except (TypeError, ValueError):
+        gif_target_mb = 10
 
     files = sorted(p for p in src.iterdir() if p.is_file() and p.suffix.lower() in EXTS)
     total = len(files)
@@ -194,12 +215,15 @@ def batch_process(
         if cancel and cancel[0]:
             break
         if skip_existing and all(o.exists() and o.stat().st_mtime >= f.stat().st_mtime for o in outs):
-            results.append({"file": f.name, "status": "skipped", "outputs": [str(o) for o in outs]})
+            results.append({"file": f.name, "status": "skipped", "outputs": [str(o) for o in outs],
+                            "notes": []})
             if progress_cb:
                 progress_cb(len(results), total, f.name)
             continue
         per = seeded_preset(preset, i, seed_mode)
-        pending.append((str(f), str(dst), base, _json.dumps(per.to_dict(), ensure_ascii=False)))
+        pending.append((str(f), str(dst), base,
+                        _json.dumps(per.to_dict(), ensure_ascii=False),
+                        gif_compress, gif_target_mb))
 
     if jobs and int(jobs) > 1 and pending:
         pool_ok = False
@@ -236,7 +260,7 @@ def batch_process(
             _sort_results(results, files)
             return results
 
-    for path_str, _, base, preset_json in pending:
+    for path_str, _, base, preset_json, file_compress, file_target in pending:
         if cancel and cancel[0]:
             break
         f = src / Path(path_str).name
@@ -252,18 +276,23 @@ def batch_process(
             svg, frames = build_extras(img, per)
             opts = options_from_preset(per)
             opts.base = base
+            notes: list[str] = []
             paths, _ = export_with_options(res, dst, opts, meta=per.meta(),
                                            vector_svg=svg, gif_frames=frames,
-                                           gif_fps=int(getattr(per, "gif_fps", 8)))
+                                           gif_fps=int(getattr(per, "gif_fps", 8)),
+                                           gif_compress=str(file_compress),
+                                           gif_target_mb=file_target,
+                                           notify=notes)
             row = {"file": f.name, "status": "ok",
-                   "outputs": [str(p) for p in paths.values()]}
+                   "outputs": [str(p) for p in paths.values()],
+                   "notes": notes}
             warn = _bg_warning(per)
             if warn:
                 row["warning"] = warn
             results.append(row)
             _log(base, results[-1], per.meta())
         except Exception as e:  # noqa: BLE001
-            results.append({"file": f.name, "status": "error", "error": str(e)})
+            results.append({"file": f.name, "status": "error", "error": str(e), "notes": []})
         if progress_cb:
             progress_cb(len(results), total, f.name)
     return results

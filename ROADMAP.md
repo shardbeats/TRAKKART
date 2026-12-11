@@ -1448,9 +1448,21 @@ evaluation only — nothing enters `requirements.txt` without a GO.
 
 ### L — large / external-only (owner-gated extras)
 
-- L1 gifsicle (GIF squeeze) — EXTERNAL ONLY, never bundled.
-  `-O2 --lossy=80` crushes the 29MB GIF warning class. GPL-2.0-only:
-  same arms-length pattern as ffmpeg (detect in PATH →
+- L1 gifsicle (GIF squeeze) — BUNDLED dic-2026 by owner decision (amends
+  the external-only rule below; the rejection history is kept verbatim).
+  `third_party/gifsicle/gifsicle.exe` (v1.97) ships in the portable ZIP +
+  Setup via `build_portable.py` (`--add-data` + copy next to the exe,
+  `GIFSICLE-BUILD-INFO.txt` written beside `FFMPEG-BUILD-INFO.txt`);
+  `licenses/GPL-2.0.txt` ships; `THIRD-PARTY-NOTICES.md` carries the
+  GPL-2.0 section (relink N/A — binary, not library); About names it as
+  GPL-2.0. `-O3 --lossy=80` crushes the 29MB GIF warning class.
+  GPL-2.0-only: same arms-length pattern as ffmpeg (separate subprocess,
+  never linked). +0MB pip deps. Pins:
+  `tests/test_gif_compress.py` (ladder, fallback, prefs, dialog, notices,
+  `test_compliance_files_present`).
+  Original rule (superseded, kept as history): EXTERNAL ONLY, never
+  bundled. `-O2 --lossy=80` crushes the 29MB GIF warning class.
+  GPL-2.0-only: same arms-length pattern as ffmpeg (detect in PATH →
   `subprocess`, user installs it). +0MB. Pins:
   `tests/test_gif_optimize.py` (missing-bin skip, estimate honesty).
   Bundling it would drag GPL notices like FFmpeg — rejected.

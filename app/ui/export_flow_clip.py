@@ -8,8 +8,11 @@ from __future__ import annotations
 
 
 def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
-                      preset) -> list[str]:
-    """Clip files for the Export window (sync, first-free names, never overwrite)."""
+                      preset, notify: list | None = None) -> list[str]:
+    """Clip files for the Export window (sync, first-free names, never overwrite).
+
+    `notify` collects the GIF compression step notes (throwaway when None).
+    """
     from pathlib import Path
 
     from PySide6.QtWidgets import QMessageBox
@@ -36,6 +39,12 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
         quality = max(0, min(10, int(clip.get("quality", 8))))
     except (TypeError, ValueError):
         quality = 8
+    gif_compress = str(clip.get("gif_compress", "balanced"))
+    try:
+        gif_target_mb = clip.get("gif_target_mb", 10)
+        gif_target_mb = None if gif_target_mb is None else int(gif_target_mb)
+    except (TypeError, ValueError):
+        gif_target_mb = 10
     names: list[str] = []
     full_mp4 = bool(clip.get("mp4") and clip.get("full"))
     short_span = len(span)
@@ -44,6 +53,7 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
     except Exception:  # noqa: BLE001
         label = ""
     _busy(win, True, f"Exporting clip... {label}")
+    notes = notify if isinstance(notify, list) else []
     try:
         for kind in ("gif", "zip", "mp4"):
             if not clip.get(kind):
@@ -60,7 +70,8 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
                 continue
             try:
                 _cc.render_clip_export(win, kind, preset, span, fps, out, track,
-                                       res, quality)
+                                       res, quality, gif_compress, gif_target_mb,
+                                       notify=notes)
             except Exception as e:  # noqa: BLE001
                 QMessageBox.warning(win, "TRAKKART", f"Clip export error ({kind}): {e}")
                 continue

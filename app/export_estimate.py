@@ -118,13 +118,18 @@ def _estimate_bytes(key: str, w: int, h: int, fmt: str, quality: int, extra: dic
 
         return estimate_bytes(cols, rows)
     if key == "anim":
+        from app.anim.plan import estimate_gif_compressed
+
+        # Binding ruling R2: .get() so the plan line works before/after the
+        # dialog wiring and for callers that never set the key (CLI/MCP).
+        preset = extra.get("gif_compress", "off")
         n = max(1, int(extra.get("gif_frames", 1)))
         t = extra.get("gif_trans", None)
         f = extra.get("gif_forms", None)
         if t is None or f is None:
-            return int(w * h * 0.5 * n)
+            return estimate_gif_compressed(n, w, h, 0, preset)
         # R8 hold-collapse aware: transitions full cost + 1 frame per form.
-        return int(w * h * 0.5 * max(0, int(t))) + int(w * h * 0.5 * max(0, int(f)))
+        return estimate_gif_compressed(int(t), w, h, int(f), preset)
     if key == "metadata":
         return 2048
     return 0

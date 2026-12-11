@@ -287,6 +287,7 @@ def refresh_plan(dlg) -> None:
                 extra={"vector_cells": dlg._vector_cells or (0, 0),
                        "gif_frames": int(go_d["frames"]),
                        "gif_size": int(go_d["size"]),
+                       "gif_compress": str(go_d.get("gif_compress", "off")),
                        "gif_trans": gif_trans, "gif_forms": gif_forms},
             )
     except ValueError:

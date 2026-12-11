@@ -1,0 +1,11 @@
+gifsicle vendored binary — build information
+============================================
+Version: 1.97
+Source URL: https://eternallybored.org/misc/gifsicle/releases/gifsicle-1.97-win64.zip
+Upstream: http://www.lcdf.org/gifsicle/ (Eddie Kohler)
+Windows port maintainer: Jernej Simoncic (site linked from upstream as "Windows ports")
+Archive: gifsicle-1.97-win64.zip (64-bit Windows, 250649 bytes)
+SHA-256 (gifsicle.exe): 061D368541F422F8169291F36145630590A36236BDD28D3EB184E34B0D0F423A
+Binary reports: "LCDF Gifsicle 1.97" (`gifsicle.exe --version`, verified 2026-12-10)
+License: GPL-2.0-only, separate process (never linked; invoked only as a subprocess, see doc/COPYING in the archive)
+Companion tool gifdiff.exe from the same archive is NOT vendored (only gifsicle.exe is needed).

@@ -207,6 +207,36 @@ def estimate_gif(n_trans: int, w: int, h: int, n_hold_forms: int = 0) -> int:
     return px * max(0, int(n_trans)) // 2 + px * max(0, int(n_hold_forms)) // 2
 
 
+#: Compressed-GIF plan ratios: fraction of `estimate_gif` kept per preset.
+#: Measured 2026-12-10 on repo fixtures (dithered + flat content, 64-480px,
+#: 2-12 transitions, 0-3 hold forms) through the vendored gifsicle 1.97:
+#: observed max 0.68 (balanced) / 0.68 (social) on tiny 64px clips where
+#: fixed GIF overhead dominates; typical 480px art is ~0.17. Both ratios
+#: sit above the observed max so the plan line stays an upper bound.
+_GIF_COMPRESSED_RATIO = {"balanced": 0.8, "social": 0.75}
+
+
+def estimate_gif_compressed(n_trans: int, w: int, h: int, n_hold_forms: int = 0,
+                            preset: str = "off") -> int:
+    """Weight estimate (bytes) for a compressed GIF: an upper bound, not a promise.
+
+    Scales `estimate_gif` by the per-preset ratio measured on repo fixtures
+    (dithered + flat art). `off` and unknown presets return `estimate_gif`
+    unchanged, so the plan line never moves for callers without a pref.
+    White-noise content is out of scope: palette-quantized noise carries
+    ~7 bits/px of entropy, above the 4 bits/px the base estimate assumes,
+    so no ratio <= 1 can bound it (calibration fixtures are art, not noise).
+    """
+    base = estimate_gif(n_trans, w, h, n_hold_forms)
+    try:
+        ratio = _GIF_COMPRESSED_RATIO.get(str(preset))
+    except Exception:  # noqa: BLE001 - unhashable/unreadable preset means off
+        ratio = None
+    if ratio is None:
+        return base
+    return int(base * ratio)
+
+
 def estimate_webp(n_trans: int, w: int, h: int, n_hold_forms: int = 0) -> int:
     """Rough weight estimate (bytes): ~1/3 of the GIF at equal quality."""
     return estimate_gif(n_trans, w, h, n_hold_forms) // 3
@@ -326,6 +356,6 @@ def estimate_clip_mp4(w: int, h: int, n: int, noise: float = 0.0,
 __all__ = ["_clamp_frames", "plan_dissolve", "leg_transitions",
            "Segment", "plan_segments", "segment_total",
            "solve_hold_for_length",
-           "_check_gif_budget", "estimate_gif", "estimate_webp",
+           "_check_gif_budget", "estimate_gif", "estimate_webp", "estimate_gif_compressed",
            "_even_down", "mp4_dims", "mp4_dims_exact",
            "estimate_mp4", "estimate_clip_mp4"]

@@ -228,6 +228,22 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   with the canvas, so Full/doc looks as dense as the smaller previews.
   The startup pre-compiles the numba kernels in the background (silent
   warmup): the first ED/hue preview does not freeze.
+- **Compresión GIF:** la sección Motion trae "GIF compression" (`off` /
+  `balanced` / `social`) más "Target MB" (1–100, default 10):
+
+  | Preset | Qué hace |
+  |---|---|
+  | `off` | deja los bytes legacy de Pillow intactos (ignora el objetivo) |
+  | `balanced` | una pasada best-effort de gifsicle (`-O3 --lossy=80`), sin reescalar |
+  | `social` | escalera hacia el objetivo: squeeze a resolución completa, pasada a 64 colores y pasada final con tope 480px de lado largo; gana la primera bajo objetivo, si no la más pequeña con aviso honesto |
+
+  "Redes ≤10 MB" es el preset `social` con el objetivo por defecto de
+  10 MB: las redes (WhatsApp, Instagram, X…) rechazan o recomprimen los
+  GIF pesados, así que la escalera aprieta hasta entrar bajo 10 MB (o
+  entrega el intento más pequeño y lo dice). El plan estima con una cota
+  superior por preset (nunca una promesa). Sin el binario gifsicle, el
+  export usa el fallback Pillow y lo anota en el diálogo y en la barra
+  de estado. CLI, lote y MCP comparten los mismos presets y objetivo.
 - **Stage cache (preview):** the pre-stack base is cached per content:
   touching only the end of the pile (grain, vignette, stack order)
   re-applies without re-dithering. Export always renders full.
