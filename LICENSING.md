@@ -19,6 +19,7 @@ b36653af0d14175b270d44424b99c5cd1830d5a6.
 ## Third-party components (unchanged)
 
 - Qt / PySide6: LGPLv3. FFmpeg bundled binary: GPLv3.
+  gifsicle bundled binary: GPL-2.0-only (separate process, never linked).
 - Pillow (HPND), numpy (BSD-3), numba/llvmlite (BSD-2),
   imageio / imageio-ffmpeg wrapper (BSD-2): see `THIRD-PARTY-NOTICES.md`.
 - Their licenses apply to their components regardless of TRAKKART's own license.

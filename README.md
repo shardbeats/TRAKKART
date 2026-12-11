@@ -26,7 +26,8 @@ nothing is uploaded, nothing is tracked.
 - **MOTION panel** — still-image preview with fit / zoom / pan + hold-to-compare,
   video preview (Draft 360p / Draft 720p / HD 1080p / Full doc, default Draft 360p con draft-first).
 - **Export bundle** — main image at canvas size + optional 1080p thumb,
-  vector SVG, animated GIF / WebP, MP4, `metadata.json`, ink separations,
+  vector SVG, animated GIF (off / balanced / social ≤10 MB presets) / WebP, MP4,
+  `metadata.json`, ink separations,
   SP-404MKII BMP (128×64 1-bit still for the Roland OLED).
 
 ![Dither controls](docs/screenshots/dither-panel.png)
@@ -40,7 +41,8 @@ neutral `out/` folder, no personal paths).
 ## Requirements
 
 - 64-bit Windows 10/11. No internet, no Python install.
-- The `.exe` ships everything: acceleration (numba) + MP4 (FFmpeg).
+- The `.exe` ships everything: acceleration (numba) + MP4 (FFmpeg)
+  + GIF compression (gifsicle).
 
 ## Download
 
@@ -94,6 +96,10 @@ offline-first tools for beatmakers. No accounts, no mandatory cloud.
   `licenses/LGPL-3.0.txt` (Qt) and a generated `FFMPEG-BUILD-INFO.txt`.
   Source offer in every release notes. Details in
   [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+- **Bundled gifsicle binary:** GPL-2.0-only — ships with
+  `licenses/GPL-2.0.txt` and a generated `GIFSICLE-BUILD-INFO.txt`.
+  Runs as a separate process only; source offer in every release notes.
+  Details in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 - **Brand:** `ShardBeats™`, `TRAKK™`, `TRAKKART™`, the icon and bundled
   preset/palette names are trademarks, not covered by the code license —
   see [`NOTICE.md`](NOTICE.md) and [`TRADEMARK.md`](TRADEMARK.md).

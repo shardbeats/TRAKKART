@@ -127,7 +127,7 @@ links. Keep it in the ZIP/installer. The vendored source record lives in
    license text available; `pip show -f PySide6` on request.
 4. Do not remove copyright headers from bundled wheels/binaries.
 
-Last reviewed: dic-2026 (release v2.22.0: Python 3.14, PySide6 6.12, Pillow 10+,
+Last reviewed: dic-2026 (unreleased v2.22.0: Python 3.14, PySide6 6.12, Pillow 10+,
 numpy 1.24+, numba 0.60+, imageio 2.31+, imageio-ffmpeg 0.4.9+.
 
 ## JetBrains Mono (OFL-1.1)
