@@ -7,4 +7,4 @@ numpy==2.5.4
 numba==0.68.0
 llvmlite==0.50.0
 imageio==2.38.1
-imageio-ffmpeg==0.6.0
+imageio-ffmpeg==0.8.2
