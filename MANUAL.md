@@ -47,6 +47,31 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 huge canvases use Still. "SP-404 OLED preview" shows the still as the
 128×64 1-bit device image (display-only; DITHER threshold tunes it).
 
+### Recetas de tinta líquida (sin tocar código)
+
+Cada splat hereda el color de la foto en su punto de origen — la tinta
+nunca introduce colores externos, solo oscurece y mezcla los tuyos.
+`Ink` = opacidad global (0 apaga todo, incluido el arrastre), `Density`
+= curva alfa (velos ↔ masas), `Deform` = cuánto arrastra el flujo a la
+foto (0 = solo pigmento). Todo con los sliders del panel LIQUID:
+
+- **Fluido transparente (solo mezcla):** `Ink` 0.05–0.15 + `Density`
+  baja + `Deform` 0.7–1.0. El pigmento casi no se ve, pero el remolino
+  mezcla los píxeles de la imagen entre sí. Ideal sobre retratos.
+- **Tinta fotográfica legible (el look por defecto):** `Ink` 0.3–0.6 +
+  `Density` 0.5 + `Deform` 0.5. Manchas de tu propia paleta que se
+  dejan leer.
+- **Tinta pesada / masas densas:** `Ink` 0.7–1.0 + `Density` 0.7–1.0 +
+  `Splats` 12–24. Para fondos oscuros y portadas agresivas.
+- **Velo de cristal:** `Ink` 0.1–0.25 + `Density` 0–0.2 + `Detail`
+  alto + `Scale` grande. Neblina fina que unifica la imagen.
+- **Filamentos / remolino fino:** `Swirl` 1.5–2.5 + `Vorticity` alto +
+  `Flow` moderado + `Spread` amplio. Zarcillos largos que sobreviven
+  al flujo.
+- **Varía con `Seed`:** mismo setup, otro Seed = otra composición.
+  Si algo se embarra, baja `Density` antes que `Ink` — mantiene el
+  movimiento con menos mancha.
+
 ## Datamosh, segments and export hygiene (v1.7)
 
 - **Datamosh:** 10 flavors share one control row. Seven are classic pixel

@@ -47,6 +47,30 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 huge canvases use Still. "SP-404 OLED preview" shows the still as the
 128×64 1-bit device image (display-only; DITHER threshold tunes it).
 
+### Liquid ink recipes (no code changes)
+
+Each splat inherits the photo's color at its origin — ink never
+introduces outside colors, it only darkens and blends your own.
+`Ink` = global opacity (0 switches everything off, drag included),
+`Density` = alpha curve (veils ↔ masses), `Deform` = how much the flow
+drags the photo (0 = pigment only). All with the LIQUID panel sliders:
+
+- **Clear fluid (mixing only):** `Ink` 0.05–0.15 + low `Density` +
+  `Deform` 0.7–1.0. Barely visible pigment, but the swirl blends the
+  image's own pixels together. Great over portraits.
+- **Readable photo ink (the default look):** `Ink` 0.3–0.6 +
+  `Density` 0.5 + `Deform` 0.5. Blotches in your own palette that stay
+  legible.
+- **Heavy ink / dense masses:** `Ink` 0.7–1.0 + `Density` 0.7–1.0 +
+  `Splats` 12–24. For dark backgrounds and aggressive covers.
+- **Glass veil:** `Ink` 0.1–0.25 + `Density` 0–0.2 + high `Detail` +
+  large `Scale`. A fine haze that unifies the image.
+- **Filaments / fine swirl:** `Swirl` 1.5–2.5 + high `Vorticity` +
+  moderate `Flow` + wide `Spread`. Long tendrils that survive the flow.
+- **Vary with `Seed`:** same setup, another Seed = another
+  composition. If things get muddy, lower `Density` before `Ink` — it
+  keeps the motion with less stain.
+
 ## Datamosh, segments and export hygiene (v1.7)
 
 - **Datamosh:** 10 flavors share one control row. Seven are classic pixel
