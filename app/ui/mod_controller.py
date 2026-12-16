@@ -17,7 +17,7 @@ MOD_TARGET_WIDGETS = {
     "contrast": "sld_con", "saturation": "sld_sat",
     "midtones": "sld_mid", "highlights": "sld_high",
     "pre_blur": "sld_blur", "pre_hue": "sld_hue",
-    "pre_smooth": "sld_smooth", "glow_radius": "spn_glowrad",
+    "pre_smooth": "sld_smooth", "glow_radius": "sld_glowrad",
     "glow_intensity": "sld_glow", "grain": "sld_grain",
     "grain_shadows": "sld_grain_shadows", "detail": "sld_detail",
     "vignette": "sld_vig", "color_blend": "sld_color_blend",

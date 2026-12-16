@@ -146,14 +146,14 @@ def _scan_set(win, v):
 
 
 def _glow_radius_get(win):
-    # Radius 0 when glow is off (spin keeps its last value).
+    # Radius 0 when glow is off (slider keeps its last value).
     if win.sld_glow.value() <= 0:
         return 0.0
-    return float(win.spn_glowrad.value())
+    return float(win.sld_glowrad.value())
 
 
 def _glow_radius_set(win, v):
-    win.spn_glowrad.setValue(int(float(v)))
+    win.sld_glowrad.setValue(int(float(v)))
 
 
 def anim_combo_int(cmb, default: int, lo: int, hi: int) -> int:

@@ -285,18 +285,18 @@ def test_fx_pack_roundtrip(window, isolated_presets, monkeypatch):
     window.sld_duo_mid.setValue(60)
     window.spn_poster.setValue(1)  # invalid -> 2 in current_params
     window.sld_glow.setValue(40)  # no radius without intensity
-    window.spn_glowrad.setValue(12)
+    window.sld_glowrad.setValue(12)
     window.sld_split.setValue(30)
     window.sld_fade.setValue(10)
-    window.spn_glowthr.setValue(200)
+    window.sld_glowthr.setValue(200)
     window.spn_halftone.setValue(2)  # invalid -> 3
     window.cmb_halftone.setCurrentText("lines")
     window.sld_dust.setValue(20)
-    window.spn_border.setValue(8)
+    window.sld_border.setValue(8)
     window.set_border_color("#ff0000")
     window.spn_letterbox.setValue(10)
     window.sld_pixelsort.setValue(100)
-    window.spn_wave.setValue(5)
+    window.sld_wave.setValue(5)
     window.sld_mosh.setValue(25)
     window.spn_grille.setValue(1)  # invalid -> 2
     window.set_border_color("nope")  # invalid: kept
@@ -317,7 +317,7 @@ def test_fx_pack_roundtrip(window, isolated_presets, monkeypatch):
     window._apply_preset("WithFX2")
     assert window.sld_split.value() == 30
     assert window.spn_poster.value() == 2
-    assert window.spn_wave.value() == 5
+    assert window.sld_wave.value() == 5
     assert window.duotone_light == "#AABBCC"
     assert window.lbl_duo.text() != "(off)"
 
