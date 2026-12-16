@@ -37,7 +37,7 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 | DITHER | preset, method (incl. `ostromoukhov` variable-coefficient ED for clean midtones + `dizzy` IGN blue-noise-like threshold; `ign` is raw IGN (diagonal structure, not true blue-noise — that is `bluenoise`)), serpentine (ED scan alternates per row, less streaks), linear light (ED/ordered/hilbert dither in linear light via exact sRGB EOTF, truer midtones; OFF = classic look, byte-identical), rosette + LPI (CMYK print: screen assignment + ruling at export DPI), pixel, motif, ascii (charset, columns 20-300, gamma, color mono/source/palette, ink/bg, invert, dither; pixel_size ignored), riso (multi-ink overprint with misregistered screens; needs ≥2 inks, else BW fallback), warp_lines (horizontal lines bent by local tone; amp 0-2, pitch follows pixel) |
 | COLOR | adjustments, duotone/brand, custom strip, palette library, daltonism preview (View menu), WCAG contrast hints, Lospec offline import |
 | FX | pre/grade/texture/glitch + reorderable effect stack (incl. multi-stop gradient map) |
-| DATAMOSH | 10 mosh flavors (incl. codec-style bleed/hold/tear) + amount + size + seed |
+| DATAMOSH | 13 mosh flavors (incl. codec-style bleed/hold/tear + vsort/drip/prism) + amount + size + seed |
 | MORPH | particle chain (Add/Remove/Up/Down) + per-leg Repeat ×1-8 + "Loop (last → first)" for a seamless loop. Dissolve controls: Field, Stagger, Ease, Dots, Travel, Path, Match (smooth/hilbert/radial/morton), Dots shape (square/round), Tint (fades as dots disperse), Trail, Amount, Speed, Wind, Seed, Hold, Shade |
 | LIQUID | pre-dither liquid deformation (0 = off each, goo -> caustic -> warp: warp deforms last so its geometry stays on top): Warp (domain-warp px + Scale 0.5-8× + Seed + Rise 0-1 calm two-speed lava (slow rising flow + twisting detail, tileable anti-tearing, 8% edge fade; Rise=0 intact) + Drift/Twist 0-1 (rise force / tangle, tamed per image) + Full-random opt-in (fresh detail per frame, stable slow flow; still = peak, loop joints rest at 0) + Goo (metaball lift 0-1 + Blobs 1-24 + Merge threshold + Seed + Full-random opt-in) + Caustic (water filaments 0-1 + Scale + Seed + Full-random opt-in; multiplicative so blacks stay black) + Method Water (legacy chain; Water+Oil/Motor recipes parked 2026-11-30, no selector — see parked note) + Motion timeline (Flow Sine/Linear/Ping-pong, Speed 1-4× integer = burst count, Hold 0-3s MORPH-style: 0 = OFF (continuous liquid, no joints); >0 clean-image pauses at each joint to appreciate the original; still = peak, loop-perfect) |
 | MOTION | one line, one source: Animate still (procedural) XOR Clip footage (imported, dithered) + Details (FPS/Length/proxy/modulation matrix) + ⚠ Rebuild when the preview is stale + photosensitivity note under Mode when phase/hue/both/mix run at ≥30fps (informs only, never limits) + Length 0.5–60s (GIF list ≤900f, MP4 streams; FPS never lowered) |
@@ -73,7 +73,7 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
 
 ## Datamosh, segments and export hygiene (v1.7)
 
-- **Datamosh:** 10 flavors share one control row. Seven are classic pixel
+- **Datamosh:** 13 flavors share one control row. Seven are classic pixel
   damage (`blocks`, `smear`, `ghost`, `rows`, `chroma`, `crush`,
   `speckle`); three are codec-flavored: `bleed` (directional echo),
   `hold` (frozen P-frame bands) and `tear` (macroblock band rolls).
@@ -81,6 +81,16 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
   same result, so exports replay); Size scales the feature. They animate
   in video modes and stack in FX STACK like the classic ones, and old presets
   keep rendering identically.
+  Three new modes (Pixel Sort now lives on the DATAMOSH page, same
+  controls and preset keys, byte-identical render):
+  `vsort` (vertical pixel-sort: sorts columns instead of rows, long
+  vertical streaks), `drip` (coherent vertical drag, columns drip
+  downward) and `prism` (few big displaced blocks with R/B split in
+  opposite directions + saturation gain).
+  **Reference look:** TWO sequential renders — pass 1 with `vsort`,
+  pass 2 with `prism` over the result (never `vsort` → `prism` in one
+  pass: a single mosh mode per render). Single-pass alternative:
+  `pixelsort` (FX-stack slot) + one mosh mode such as `prism`.
 - **Repeat per leg (MORPH):** each playlist row has a Repeat ×1-8 spin.
   Replaying a leg does not re-pick images; Length and the loop readout
   count repeats. Repeat is session-only (like Crop X/Y/Zoom): saving a

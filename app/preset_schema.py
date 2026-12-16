@@ -185,7 +185,7 @@ FIELDS: tuple[_Field, ...] = (
     _Field("mosh", "float", ("range", 0.0, 100.0)),
     _Field("mosh_mode", "str", ("oneof", (
         "blocks", "smear", "ghost", "rows", "chroma", "crush", "speckle",
-        "bleed", "hold", "tear"))),
+        "bleed", "hold", "tear", "vsort", "drip", "prism"))),
     _Field("mosh_seed", "int", ("range", 0, 999999)),
     _Field("mosh_size", "int", ("range", 10, 200)),
     _Field("grille", "int", ("oneof", (0, 2, 3))),
