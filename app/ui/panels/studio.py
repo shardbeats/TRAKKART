@@ -154,8 +154,7 @@ def build_mosh_section(win, g: QVBoxLayout) -> None:
              "Re-roll the damage pattern",
              lambda: roll_seed(win, "spn_mosh_seed", "Datamosh"))
     hlab(g, "Pixel Sort:")
-    win.spn_pixelsort = spin_row(g, "Sort:", 0, 255, 0, "Pixel sort threshold 0=off")
-    win.spn_pixelsort.valueChanged.connect(lambda _: win._schedule_refresh())
+    win.sld_pixelsort, _ = labeled_slider(win, g, "Sort:", 0, 255, 0, "Pixel sort threshold 0=off")
     seed_row(g, win, "spn_pixelsort_seed", "btn_pixelsort_dice", "Sort seed:", 0x9150,
              "Pixel-sort pattern 0-999999 (same seed = same streaks)",
              "Re-roll the pixel-sort pattern",

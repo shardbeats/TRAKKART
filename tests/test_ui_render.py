@@ -295,7 +295,7 @@ def test_fx_pack_roundtrip(window, isolated_presets, monkeypatch):
     window.spn_border.setValue(8)
     window.set_border_color("#ff0000")
     window.spn_letterbox.setValue(10)
-    window.spn_pixelsort.setValue(100)
+    window.sld_pixelsort.setValue(100)
     window.spn_wave.setValue(5)
     window.sld_mosh.setValue(25)
     window.spn_grille.setValue(1)  # invalid -> 2

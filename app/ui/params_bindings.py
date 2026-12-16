@@ -390,7 +390,7 @@ BINDINGS: tuple = (
     ("glitch_chroma",) + _slider("sld_chroma"),
     ("glitch_slice_bands",) + _spin("spn_slice"),
     ("glitch_slice_seed",) + _spin("spn_slice_seed"),
-    ("pixelsort",) + _spin("spn_pixelsort"),
+    ("pixelsort",) + _slider("sld_pixelsort"),
     ("pixelsort_seed",) + _spin("spn_pixelsort_seed"),
     ("wave",) + _spin("spn_wave"),
     ("wave_seed",) + _spin("spn_wave_seed"),
