@@ -62,6 +62,14 @@ def test_pixelsort_identity_and_sorts():
     assert _flat_glitch(pixel_sort(_img_glitch(), threshold=128)) == _flat_glitch(out)
 
 
+def test_pixelsort_move_byte_identical():
+    from app.glitch import pixel_sort as legacy
+    from app.mosh import pixel_sort as moved
+    out_moved = moved(_img_glitch(), threshold=200)
+    assert _flat_glitch(out_moved) == _flat_glitch(legacy(_img_glitch(), threshold=200))
+    assert _flat_glitch(moved(_img_glitch(), threshold=200, seed=7)) != _flat_glitch(moved(_img_glitch(), threshold=200))
+
+
 def test_wave_identity_and_moves():
     assert _flat_glitch(wave(_img_glitch())) == _flat_glitch(_img_glitch())
     assert wave(_img_glitch(), amplitude=99).size == (32, 32)  # clamp a 30

@@ -308,4 +308,45 @@ def apply_mosh(img: Image.Image, mode: str = "blocks",
     return fn(img, amount=amount, seed=int(base) + int(seed), size=int(size))
 
 
-__all__ = ["MOSH_MODES", "apply_mosh"] + [f"mosh_{m}" for m in MOSH_MODES]
+def pixel_sort(img: Image.Image, threshold: int = 0, seed: int = 0x9150) -> Image.Image:
+    """Sorts the bright runs of each row from dark to light.
+
+    threshold 0 = off. Only reorders pixels brighter than threshold,
+    so the dither look stretches into streaks (cheap trendy effect:
+    O(rows · width log width)).
+    """
+    t = int(threshold)
+    if t <= 0:
+        return img
+    arr = np.array(img.convert("RGB"))
+    h, w = arr.shape[:2]
+    lum = (0.299 * arr[..., 0].astype(np.float32) + 0.587 * arr[..., 1].astype(np.float32)
+           + 0.114 * arr[..., 2].astype(np.float32))
+    out = arr.copy()
+    rng = np.random.default_rng(int(seed))
+    for y in range(h):
+        row_lum = lum[y]
+        mask = row_lum > t
+        if not mask.any() or mask.all():
+            # All or nothing bright: sorting everything avoids a dull edge case.
+            idx = np.argsort(row_lum, kind="stable")
+            out[y] = arr[y][idx]
+            continue
+        x = 0
+        while x < w:
+            if not mask[x]:
+                x += 1
+                continue
+            x0 = x
+            while x < w and mask[x]:
+                x += 1
+            seg = np.arange(x0, x)
+            order = np.argsort(row_lum[seg], kind="stable")
+            # Deterministic but non-monotonic tie-break: shifts the run.
+            shift = int(rng.integers(0, max(1, len(seg))))
+            order = np.roll(order, shift)
+            out[y][seg] = arr[y][seg[order]]
+    return Image.fromarray(out)
+
+
+__all__ = ["MOSH_MODES", "apply_mosh", "pixel_sort"] + [f"mosh_{m}" for m in MOSH_MODES]
