@@ -203,18 +203,12 @@ def build_glitch_section(win, g: QVBoxLayout) -> None:
     win.sld_chroma, _ = labeled_slider(win, g, "Chroma:", 0, 20, 0, "Chromatic aberration 0-20px")
     win.spn_slice = spin_row(g, "Slices:", 0, 16, 0, "Slice bands 0=off (valid: 0,2,3,4,6,8,12,16)")
     win.spn_slice.valueChanged.connect(lambda _: win._schedule_refresh())
-    win.spn_pixelsort = spin_row(g, "Sort:", 0, 255, 0, "Pixel sort threshold 0=off")
-    win.spn_pixelsort.valueChanged.connect(lambda _: win._schedule_refresh())
     win.spn_wave = spin_row(g, "Wave:", 0, 30, 0, "Sine displacement 0-30px, 0=off")
     win.spn_wave.valueChanged.connect(lambda _: win._schedule_refresh())
     seed_row(g, win, "spn_slice_seed", "btn_slice_dice", "Slice seed:", 0x6A17,
              "Slice offsets 0-999999 (same seed = same cuts)",
              "Re-roll the slice offsets",
              lambda: roll_seed(win, "spn_slice_seed", "Slice"))
-    seed_row(g, win, "spn_pixelsort_seed", "btn_pixelsort_dice", "Sort seed:", 0x9150,
-             "Pixel-sort pattern 0-999999 (same seed = same streaks)",
-             "Re-roll the pixel-sort pattern",
-             lambda: roll_seed(win, "spn_pixelsort_seed", "Sort"))
     seed_row(g, win, "spn_wave_seed", "btn_wave_dice", "Wave seed:", 0x9A9E,
              "Wave phase 0-999999 (same seed = same wobble)",
              "Re-roll the wave phase",
