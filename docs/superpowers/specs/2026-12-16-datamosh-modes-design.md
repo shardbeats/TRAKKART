@@ -77,3 +77,28 @@ damage lives in one place.
 - Test file placement (`test_transitions.py` mosh section is the
   natural home).
 - Commit splitting (one commit for the move, one per mode, is the norm).
+
+## Builder-check resolutions (controller calls, 2026-12-16)
+
+Reviewer (subagent) raised 6 questions; all settled here, no owner
+round needed:
+
+1. **Render order / JSON:** unchanged. The FX-stack slot `pixelsort`
+   keeps its position in `DEFAULT_FX_ORDER` and its preset JSON
+   nesting; only the widgets move page. UI location != render order.
+2. **Byte-identity gate:** full fast suite green +
+   `tests/reference_hashes.json` untouched. The suite already renders
+   `pixelsort` values (`test_gaps.py`, `test_fx.py` stack tests), so no
+   extra regression renders are planned.
+3. **Widgets for new modes:** reuse only — existing Amount/Size/Seed
+   widgets, no new controls, no schema additions beyond the mode
+   oneof. Same contract as the 10 existing modes.
+4. **Threshold wiring:** `spn_pixelsort` drives legacy `pixel_sort`
+   only; `vsort` uses its internal 128. No shared wiring.
+5. **Recipe fix (doc bug):** `vsort -> prism` can NOT be one pass
+   (single-mode-per-render stands). Reference recipe = two sequential
+   renders, or single pass `pixelsort` (stack slot) + one mosh mode.
+   Docs will say exactly that.
+6. **No migration, no dual-write, no GRADE placeholder.** Preset keys
+   are data; same widget names load/save automatically. GRADE section
+   is removed cleanly.
