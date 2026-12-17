@@ -42,10 +42,10 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 **Files:** Modify `tools/bench.py`; Create `docs/perf/BASELINE.md` (números, no gate); Test: `tests/test_bench_smoke.py` (el harness corre en mini).
 
 **Tasks:**
-- [ ] Extender `tools/bench.py`: renders completos con presets reales (B&W ED, color ED, ordered, liquid ink, DATAMOSH, stack solo-FX) a 640/1080/3000px, con tiempos por etapa donde la API lo permita (`render_base` vs `apply_stack` en `app/pipeline.py:566,650`).
-- [ ] Medir arranque en frío: fuente (`import main` ya lazy, 0.04s medido) y exe frozen tras el rebuild de F1a.
-- [ ] Baseline de CI: `--durations=25` en job nightly (solo artefacto/logs, sin tocar el job fast todavía).
-- [ ] Escribir `docs/perf/BASELINE.md` con los números y decidir con ellos: ¿F1c (paneles perezosos) sí/no? ¿F6 AllSIMD sí/no?
+- [x] Extender `tools/bench.py`: renders completos con presets reales (B&W ED, color ED, ordered, liquid ink, DATAMOSH, stack solo-FX) a 640/1080/3000px, con tiempos por etapa donde la API lo permita (`render_base` vs `apply_stack` en `app/pipeline.py:566,650`).
+- [x] Medir arranque en frío: fuente (`import main` ya lazy, 0.04s medido) y exe frozen tras el rebuild de F1a.
+- [x] Baseline de CI: `--durations=25` en job nightly (solo artefacto/logs, sin tocar el job fast todavía).
+- [x] Escribir `docs/perf/BASELINE.md` con los números y decidir con ellos: ¿F1c (paneles perezosos) sí/no? ¿F6 AllSIMD sí/no? → F1c y F6: NO-GO con datos (ver BASELINE).
 
 **Gate:** harness corre en verde local; `test_bench_smoke` en la puerta rápida; hashes intactos.
 
@@ -53,9 +53,9 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 **Files:** Modify `build_portable.py` (exclusiones PyInstaller); Modify UI de export (aviso/progreso sin numba); Test: `tests/test_dependency_lock.py` + smoke de arranque frozen.
 
-- [ ] **F1a Bundle actual:** rebuild con el lock unificado; medir `_internal` real (el `dist/` actual es pre-lock: trae `av.libs`/numpy 2.5.4 muertos). Excluir `opengl32sw.dll` (~20MB) solo tras verificar que `app/gpu.py` cae a CPU sin GL software.
-- [ ] **F1b Sin numba, sin susto:** si `has_numba()` es False al exportar ED color, aviso + progreso cancelable visible (el coste numpy está medido: ~45s a 3000px, ROADMAP §5).
-- [ ] **F1c Arranque:** SOLO si F0 supera el umbral acordado: construcción perezosa de paneles en `window_assembly` (al abrir el acordeón). Si F0 dice que no duele, se cierra sin tocar.
+- [x] **F1a Bundle actual:** rebuild con el lock unificado; medir `_internal` real (el `dist/` actual es pre-lock: trae `av.libs`/numpy 2.5.4 muertos). Excluir `opengl32sw.dll` (~20MB) solo tras verificar que `app/gpu.py` cae a CPU sin GL software. → `_internal` 425.8→359.1 MB; zip 187.8→159.1 MB (strip GL + `--exclude-module av`); smoke frozen OK (ver BASELINE).
+- [x] **F1b Sin numba, sin susto:** si `has_numba()` es False al exportar ED color, aviso + progreso cancelable visible (el coste numpy está medido: ~45s a 3000px, ROADMAP §5). → `ed_slowdown_warning` en `app/kernels.py`, cableado en export sync/async (notas de fin + status).
+- [x] **F1c Arranque:** SOLO si F0 supera el umbral acordado: construcción perezosa de paneles en `window_assembly` (al abrir el acordeón). Si F0 dice que no duele, se cierra sin tocar. → NO-GO: construcción warm 0.57s, pico en frío es caché del SO.
 
 **Gate:** portable rehecho arranca y pasa smoke; cero píxeles tocados.
 

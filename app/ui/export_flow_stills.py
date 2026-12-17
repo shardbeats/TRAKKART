@@ -16,6 +16,21 @@ from app.ui.export_flow_done import (
 )
 
 
+def _slowdown_note(preset, size) -> str:
+    """No-numba ED warning for the done-notes/status (F1b), '' if N/A."""
+    try:
+        from app.kernels import ed_slowdown_warning
+
+        msg = ed_slowdown_warning(getattr(preset, "method", ""), size)
+    except Exception:  # noqa: BLE001 - warning must never block export
+        return ""
+    if msg:
+        import logging
+
+        logging.getLogger("trakkart").warning(msg)
+    return msg or ""
+
+
 def _wants_stills(selection, mp4: bool, webp: bool,
                   apng: bool,
                   tiff: bool, social: bool, sep: bool, sp404: bool) -> bool:
@@ -65,6 +80,9 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
     notes: list[str] = []  # compression notes: dialog text + one status line
+    slow = _slowdown_note(preset, size)
+    if slow:
+        notes.append(slow)
     clip_names = _run_clip_exports(win, base, out_dir, clip, preset, notify=notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         # Clip-only export (no still open): still bundle skipped.
@@ -209,6 +227,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     # Clip files render synchronously first (same pass as the dialog plan);
     # stills follow on the worker (or not at all when clip-only).
     clip_notes: list[str] = []
+    slow = _slowdown_note(preset, size)
+    if slow:
+        clip_notes.append(slow)
     clip_names = _run_clip_exports(win, base, out_dir, clip, preset,
                                    notify=clip_notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
@@ -262,7 +283,8 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     worker.progress.connect(
         lambda stage, done, total: _on_export_progress(win, stage, done, total))
     win._export_worker = worker
-    win._status("Exporting in background...")
+    win._status(f"{slow} Exporting in background..." if slow
+                else "Exporting in background...")
     try:
         worker.start()
     except VideoBackendMissing as e:

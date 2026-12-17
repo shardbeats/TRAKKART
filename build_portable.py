@@ -40,6 +40,21 @@ def run(cmd: list[str]) -> None:
     subprocess.check_call(cmd, cwd=str(ROOT))
 
 
+def strip_software_gl(exe_dir: Path) -> list[Path]:
+    """Remove Qt's software GL rasterizer (opengl32sw.dll, ~20 MB).
+
+    Safe by code: the GPU preview (app/gpu.py) falls back to CPU on
+    any GL-context failure, and Qt widgets use the raster platform.
+    Returns the removed paths (usually zero or one).
+    """
+    removed = []
+    for p in sorted(exe_dir.rglob("opengl32sw.dll")):
+        p.unlink()
+        removed.append(p)
+        print(f"[TRAKKART] stripped software GL: {p.relative_to(exe_dir)}")
+    return removed
+
+
 def app_version() -> str:
     sys.path.insert(0, str(ROOT))
     from app import __version__
@@ -280,6 +295,10 @@ def main() -> int:
         "--workpath", "build/portable",
         "--specpath", "build/portable",
         *(["--console"] if args.console else ["--windowed"]),
+        # PyAV (~64 MB) is ambient in the build venv but not in the lock
+        # and never imported by the app; imageio's pyav plugin is optional
+        # at runtime. Exclude it so the bundle depends only on the lock.
+        "--exclude-module", "av",
         # imageio reads its version via importlib.metadata at import time.
         "--copy-metadata", "imageio",
         "--copy-metadata", "imageio-ffmpeg",
@@ -318,6 +337,7 @@ def main() -> int:
     if not exe.is_file():
         print(f"ERROR: {exe} was not created.")
         return 1
+    strip_software_gl(EXE_DIR)
     maybe_sign(exe)
 
     for name in DOCS:

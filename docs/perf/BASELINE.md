@@ -52,6 +52,31 @@ Readings:
   A fully cold first run measured 6.1s, dominated by DLL paging /
   antivirus scanning, not by panel construction.
 
+## Bundle and frozen exe (F1a, 2026-12-17)
+
+Rebuilt with the unified lock (`build_portable.py --skip-tests`, measurement
+build, not a release). Two strips applied by the build:
+
+- `opengl32sw.dll` removed after build (`strip_software_gl`): safe because
+  `app/gpu.py:available()` falls back to CPU on any GL-context failure and
+  the frozen GUI smoke passed without it (see below).
+- PyAV excluded at PyInstaller level (`--exclude-module av`): `av` is
+  ambient in the dev venv but not in `requirements.lock.txt` and never
+  imported by the app (imageio's pyav plugin is optional at runtime).
+
+| metric | before | after |
+|---|---|---|
+| `_internal` total | 425.8 MB | 359.1 MB (-66.7 MB) |
+| portable zip | 187.8 MB | 159.1 MB (-28.7 MB) |
+| `av.libs` / `av` | 64.1 + 2.7 MB | absent |
+
+Remaining payload is dominated by llvmlite (114.8 MB), the bundled ffmpeg
+(100.5 MB) and PySide6 (73.6 MB) — all load-bearing, none strippable
+without a product decision.
+
+Frozen smoke (offscreen): `--cli --list-presets` exits 0 in 1.02s; the GUI
+exe is alive and responding 6s after launch with `opengl32sw.dll` absent.
+
 ## Decisions taken from this baseline
 
 - **F1c (lazy panels): NO-GO.** Warm construction is 0.57s and the cold
@@ -65,12 +90,14 @@ Readings:
   base stage, size-insensitive cost).
 - **F1b (no-numba warning) confirmed necessary**: numpy color ED at
   960px is 15-32s vs 0.07-0.08s with numba (~200-400x).
-- Frozen-exe startup and bundle size are **not** in this baseline:
-  they are measured in F1a after the rebuild with the unified lock.
+- Frozen-exe startup and bundle size measured in F1a (section above):
+  CLI smoke 1.02s, GUI alive at 6s, construction does not dominate —
+  **F1c stays NO-GO** confirmed.
 
 ## Environment note
 
-`C:\venvs\dev` currently fails to load Qt (`PySide6/__init__.py`
-missing after the lock install; pre-existing, unrelated to F0). The
-repo `.venv` loads Qt correctly and was used for the window timing.
-Repairing the dev venv is a local-environment task, not a repo change.
+`C:\venvs\dev` failed to load Qt after the lock install (incomplete
+PySide6-Essentials install; pre-existing, unrelated to F0). Repaired
+2026-12-17 with a forced reinstall of PySide6-Essentials/Addons 6.12.1
+aligned to the lock; Qt loads again. The repo `.venv` has version drift
+vs the lock and is not the reference environment.
