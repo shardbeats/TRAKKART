@@ -217,6 +217,8 @@ uniform int u_o0, u_o1, u_o2, u_o3, u_o4, u_o5, u_o6;
 uniform int u_on;
 uniform int u_chromaDx, u_halftoneCell, u_halftoneLines, u_blend;
 uniform float u_pasteOpacity;
+uniform vec2 u_off;
+uniform vec3 u_borderColor;
 in vec2 v_uv;
 out vec4 f_color;
 float lum01(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -339,6 +341,13 @@ vec3 applyId(int id, vec3 col, vec2 q) {
             mixed = mix(hi, lo, vec3(lessThanEqual(col, vec3(0.5))));
         }
         return mix(col, mixed, u_pasteOpacity);
+    } else if (id == 12) {
+        // border (texture.border): canvas already expanded by (b, b);
+        // outside the source rect the frame color fills.
+        vec2 p = q - u_off;
+        if (p.x < 0.0 || p.y < 0.0 || p.x >= u_sw || p.y >= u_sh)
+            return u_borderColor;
+        return sampleAt(p);
     }
     return col;
 }

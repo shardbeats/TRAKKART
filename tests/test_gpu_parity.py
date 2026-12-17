@@ -197,7 +197,8 @@ def test_supports_post_gate_needs_no_gl():
         "bayer8",
         gradient_stops=[(0.0, "#000000"), (100.0, "#F2F0E8")])) is True
     assert gpu.supports_post(_kwargs("bayer8", grain=10.0)) is False
-    assert gpu.supports_post(_kwargs("bayer8", border=5)) is False
+    assert gpu.supports_post(_kwargs("bayer8", border=5)) is True
+    assert gpu.supports_post(_kwargs("bayer8", border=0)) is True  # neutral
     assert gpu.supports_post(_kwargs("bayer8", halftone=6)) is True
     assert gpu.supports_post(_kwargs("bayer8", wave=5)) is True
     assert gpu.supports_post(_kwargs("bayer8", glitch_chroma=3)) is True
@@ -272,6 +273,28 @@ def test_post_g1_stacked_and_reordered():
                  ("pasteup", "scanlines", "chroma", "halftone", "slice",
                   "vignette", "wave")]
     _check(img, _kwargs("bayer8", fx_stack=reordered, **stacked))
+
+
+def test_post_g3_border_expands_canvas():
+    _needs_gl()
+    img = _images()["photo"]
+    cases = [
+        _kwargs("bayer8", border=6),
+        _kwargs("bayer8", border=4, border_color="#FF0000"),
+        _kwargs("bayer8", border=5, letterbox=10),      # bar % of NEW height
+        _kwargs("bayer8", border=5, vignette=40.0),     # center of NEW canvas
+        # Border mid-stack: scanlines before AND after the growth.
+        _kwargs("bayer8", border=3, scanlines=4,
+                fx_stack=[{"id": "scanlines", "enabled": True},
+                          {"id": "border", "enabled": True},
+                          {"id": "scanlines", "enabled": True}]),
+        # Effects after border use expanded dims (paste texture, wave len).
+        _kwargs("bayer8", border=4, paste_mode="paper", paste_opacity=50.0,
+                wave=5),
+    ]
+    for kw in cases:
+        assert gpu.supports_post(kw) is True
+        _check(img, kw)
 
 
 def test_full_or_cpu_backend_and_fallback(monkeypatch):

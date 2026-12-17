@@ -139,6 +139,7 @@ GPU_POST_IDS: dict[str, int] = {
     "vignette": 0, "scanlines": 1, "grille": 2, "letterbox": 3,
     "fade": 4, "split_tone": 5, "gradient_map": 6,
     "slice": 7, "wave": 8, "chroma": 9, "halftone": 10, "pasteup": 11,
+    "border": 12,
 }
 _PASTE_BLENDS = {"overlay": 0, "multiply": 1, "screen": 2}
 
@@ -177,7 +178,9 @@ def _fx_active(fid: str, p) -> bool:
         # glitch.slice_shift no-ops with <2 bands or max_offset <= 0
         return _i(p, "glitch_slice_bands") >= 2 \
             and int(_get(p, "glitch_slice_max", 24) or 0) > 0
-    if fid in ("scanlines", "border", "letterbox", "pixelsort",
+    if fid == "border":
+        return _i(p, "border") > 0  # texture.border no-ops <= 0
+    if fid in ("scanlines", "letterbox", "pixelsort",
                "wave", "post_sharpen"):
         return _i(p, fid) != 0
     if fid == "grille":
@@ -427,6 +430,21 @@ def _letterbox_bar(spec, h: int) -> int:
     return max(1, round(h * min(25, pct) / 100.0)) if pct > 0 else 0
 
 
+def _border_px(spec) -> int:
+    """Border width with the texture.border clamp (0 = off)."""
+    return min(64, max(0, _i(spec, "border")))
+
+
+def _border_color(spec) -> tuple[float, float, float]:
+    """Border fill color 0..1; bad hex raises like texture.border."""
+    from app.color import parse_hex
+
+    rgb = parse_hex(str(_get(spec, "border_color", "#000000") or "#000000"))
+    if rgb is None:
+        raise ValueError(f"not #RRGGBB: {_get(spec, 'border_color', '')!r}")
+    return rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0
+
+
 def _set_post_uniforms(prog, spec, fid, out_w, out_h, src_w, src_h,
                        src_is_fbo, brand) -> None:
     """Uniforms for one post pass at the current canvas size."""
@@ -454,6 +472,13 @@ def _set_post_uniforms(prog, spec, fid, out_w, out_h, src_w, src_h,
     prog["u_blend"].value = _PASTE_BLENDS.get(blend, 0)
     prog["u_pasteOpacity"].value = min(
         100.0, max(0.0, float(getattr(spec, "paste_opacity", 0.0) or 0.0))) / 100.0
+    if fid == "border":
+        b = _border_px(spec)
+        prog["u_off"].value = (float(b), float(b))
+        prog["u_borderColor"].value = _border_color(spec)
+    else:
+        prog["u_off"].value = (0.0, 0.0)
+        prog["u_borderColor"].value = (0.0, 0.0, 0.0)
     slot = GPU_POST_IDS[fid] if fid else -1
     for i in range(7):
         prog[f"u_o{i}"].value = int(slot) if i == 0 else -1
@@ -507,6 +532,11 @@ def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
     owned, owned_aux = [], []
     try:
         for fid in passes:
+            if fid == "border":
+                # Canvas grows at this stack position; later passes see
+                # the expanded dims (letterbox %, centers, aux bakes).
+                b = _border_px(spec)
+                cur_w, cur_h = src_w + 2 * b, src_h + 2 * b
             fbo, out_tex = _new_fbo(cur_w, cur_h)
             owned.append((fbo, out_tex))
             fbo.use()

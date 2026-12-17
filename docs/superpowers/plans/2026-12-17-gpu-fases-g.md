@@ -57,9 +57,9 @@
 
 **Files:** Modify `app/gpu.py` (`_gpu_post_pass`: FBO expandido), `app/gpu_shaders.py`, `tests/test_gpu_parity.py`.
 
-- [ ] Decisión de diseño en el commit: el pase post opera sobre canvas expandido `(w+2b, h+2b)`; uniform de offset `(b, b)` para muestrear la imagen solo dentro del marco; efectos posteriores en la pila usan las dims expandidas (la CPU calcula `letterbox` bar y centros con la altura nueva cuando border precede en la pila).
-- [ ] Tests: border solo (color parseado, clamp 64 de `texture.py:68`), border+letterbox, border+vignette, border en medio de la pila (antes/después de scanlines).
-- [ ] Implementar + commit + push. Si la expansión interference con el cache de texturas del dither resulta frágil, alternativa documentada: border como pre-pass CPU→GPU separado manteniendo todo-o-nada (sigue siendo una pasada GPU extra, sin readback intermedio).
+- [x] Decisión de diseño en el commit: el pase post opera sobre canvas expandido `(w+2b, h+2b)`; uniform de offset `(b, b)` para muestrear la imagen solo dentro del marco; efectos posteriores en la pila usan las dims expandidas (la CPU calcula `letterbox` bar y centros con la altura nueva cuando border precede en la pila).
+- [x] Tests: border solo (color parseado, clamp 64 de `texture.py:68`), border+letterbox, border+vignette, border en medio de la pila (antes/después de scanlines).
+- [x] Implementar + commit + push. Si la expansión interference con el cache de texturas del dither resulta frágil, alternativa documentada: border como pre-pass CPU→GPU separado manteniendo todo-o-nada (sigue siendo una pasada GPU extra, sin readback intermedio). (Sin fragilidad: slot 12 + FBO expandido en el pase border.)
 
 ### G4 — Pre-FX por píxel: warp/twist (y cierre de hue/march solo si salen gratis)
 
