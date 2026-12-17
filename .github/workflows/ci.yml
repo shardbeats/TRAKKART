@@ -40,6 +40,6 @@ jobs:
       - name: Install deps
         run: pip install -r requirements.lock.txt -r requirements-dev.txt
       - name: Full suite (offscreen)
-        run: python -m pytest tests -q -n auto
+        run: python -m pytest tests -q -n auto --durations=25
         env:
           QT_QPA_PLATFORM: offscreen
