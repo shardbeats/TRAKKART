@@ -156,6 +156,35 @@ per-platform hwaccel names, a hwdownload filter chain, and an
 F3-style probe/fallback for a slower result. Closed N/A; reopen only
 if import time is ever measured hot.
 
+## G7 no-readback presentation spike (2026-12-17, RTX 3060): NO-GO
+
+Basic mechanism proven: `moderngl.create_context()` inside a
+`QOpenGLWidget.initializeGL` (platform `windows`) compiles and draws;
+`grabFramebuffer` centre pixel `[128,127,64,255]` vs expected
+`[128,128,64,255]` (1 LSB orientation/quantization). It fails the
+plan's GO criteria, so the UI is untouched:
+
+- **No measured gain worth the risk.** The leg a no-readback path
+  would remove is tiny at the 640px Live proxy: PIL->QPixmap
+  **1.26 ms/frame** (plus ~0.57 ms `tobytes`) against a Live render
+  budget of 120 ms (measured heavy stacks 50 ms at 640px). Saving
+  ~1-2 ms/frame cannot pay for a second presentation implementation.
+- **Cross-context sharing unproven.** The production GPU chain runs
+  on a standalone moderngl context in a worker thread; presenting its
+  FBO texture in the Qt widget's context would need cross-context/
+  cross-thread texture sharing (or re-running the chain on the GUI
+  thread). The spike only drew a quad in one context.
+- **Untestable in CI.** Under `QT_QPA_PLATFORM=offscreen` Qt never
+  calls `initializeGL` (verified: no context, spike reports FAIL),
+  so parity/HiDPI/pan/zoom could not be covered by the offscreen
+  test gate; HiDPI device-pixel-ratio handling of `preview_canvas`
+  (fit/zoom/pan/crop/compare controllers all drive `setPixmap`) was
+  not demonstrated either.
+
+`preview_canvas`/`qt_image` stay as-is; spike script removed.
+Reopen only if the presentation leg is ever measured hot (it is
+~1% of a Live frame today).
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete

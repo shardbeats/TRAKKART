@@ -1386,7 +1386,11 @@ served as the transcription reference.
   ganancia máx. teórica 1.55x < gate 2x; njit F2a sigue siendo el
   kernel, ver BASELINE); G6 HW-decode N/A con superficie real
   (import de clip `clip_read` ya baja en ffmpeg; SW 0.60 s vs CUDA
-  5.84 s en 4K→720p medido, ver BASELINE).
+  5.84 s en 4K→720p medido, ver BASELINE); G7 presentación sin
+  readback NO-GO (moderngl en `QOpenGLWidget` funciona a nivel básico,
+  pero la pierna PIL→QPixmap es 1.26 ms/frame a 640px ~1% del frame
+  Live, sharing cross-context sin probar y offscreen nunca llama
+  `initializeGL` → sin cobertura; UI intacta, ver BASELINE).
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

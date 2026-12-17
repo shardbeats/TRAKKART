@@ -90,10 +90,10 @@
 
 **Files:** Spike aislado; si GO: nuevo `app/ui/preview_gl.py`, Modify `app/ui/preview_canvas.py` + `app/ui/qt_image.py` (la conversión PIL→QPixmap deja de ser la ruta Live cuando GL presenta); tests `tests/test_ui_*` afectados.
 
-- [ ] Spike: demostrar moderngl en el contexto de un `QOpenGLWidget` (o programas compilados en su contexto) renderizando el FBO final sin `fbo.read()` ni PIL intermedio, con fallback automático a la ruta `QPixmap` actual ante cualquier fallo.
-- [ ] Criterios de GO: paridad visual (mismo frame), HiDPI correcto, sin regresión en crop/zoom/pan de `preview_canvas`, y ganancia medida en scrub Live (ms/frame con y sin readback).
-- [ ] Si NO-GO: documentar en BASELINE y no tocar la UI.
-- [ ] Commit + push.
+- [x] Spike: demostrar moderngl en el contexto de un `QOpenGLWidget` (o programas compilados en su contexto) renderizando el FBO final sin `fbo.read()` ni PIL intermedio, con fallback automático a la ruta `QPixmap` actual ante cualquier fallo. (Mecanismo básico probado en plataforma `windows`: programa en contexto Qt dibuja, centro `[128,127,64,255]`. El sharing worker→widget quedó sin probar.)
+- [x] Criterios de GO: paridad visual (mismo frame), HiDPI correcto, sin regresión en crop/zoom/pan de `preview_canvas`, y ganancia medida en scrub Live (ms/frame con y sin readback). (NO cumple: ganancia ~1.26 ms/frame a 640px ≈1% del frame Live; HiDPI/pan/zoom no demostrados; offscreen nunca llama `initializeGL` → sin cobertura CI.)
+- [x] Si NO-GO: documentar en BASELINE y no tocar la UI. (NO-GO documentado; `preview_canvas`/`qt_image` intactos, spike borrado.)
+- [x] Commit + push.
 
 ### G8 — Export GPU opt-in + cierre documental
 
