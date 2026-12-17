@@ -331,6 +331,23 @@ def test_debounce_schedules(window):
     assert window.result is not None
 
 
+def test_debounce_restarts_on_new_change(window, monkeypatch):
+    """H4: a second change while armed re-arms with the new interval.
+
+    Before H4 the isActive guard kept the first deadline (and interval):
+    mid-drag renders fired halfway through the gesture.
+    """
+    monkeypatch.delenv("TRAKKART_REDUCED_MOTION", raising=False)
+    window._preview_timer.setInterval(60_000)
+    window._preview_timer.start()
+    assert window._preview_timer.interval() == 60_000
+    window._last_interaction_t = 0.0
+    window._schedule_refresh()
+    assert window._preview_timer.interval() == 350  # new interval applied
+    assert 0 < window._preview_timer.remainingTime() <= 350  # restarted
+    assert window._last_interaction_t > 0  # H2 draft window hook
+
+
 def test_randomize_runs(window):
     window.randomize()
     assert window.result is not None
