@@ -1,10 +1,13 @@
-# TRAKKART runtime lock - generated 2026-12-05 from the dev venv.
+# TRAKKART runtime lock - unified set (2026-12-17): latest versions resolvable
+# on both the Python 3.11 floor (pyproject requires-python) and the 3.14
+# reference venv. numpy 2.5.4 was dropped: it requires Python >=3.12, so the
+# previous lock was not installable on 3.11 CI.
 # Reference Windows venv; build installs this (build_portable.py fails on drift).
 # Runtime lock: update deliberately. tests/test_dependency_lock.py fails on drift.
-PySide6==6.12.0
+PySide6==6.12.1
 Pillow==13.0.0
-numpy==2.5.4
-numba==0.68.0
+numpy==2.4.6
+numba==0.68.1
 llvmlite==0.50.0
-imageio==2.38.1
-imageio-ffmpeg==0.6.0
+imageio==2.38.2
+imageio-ffmpeg==0.8.2

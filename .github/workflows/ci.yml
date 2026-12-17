@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install deps
-        run: pip install -r requirements.txt -r requirements-dev.txt
+        run: pip install -r requirements.lock.txt -r requirements-dev.txt
       - name: Fast suite (offscreen)
         run: python -m pytest tests -q -p no:cacheprovider --no-cov -m "not slow" -n auto
         env:
@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install deps
-        run: pip install -r requirements.txt -r requirements-dev.txt
+        run: pip install -r requirements.lock.txt -r requirements-dev.txt
       - name: Full suite (offscreen)
         run: python -m pytest tests -q -n auto
         env:
