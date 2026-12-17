@@ -185,6 +185,57 @@ def test_full_matches_cpu_within_1lsb():
     _check_full(img, _kwargs("edges", palette="SLIME", posterize=0))
 
 
+def test_supports_post_gate_needs_no_gl():
+    # F4 all-or-nothing: active candidates pass; any active non-candidate
+    # (incl. resize/pattern/RNG effects) keeps the whole tail on CPU.
+    assert gpu.supports_post(_kwargs("bayer8")) is True  # legacy neutral
+    assert gpu.supports_post(_kwargs("bayer8", vignette=30.0)) is True
+    assert gpu.supports_post(_kwargs("bayer8", scanlines=4, grille=3,
+                                     letterbox=10, fade=20.0,
+                                     split_tone=40.0)) is True
+    assert gpu.supports_post(_kwargs(
+        "bayer8",
+        gradient_stops=[(0.0, "#000000"), (100.0, "#F2F0E8")])) is True
+    assert gpu.supports_post(_kwargs("bayer8", grain=10.0)) is False
+    assert gpu.supports_post(_kwargs("bayer8", border=5)) is False
+    assert gpu.supports_post(_kwargs("bayer8", halftone=6)) is False
+    assert gpu.supports_post(_kwargs("bayer8", wave=5)) is False
+    assert gpu.supports_post(_kwargs("bayer8", vignette=30.0, dust=5.0)) is False
+    many = [(float(i * 11), "#101010") for i in range(10)]
+    assert gpu.supports_post(_kwargs("bayer8", gradient_stops=many)) is False
+
+
+def test_post_candidates_match_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", vignette=55.0))
+    _check(img, _kwargs("bayer8", scanlines=3))
+    _check(img, _kwargs("bayer8", grille=2))
+    _check(img, _kwargs("bayer8", grille=3))
+    _check(img, _kwargs("bayer8", letterbox=18))
+    _check(img, _kwargs("bayer8", fade=35.0))
+    _check(img, _kwargs("bayer8", split_tone=60.0))
+    _check(img, _kwargs("bayer8", gradient_stops=[
+        (0.0, "#000000"), (45.0, "#7A1F00"), (100.0, "#FFE9C4")]))
+    _check(img, _kwargs("bayer8", replace_color="#123456"))
+
+
+def test_post_candidates_stacked_and_full():
+    _needs_gl()
+    img = _images()["photo"]
+    stacked = dict(vignette=40.0, scanlines=4, grille=3, letterbox=12,
+                   fade=25.0, split_tone=50.0, replace_color="#123456")
+    _check(img, _kwargs("bayer8", palette="SLIME", **stacked))
+    _check(img, _kwargs("bluenoise", palette="BW", posterize=0, **stacked))
+    # Reordered stack (same params, different order) still GPU + parity.
+    reordered = [{"id": fid, "enabled": True} for fid in
+                 ("letterbox", "fade", "vignette", "scanlines")]
+    _check(img, _kwargs("bayer8", fx_stack=reordered, vignette=40.0,
+                        scanlines=4, letterbox=12, fade=25.0))
+    _check_full(_big(), _kwargs("bayer8", palette="SLIME", posterize=0,
+                                **stacked))
+
+
 def test_full_or_cpu_backend_and_fallback(monkeypatch):
     """Full stills: GPU when working, CPU sized identically otherwise."""
     from app.pipeline import render

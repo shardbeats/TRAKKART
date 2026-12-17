@@ -94,6 +94,19 @@ exe is alive and responding 6s after launch with `opengl32sw.dll` absent.
   CLI smoke 1.02s, GUI alive at 6s, construction does not dominate —
   **F1c stays NO-GO** confirmed.
 
+## F4 GPU post-FX spike (2026-12-17, RTX 3060)
+
+Full still, 3000x2000 random noise in (2000x2000 doc out), SLIME+bayer8
+with the full candidate stack (vignette+scanlines+grille+letterbox+
+fade+split_tone+brand): GPU chain **278ms** vs CPU `render` **1190ms**
+(~4.3x). Above the 120ms Live budget at doc size — expected: the budget
+targets the 640px proxy; F4 pays on Full stills (FR-5 = report, no
+assert). Parity gate ≤1 LSB holds on the pinned harness
+(`tests/test_gpu_parity.py`, 13 passed). Note: with seed-7 noise at
+3000px/900px, 153/11 isolated pixels exceed 1 LSB **on HEAD too**
+(verified by stash A/B, identical counts with/without F4) — a
+pre-existing 4a dither-parity edge, not introduced by the post pass.
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete

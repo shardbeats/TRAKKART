@@ -5,6 +5,10 @@ Split of duties (deliberate, see docs/srs-gpu-preview.md):
   grade (adjust/duotone/posterize) -> palette resolve -> brand -> FX stack.
 - GPU (the slow stage): ordered/cmyk/edges dither with nearest-palette
   search, bit-exact vs the CPU engine (see tests/test_gpu_parity.py).
+- GPU post-FX tail (F4, docs/srs-gpu-postfx.md): brand + candidate
+  point/region effects in one pass, all-or-nothing per SRS §4 — any
+  active non-candidate effect keeps the whole tail on CPU. Preview
+  only; export/batch/CLI/video stay CPU byte-identical.
 
 supports() gates on the dither method only; everything else runs on CPU
 either way, so presets with FX still get GPU dither. Any GL failure
@@ -21,7 +25,7 @@ import threading
 import numpy as np
 from PIL import Image
 
-from app.gpu_shaders import DITHER_330, VERT_330
+from app.gpu_shaders import DITHER_330, POSTFX_330, VERT_330
 
 # method -> (map id, bayer cells or None).
 # baked = float/RNG threshold masks uploaded exactly (no float32-vs-64 risk).
@@ -123,6 +127,94 @@ def supports(p) -> bool:
     if float(_get(p, "color_blend", 0.0) or 0.0) > 0:
         return False  # Color blend is CPU-only (preview parity)
     return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
+
+
+#: GPU post-FX candidates (F4 subset): stack id -> shader order slot id.
+#: border/haltone/slice/wave/chroma/pasteup stay CPU (resize, pattern or
+#: roll geometry baked per-frame); RNG/codec/blur effects are CPU-locked
+#: per SRS §3. `supports_post` is all-or-nothing over ACTIVE entries.
+GPU_POST_IDS: dict[str, int] = {
+    "vignette": 0, "scanlines": 1, "grille": 2, "letterbox": 3,
+    "fade": 4, "split_tone": 5, "gradient_map": 6,
+}
+
+
+def _f(p, key: str) -> float:
+    try:
+        return float(_get(p, key, 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _i(p, key: str) -> int:
+    try:
+        return int(_get(p, key, 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _fx_active(fid: str, p) -> bool:
+    """Mirror of fx_dispatch neutral guards: entry would change pixels."""
+    if fid == "gradient_map":
+        from app.grade import normalize_stops
+
+        return len(normalize_stops(_get(p, "gradient_stops", None) or [])) >= 2
+    if fid == "glow":
+        return _f(p, "glow_radius") > 0 and _f(p, "glow_intensity") > 0
+    if fid == "pasteup":
+        mode = str(_get(p, "paste_mode", "off") or "off")
+        return mode not in ("off", "") and _f(p, "paste_opacity") > 0
+    if fid in ("split_tone", "fade", "vignette", "grain", "dust", "mosh",
+               "jpeg", "post_blur"):
+        return _f(p, fid) > 0
+    if fid in ("scanlines", "halftone", "border", "letterbox", "pixelsort",
+               "wave", "post_sharpen"):
+        return _i(p, fid) != 0
+    if fid == "grille":
+        return _i(p, "grille") in (2, 3)
+    if fid == "chroma":
+        return _i(p, "glitch_chroma") != 0
+    if fid == "slice":
+        return _i(p, "glitch_slice_bands") != 0
+    return True  # unknown effect: assume active (safe CPU fallback)
+
+
+def _post_entries(p) -> list[dict]:
+    from app.fx_stack import normalize_stack
+
+    return [e for e in normalize_stack(_get(p, "fx_stack", None))
+            if e.get("enabled", True)]
+
+
+def supports_post(p) -> bool:
+    """True when every ACTIVE stack entry is a GPU post candidate (F4).
+
+    Neutral entries (param off, legacy full-enabled stacks) do not
+    block; gradient ramps over 8 stops stay CPU (shader LUT cap).
+    """
+    for entry in _post_entries(p):
+        fid = entry["id"]
+        if fid in GPU_POST_IDS:
+            if fid == "gradient_map" and _fx_active(fid, p):
+                from app.grade import normalize_stops
+
+                stops = normalize_stops(_get(p, "gradient_stops", None) or [])
+                if len(stops) > 8:
+                    return False
+            continue
+        if _fx_active(fid, p):
+            return False
+    return True
+
+
+def _post_has_work(p) -> bool:
+    """Brand or any active candidate would change pixels."""
+    from app.color import parse_hex
+
+    if parse_hex(str(_get(p, "replace_color", "") or "")) is not None:
+        return True
+    return any(e["id"] in GPU_POST_IDS and _fx_active(e["id"], p)
+               for e in _post_entries(p))
 
 
 def _prog(name: str, frag: str):
@@ -248,6 +340,70 @@ def _render_spec_tail(spec, img: Image.Image) -> Image.Image:
     return out
 
 
+def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
+    """One-pass GPU brand+post tail. Raises on GL errors (CPU fallback)."""
+    import moderngl
+    import struct
+
+    from app.color import parse_hex
+    from app.grade import normalize_stops
+
+    if not available():
+        raise RuntimeError("GPU unavailable")
+    w, h = img.size
+    prog, vao, _vbo = _prog("postfx", POSTFX_330)
+    src = _upload_tex(w, h, img.convert("RGB").tobytes())
+    # Gradient LUT texture: (r, g, b, pos/100) rows, padded with repeats.
+    stops = normalize_stops(getattr(spec, "gradient_stops", None) or [])
+    rows = [(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, p / 100.0)
+            for p, c in stops]
+    while len(rows) < 8:
+        rows.append(rows[-1] if rows else (0.0, 0.0, 0.0, 1.0))
+    raw = b"".join(struct.pack("ffff", *r) for r in rows[:8])
+    gmap = _LOCAL.ctx.texture((8, 1), 4, raw, dtype="f4")
+    gmap.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    fbo = _LOCAL.ctx.simple_framebuffer((w, h))
+    fbo.use()
+    src.use(0)
+    prog["u_image"].value = 0
+    gmap.use(1)
+    prog["u_gmap"].value = 1
+    prog["u_w"].value = float(w)
+    prog["u_h"].value = float(h)
+    brand = parse_hex(str(getattr(spec, "replace_color", "") or ""))
+    prog["u_brandOn"].value = 1.0 if brand else 0.0
+    if brand:
+        prog["u_brand"].value = (brand[0] / 255.0, brand[1] / 255.0,
+                                 brand[2] / 255.0)
+    prog["u_vig"].value = float(getattr(spec, "vignette", 0.0) or 0.0) / 100.0
+    prog["u_fade"].value = min(1.0, float(getattr(spec, "fade", 0.0) or 0.0) / 100.0)
+    prog["u_split"].value = min(
+        1.0, float(getattr(spec, "split_tone", 0.0) or 0.0) / 100.0)
+    prog["u_scanEvery"].value = int(getattr(spec, "scanlines", 0) or 0)
+    prog["u_grille"].value = int(getattr(spec, "grille", 0) or 0)
+    bar = 0
+    pct = int(getattr(spec, "letterbox", 0) or 0)
+    if pct > 0:
+        bar = max(1, round(h * min(25, pct) / 100.0))
+    prog["u_bar"].value = int(bar)
+    prog["u_ng"].value = int(len(stops))
+    order = [GPU_POST_IDS[e["id"]] for e in _post_entries(spec)
+             if e["id"] in GPU_POST_IDS and _fx_active(e["id"], spec)]
+    for slot in range(7):
+        prog[f"u_o{slot}"].value = int(order[slot]) if slot < len(order) else -1
+    prog["u_on"].value = int(len(order))
+    vao.render(mode=moderngl.TRIANGLES)
+    back = fbo.read(components=3)
+    return Image.frombytes("RGB", (w, h), back).transpose(Image.FLIP_TOP_BOTTOM)
+
+
+def _spec_tail(spec, img: Image.Image) -> Image.Image:
+    """Brand+stack: GPU post pass when all-or-nothing gate passes."""
+    if supports_post(spec) and _post_has_work(spec):
+        return _gpu_post_pass(img, spec)
+    return _render_spec_tail(spec, img)
+
+
 def render_proxy_kwargs(img: Image.Image, kwargs: dict,
                         max_side: int | None = None) -> Image.Image:
     """Full proxy chain: CPU grade, GPU dither, CPU brand/stack.
@@ -342,7 +498,7 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     if pixel > 1:
         dithered = dithered.resize((dithered.width * pixel, dithered.height * pixel),
                                    Image.NEAREST)
-    return _render_spec_tail(spec, dithered)
+    return _spec_tail(spec, dithered)
 
 
 def render_proxy_or_cpu(img: Image.Image, preset,
@@ -404,6 +560,7 @@ def render_kwargs_or_cpu(img: Image.Image, kwargs: dict,
     return render(small, **k), "CPU"
 
 
-__all__ = ["available", "render_kwargs_or_cpu", "render_proxy_or_cpu",
-           "render_full_or_cpu", "render_proxy_kwargs", "render_full_kwargs",
-           "supports", "clear_lut_cache"]
+__all__ = ["GPU_POST_IDS", "available", "render_kwargs_or_cpu",
+           "render_proxy_or_cpu", "render_full_or_cpu",
+           "render_proxy_kwargs", "render_full_kwargs", "supports",
+           "supports_post", "clear_lut_cache"]

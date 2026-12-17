@@ -83,9 +83,9 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 **Files:** Spec existente `docs/srs-gpu-postfx.md`; Modify `app/gpu.py`/`app/gpu_shaders.py`; Test: extender `tests/test_gpu_parity.py` (gate ≤1 LSB).
 
-- [ ] GO explícito del owner registrado en el commit de arranque (el SRS lo exige; "hacemos todas" = GO, se deja constancia).
-- [ ] Subset + regla todo-o-nada de la cola post según SRS; grade sigue en CPU (decisión nov-2026, no reabrir).
-- [ ] Cableado solo en preview Live/Still tras el dither GPU/CPU actual; export sigue CPU.
+- [x] GO explícito del owner registrado en el commit de arranque (el SRS lo exige; "hacemos todas" = GO, se deja constancia).
+- [x] Subset + regla todo-o-nada de la cola post según SRS; grade sigue en CPU (decisión nov-2026, no reabrir). Hecho: `supports_post()` en `app/gpu.py` — candidatos v1 = brand + {vignette, scanlines, grille, letterbox, fade, split_tone, gradient_map (≤8 stops)}; border/halftone/slice/wave/chroma/pasteup quedan CPU por resize/patrón/rolls; RNG/codec/blur CPU-locked. Truncamiento uint8 por efecto en shader (espejo del `astype` CPU).
+- [x] Cableado solo en preview Live/Still tras el dither GPU/CPU actual; export sigue CPU. Hecho: `_spec_tail` solo dentro de la cadena GPU de preview (`render_proxy/full_kwargs`); export/batch/CLI/video intactos.
 
 **Gate:** paridad ≤1 LSB en el set pinneado; sin GL → CPU idéntico a hoy.
 
