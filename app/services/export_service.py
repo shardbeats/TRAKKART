@@ -104,6 +104,7 @@ def export_full(
     mp4: bool = False,
     mp4_size: str | int | None = None,
     mp4_fps: int | None = None,
+    hw_encode: bool = False,
     webp: bool = False,
     apng: bool = False,
     tiff: bool = False,
@@ -126,7 +127,10 @@ def export_full(
     `gif_compress`/`gif_target_mb` (Task-4 prefs defaults) compress the
     GIF in place after `save_gif`; `"off"` ships the legacy bytes.
     MP4 is written as an extra `{base}_vid.mp4` file outside the bundle
-    (single-export; batch keeps the GIF route). Stills stay full-doc;
+    (single-export; batch keeps the GIF route). `hw_encode` (opt-in,
+    default off) prefers a probed hardware H.264 encoder and falls back
+    to libx264, reported via `notify`; off keeps the historical call.
+    Stills stay full-doc;
     MP4 renders at `mp4_size` (Canvas/1080p/720p, default 1080p) so a
     3000px doc at 60fps doesn't ship hundreds of MB. ~9:16 docs snap
     to bit-exact even dims (Spotify rejects 608x1080); other ratios
@@ -308,6 +312,11 @@ def export_full(
             mp4_w = int(mp4_w or res.width)
             mp4_h = int(mp4_h or res.height)
 
+            # Only pass the F3 kwargs when opted in: the historical
+            # libx264 calls (and test fakes pinning them) stay untouched.
+            _hw_kw = ({"hw_encode": True, "notes": notify}
+                      if hw_encode else {})
+
             def _with_progress(frame_iter, total: int):
                 """Report streamed frames without buffering the clip."""
                 if progress is None:
@@ -340,7 +349,7 @@ def export_full(
                     )
                 write_mp4_iter(
                     _with_progress(stream, int(mp4_stream_info["frames_req"])),
-                    mp4_path, fps=mp4_fps_eff)
+                    mp4_path, fps=mp4_fps_eff, **_hw_kw)
             elif mp4_plain_stream:
                 # Long plain clip: forward-only stream (no ping-pong
                 # expansion, same long-clip precedent as dissolve/morph),
@@ -361,7 +370,7 @@ def export_full(
 
                 write_mp4_iter(
                     _with_progress(_plain_at_mp4_dims(), int(n_req)),
-                    mp4_path, fps=mp4_fps_eff)
+                    mp4_path, fps=mp4_fps_eff, **_hw_kw)
             else:
                 from app.video_io import write_mp4
 
@@ -372,7 +381,7 @@ def export_full(
                     shrunk = [f.resize((mp4_w, mp4_h), Image.BILINEAR)
                               if (f.width, f.height) != (mp4_w, mp4_h) else f
                               for f in shrunk]
-                write_mp4(shrunk, mp4_path, fps=mp4_fps_eff)
+                write_mp4(shrunk, mp4_path, fps=mp4_fps_eff, **_hw_kw)
                 if progress is not None and shrunk:
                     progress("video", len(shrunk), len(shrunk))
             paths["video"] = mp4_path

@@ -46,6 +46,7 @@ class ExportPrefs:
     gif_compress: str = "balanced"
     gif_target_mb: int = 10
     mp4_size: str = "1080p"  # Canvas | 1080p | 720p (main image stays canvas)
+    hw_encode: bool = False  # opt-in HW H.264 for MP4 (F3); off = libx264
     overwrite: str = "rename"  # fixed: never lose a file (engine keeps all modes)
     size: int = 3000  # RECORD-ONLY (R1): last exported canvas size, never drives init_size
     format: str = "png"
@@ -127,7 +128,7 @@ def normalize_prefs(prefs: ExportPrefs) -> ExportPrefs:
         prefs.size = _clamp_int(getattr(prefs, "size", 3000), 64, 8000, 3000)
     for flag in ("image", "thumb_1080p", "vector", "anim", "metadata",
                  "webp", "apng", "tiff", "social", "sep", "sep_trap", "sp404", "mp4",
-                 "gif_pingpong", "drop_batch", "restore_session", "icc"):
+                 "hw_encode", "gif_pingpong", "drop_batch", "restore_session", "icc"):
         try:
             setattr(prefs, flag, bool(getattr(prefs, flag)))
         except Exception:  # noqa: BLE001

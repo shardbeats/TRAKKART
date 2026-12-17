@@ -10,7 +10,8 @@ from __future__ import annotations
 
 
 def build_motion_section(dlg, col, selection, *, mp4: bool = False,
-                         mp4_size: str = "1080p", webp: bool = False,
+                         mp4_size: str = "1080p", hw_encode: bool = False,
+                         webp: bool = False,
                          apng: bool = False, gif_frames: int = 6,
                          gif_mode: str = "both", gif_fps: int = 8,
                          gif_pingpong: bool = False,
@@ -59,6 +60,16 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
     dlg.cmb_mp4_size.currentTextChanged.connect(dlg._refresh_plan)
     mp4_row.addWidget(dlg.cmb_mp4_size, 1)
     col.addLayout(mp4_row)
+    # -- hardware MP4 encode (F3, opt-in): probed at export time; when the
+    # machine cannot run it the export falls back to libx264 (noted) --
+    dlg.chk_hw_encode = QCheckBox("Hardware MP4 encode")
+    dlg.chk_hw_encode.setChecked(bool(hw_encode))
+    if dlg._video_ok:
+        dlg.chk_hw_encode.setToolTip("Use GPU H.264 (NVENC/QSV/AMF) for MP4 when available; falls back to software H.264, noted in the result")
+    else:
+        dlg.chk_hw_encode.setEnabled(False)
+        dlg.chk_hw_encode.setToolTip("Settings → Extras → Install video")
+    col.addWidget(dlg.chk_hw_encode)
     # -- GIF compression (R3 keys): off ships legacy bytes, balanced/social
     # run gifsicle; the target only applies to social (1-100MB) --
     from PySide6.QtWidgets import QComboBox as _Cmb2
@@ -151,6 +162,8 @@ def gif_opts(dlg) -> dict:
     g["size"] = int(getattr(dlg, "_doc_size", 3000))  # canvas rules the still + GIF
     g["pingpong"] = bool(g.get("pingpong", False))
     g["mp4"] = bool(dlg.chk_mp4.isChecked() and dlg._video_ok)
+    g["hw_encode"] = bool(getattr(dlg, "chk_hw_encode", None) is not None
+                          and dlg.chk_hw_encode.isChecked() and dlg._video_ok)
     g["webp"] = bool(dlg.chk_webp.isChecked())
     g["apng"] = bool(dlg.chk_apng.isChecked())
     g["tiff"] = bool(dlg.chk_tiff.isChecked())

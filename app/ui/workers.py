@@ -92,7 +92,7 @@ class ExportWorker(WorkerBase):
                  gif_target_mb: int | None = 10,
                  size: int = 3000, format: str = "png", quality: int = 90,
                  mp4: bool = False, mp4_size: str = "1080p",
-                 mp4_fps: int = 8,
+                 hw_encode: bool = False, mp4_fps: int = 8,
                  webp: bool = False,
                  apng: bool = False,
                  tiff: bool = False,
@@ -124,6 +124,7 @@ class ExportWorker(WorkerBase):
         self.format = str(format)
         self.quality = int(quality)
         self.mp4 = bool(mp4)
+        self.hw_encode = bool(hw_encode)
         self.mp4_fps = int(mp4_fps)
         self.mp4_size = str(mp4_size)
         self.webp = bool(webp)
@@ -155,6 +156,7 @@ class ExportWorker(WorkerBase):
             gif_compress=self.gif_compress, gif_target_mb=self.gif_target_mb,
             size=self.size,
             format=self.format, quality=self.quality, mp4=self.mp4,
+            hw_encode=self.hw_encode,
             mp4_fps=self.mp4_fps, mp4_size=self.mp4_size,
             webp=self.webp, tiff=self.tiff, social=self.social, dpi=self.dpi,
             icc=self.icc,

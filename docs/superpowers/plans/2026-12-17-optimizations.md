@@ -73,9 +73,9 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 **Files:** Spike previo (¿qué encoders trae el ffmpeg de imageio-ffmpeg? `ffmpeg -encoders`); Modify `app/export_prefs.py` (preferencia aditiva `hw_encode` off por defecto), ruta MP4; Test: detección mockeada + fallback x264.
 
-- [ ] Spike con evidencia: NVENC/QSV/AMF presentes o no en el binario bundled; si no están, F3 se reduce a documentar y cerrar (sin deps nuevas).
-- [ ] Si hay HW: detección en runtime, preferencia explícita del usuario, x264 como default histórico (determinismo byte a byte intacto por defecto).
-- [ ] Progreso/estima honesta iguales que hoy (`ROADMAP.md:382,926`).
+- [x] Spike con evidencia: NVENC/QSV/AMF presentes o no en el binario bundled; si no están, F3 se reduce a documentar y cerrar (sin deps nuevas). Hecho: ffmpeg 9.0.2 de imageio-ffmpeg lista `h264_nvenc`/`h264_qsv`/`h264_amf` en esta máquina (RTX 3060; NVENC probado en vivo). Lección: NVENC rechaza frames bajo su mínimo y puede fallar en silencio (fichero 0 bytes sin excepción) → el probe se hace al tamaño real del frame.
+- [x] Si hay HW: detección en runtime, preferencia explícita del usuario, x264 como default histórico (determinismo byte a byte intacto por defecto). Hecho: `hw_encode=False` por defecto en prefs/UI/servicio; detección = `-encoders` + probe real de 1 frame cacheado por (encoder, calidad, tamaño); `write_mp4` reintenta con libx264 ante fallo (incl. salida vacía); `write_mp4_iter` sondea antes de consumir el iterador; la nota del encoder usado va a la lista `notify` visible al usuario.
+- [x] Progreso/estima honesta iguales que hoy (`ROADMAP.md:382,926`). Sin cambios: el probe es previo y rápido; el progreso sigue por frames escritos.
 
 **Gate:** sin la preferencia activada, MP4 byte-idéntico a hoy; con ella, vídeo válido y fallback probado.
 

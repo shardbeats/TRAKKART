@@ -271,18 +271,20 @@ def test_fingerprint_stable_and_sensitive():
     assert clip_fingerprint(_img_hygiene(), meta, chain, {**spec, "fps": 30}) != a
 
 
-def test_video_io_is_libx264_only():
+def test_video_io_defaults_to_libx264():
     import inspect
 
     from app import video_io
 
-    # Single software encoder by design: no hardware probing surface.
-    assert not hasattr(video_io, "available_encoders")
-    assert not hasattr(video_io, "resolve_encoder")
-    assert not hasattr(video_io, "reset_encoder_cache")
-    assert not hasattr(video_io, "HW_ENCODERS")
+    # F3: hardware probing exists but stays opt-in — `codec` is never a
+    # caller knob, and both writers default to historical libx264.
+    assert video_io.HW_ENCODERS == ("h264_nvenc", "h264_qsv", "h264_amf")
+    assert hasattr(video_io, "available_hw_encoders")
+    assert hasattr(video_io, "detect_hw_encoder")
     assert "codec" not in inspect.signature(video_io.write_mp4).parameters
     assert "codec" not in inspect.signature(video_io.write_mp4_iter).parameters
+    for fn in (video_io.write_mp4, video_io.write_mp4_iter):
+        assert inspect.signature(fn).parameters["hw_encode"].default is False
 
 
 def test_write_mp4_libx264(tmp_path):

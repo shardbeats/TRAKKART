@@ -83,6 +83,7 @@ class ExportDialog(QDialog):
         quality: int = 90,
         mp4: bool = False,
         mp4_size: str = "1080p",
+        hw_encode: bool = False,
         webp: bool = False,
         apng: bool = False,
         tiff: bool = False,
@@ -141,6 +142,7 @@ class ExportDialog(QDialog):
                            format=format, quality=quality, dpi=dpi, icc=icc)
         build_stills_section(self, col, sel, social=social, tiff=tiff)
         build_motion_section(self, col, sel, mp4=mp4, mp4_size=mp4_size,
+                             hw_encode=hw_encode,
                              webp=webp, apng=apng, gif_frames=gif_frames,
                              gif_mode=gif_mode, gif_fps=gif_fps,
                              gif_pingpong=gif_pingpong,
