@@ -23,7 +23,7 @@ class _FakeWorker:
     running = False
 
     def __init__(self, src, params, token, parent=None, *, full=False,
-                 target=None, max_side=640, silent=False):
+                 target=None, max_side=640, silent=False, draft=False):
         self.src = src
         self.params = params
         self.token = token
@@ -31,6 +31,7 @@ class _FakeWorker:
         self.target = target
         self.max_side = max_side
         self.silent = silent
+        self.draft = draft
         self.started = False
         self.finished_ok = _Sig()
         self.finished_err = _Sig()

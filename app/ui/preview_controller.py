@@ -13,6 +13,18 @@ from __future__ import annotations
 #: automatic.
 REFINE_IDLE_MS = 500
 
+#: H2: an async proxy renders as draft while the last interaction is this
+#: recent (monotonic seconds, stamped by `schedule_refresh`).
+DRAFT_WINDOW_MS = 1200
+
+
+def _interaction_recent(win) -> bool:
+    """True when the user interacted within DRAFT_WINDOW_MS (H2 draft gate)."""
+    import time
+
+    last = float(getattr(win, "_last_interaction_t", 0.0) or 0.0)
+    return last > 0 and (time.monotonic() - last) * 1000.0 < DRAFT_WINDOW_MS
+
 
 def preview_max_side(win) -> int:
     """Adaptive proxy long side: 640 floor, viewport-sized, 1600 cap.
@@ -243,7 +255,10 @@ def render_still(win) -> None:
     target = document_target(win, preset) if full_preview else None
     win._preview_is_proxy = not (full_preview or full)
     if heavy:
-        start_async(win, full=full_preview, target=target, max_side=side)
+        draft = (_interaction_recent(win)
+                 and not (full_preview or full))
+        start_async(win, full=full_preview, target=target, max_side=side,
+                    draft=draft)
         return
     t0 = time.perf_counter()
     from app import gpu as _gpu
@@ -292,7 +307,7 @@ def show(win, orig, res) -> None:
 
 def start_async(win, *, full: bool = False,
                 target: tuple[int, int] | None = None,
-                max_side: int | None = None) -> None:
+                max_side: int | None = None, draft: bool = False) -> None:
     from app.ui.preview_worker import PreviewWorker
     from app.ui.thread_safe import is_running
 
@@ -308,7 +323,7 @@ def start_async(win, *, full: bool = False,
     win._preview_token += 1
     win._preview_worker = PreviewWorker(
         win.src.copy(), win._render_kwargs(), win._preview_token,
-        full=full, target=target,
+        full=full, target=target, draft=bool(draft),
         max_side=int(max_side or preview_max_side(win)),
     )
     win._preview_worker.finished_ok.connect(win._on_preview_done)

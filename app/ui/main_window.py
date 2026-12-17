@@ -623,10 +623,10 @@ class MainWindow(QMainWindow):
 
         _pc.show(self, orig, res)
 
-    def _start_preview_async(self) -> None:
+    def _start_preview_async(self, **kwargs) -> None:
         from app.ui import preview_controller as _pc
 
-        _pc.start_async(self)
+        _pc.start_async(self, **kwargs)
 
     def _on_preview_done(self, qimg, pil_img, token: int) -> None:
         from app.ui import preview_controller as _pc
