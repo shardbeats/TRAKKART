@@ -1381,7 +1381,12 @@ served as the transcription reference.
   G3 border DONE (canvas expandido en su posición de pila, slot 12);
   G4 warp pre-FX DONE (único líquido: campo horneado en CPU vía
   `liquid_warp.warp_offsets`, resample GPU nearest/bilinear, paridad
-  ≤1 LSB; mezclas de líquidos siguen CPU enteras).
+  ≤1 LSB; mezclas de líquidos siguen CPU enteras); G5 Jacobi GPU NO-GO
+  (spike: 0.12x a grid real 128, `project` es 36% del bake warm →
+  ganancia máx. teórica 1.55x < gate 2x; njit F2a sigue siendo el
+  kernel, ver BASELINE); G6 HW-decode N/A con superficie real
+  (import de clip `clip_read` ya baja en ffmpeg; SW 0.60 s vs CUDA
+  5.84 s en 4K→720p medido, ver BASELINE).
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

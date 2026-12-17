@@ -74,17 +74,17 @@
 
 **Files:** Spike `tools/gpu_spike_jacobi.py`; salida: implementación en `app/gpu.py`/`app/gpu_shaders.py` (pase de proyección ping-pong, `PRESSURE_ITERS` iteraciones) **o** NO-GO en `BASELINE.md` + ROADMAP §10.
 
-- [ ] Spike: Jacobi (`app/liquid_ink.py:272 project`, kernel CPU `app/accelerate.py:730 jacobi_project`, suma izquierda-a-derecha float32, sin fastmath) en shader con doble buffer; comparar campo `p` final vs njit: maxdiff y nº píxeles >1 (el 1 LSB se aplica sobre el campo normalizado al rango de salida renderizada, vía cadena preview completa con ink).
-- [ ] Medir ganancia real en preview 640px y Full: hoy ink base ≈0.66 s (640px) / 1.45 s (3000px) tras F2a. Si el spike no da ≥2× **y** ≤1 LSB, NO-GO (la GPU no compensa frente al njit).
-- [ ] Si GO: wiring preview-only tras el mismo gate "ink como único líquido" análogo a G4, con fallback CPU; tests `test_liquid.py` intactos (CPU sigue siendo referencia).
-- [ ] Commit + push (código o solo docs si NO-GO).
+- [x] Spike: Jacobi (`app/liquid_ink.py:272 project`, kernel CPU `app/accelerate.py:730 jacobi_project`, suma izquierda-a-derecha float32, sin fastmath) en shader con doble buffer; comparar campo `p` final vs njit: maxdiff y nº píxeles >1 (el 1 LSB se aplica sobre el campo normalizado al rango de salida renderizada, vía cadena preview completa con ink). (NO-GO por velocidad antes que por paridad: ver BASELINE.)
+- [x] Medir ganancia real en preview 640px y Full: hoy ink base ≈0.66 s (640px) / 1.45 s (3000px) tras F2a. Si el spike no da ≥2× **y** ≤1 LSB, NO-GO (la GPU no compensa frente al njit). (Medido: CPU 0.35 ms/call vs GPU 3.0 ms/call a grid real 128 (0.12x); `project` = 36% del bake warm → ganancia máx. 1.55x < 2x. NO-GO.)
+- [x] Si GO: wiring preview-only tras el mismo gate "ink como único líquido" análogo a G4, con fallback CPU; tests `test_liquid.py` intactos (CPU sigue siendo referencia). (No aplica: NO-GO, sin wiring.)
+- [x] Commit + push (código o solo docs si NO-GO).
 
 ### G6 — Decode HW de entrada: verificación y cierre N/A
 
 **Files:** Solo docs (`BASELINE.md`/ROADMAP) salvo sorpresa.
 
-- [ ] Verificar si existe importación de vídeo como fuente (hoy las fuentes son stills; vídeo es solo export). Si no existe superficie, cerrar N/A con evidencia (grep de lectores de vídeo) — sin construir nada.
-- [ ] Si apareciera una superficie (frames de MOTION se renderizan, no se decodifican), reevaluar en ese momento.
+- [x] Verificar si existe importación de vídeo como fuente (hoy las fuentes son stills; vídeo es solo export). Si no existe superficie, cerrar N/A con evidencia (grep de lectores de vídeo) — sin construir nada. (Premisa desactualizada: SÍ existe superficie — import de clip en `app/clip_read.py` vía imageio-ffmpeg; sin hwaccel en todo `app/`.)
+- [x] Si apareciera una superficie (frames de MOTION se renderizan, no se decodifican), reevaluar en ese momento. (Reevaluado y cerrado N/A: decode SW 4K→720p 0.60 s vs ruta CUDA 5.84 s + cadena de filtros frágil; import es one-shot ya optimizado con downscale in-ffmpeg. Ver BASELINE G6.)
 
 ### G7 — Presentación sin readback (spike QOpenGLWidget)
 

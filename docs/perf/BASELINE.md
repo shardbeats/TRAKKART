@@ -119,6 +119,43 @@ bound for any shader version) also exceeds the gate (glow maxdiff 2-3),
 because Pillow's blur kernel is not a plain discrete gaussian at
 sigma=radius. Glow stays **CPU-locked**; spike script removed.
 
+## G5 Jacobi spike (2026-12-17, RTX 3060): NO-GO
+
+Ping-pong float-texture Jacobi (24 sweeps, divergence baked on CPU with
+the exact `_project_kernel` expression, Neumann walls) vs njit
+`jacobi_project`. Speed fails decisively at the real velocity-grid size
+(128 side cap, `INK_VEL_SIDE`): CPU 0.35 ms/call vs GPU 3.0 ms/call
+(0.12x; launch/upload/readback overhead dominates a 128x96 grid; at
+512x384 reference size 3.0 ms CPU vs 16.5 ms GPU, 0.18x). Warm ink bake
+measured separately: 55.7 ms total at 128x96 with `project` = 19.8 ms
+(36%, 0.33 ms/call) — even a zero-cost projection caps the total ink
+gain at 1.55x, below the plan's 2x gate, and the GPU path is slower
+than njit before parity is even considered (the spike shader also did
+not reach <=1 LSB: float32 sweep ordering plus FBO/upload texture
+orientation mismatches). Jacobi projection stays on the njit CPU kernel
+(F2a); a GPU win would require moving the whole solver (advect +
+vorticity + projection) on-device across all 60 steps, which is out of
+the G5 scope. Spike script removed.
+
+## G6 HW decode verification (2026-12-17): N/A, nothing built
+
+The plan premise ("sources are stills; video is export-only") is
+outdated: clip import exists (`app/clip.py`/`clip_read.py`/
+`clip_probe.py`/`clip_mux.py`, imageio-ffmpeg `get_reader` with
+in-ffmpeg proxy downscale and `-vf fps=N` VFR normalization). No
+hwaccel usage anywhere in `app/` (grep: only the F3 HW *encoder*
+names). Measured on this machine (bundled ffmpeg, 6 s 4K30 testsrc2
+clip, decode + fps + scale to 1280x720, null sink): software
+**0.60 s**; `-hwaccel cuda -hwaccel_output_format cuda` +
+`scale_cuda,hwdownload,format=nv12,fps` **5.84 s** (and plain
+`-hwaccel cuda` without the output-format flag fails the filter
+graph: fps/scale_cuda cannot consume the delivered nv12/cuda
+mismatch). Import is a cold one-shot path already optimized by the
+in-ffmpeg downscale (11x per `clip_read` notes); HW decode would add
+per-platform hwaccel names, a hwdownload filter chain, and an
+F3-style probe/fallback for a slower result. Closed N/A; reopen only
+if import time is ever measured hot.
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete
