@@ -107,6 +107,18 @@ assert). Parity gate ≤1 LSB holds on the pinned harness
 (verified by stash A/B, identical counts with/without F4) — a
 pre-existing 4a dither-parity edge, not introduced by the post pass.
 
+## G2 glow spike (2026-12-17, RTX 3060): NO-GO
+
+Separable GLSL gaussian (sigma=radius, trunc 3sigma, edge clamp, H/V
+FBO passes with uint8 quantization between) + screen composite vs
+`app/fx.py:apply_glow` (Pillow `GaussianBlur`) on the pinned harness
+(gradient/photo/flat, radii 2/8/20, thresholds 0/128, intensity 60):
+worst maxdiff **5 LSB** (gradient r=20 t=0); photo r=8/20 t=0 = 3;
+only flat matches exactly. A float64 numpy separable gaussian (upper
+bound for any shader version) also exceeds the gate (glow maxdiff 2-3),
+because Pillow's blur kernel is not a plain discrete gaussian at
+sigma=radius. Glow stays **CPU-locked**; spike script removed.
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete

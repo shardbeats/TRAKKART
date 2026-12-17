@@ -1375,6 +1375,9 @@ served as the transcription reference.
   3000px: GPU 278ms vs CPU 1190ms (`docs/perf/BASELINE.md`). Nota:
   divergencia de píxeles aislados a 3000px con ruido semilla-7 preexiste
   en HEAD (4a), verificada por A/B con stash — no introducida por 4b.
+  Plan G: G1 (slice/wave/chroma/halftone/pasteup, multi-pase ping-pong)
+  DONE dic-2026, paridad ≤1 LSB; G2 glow NO-GO (spike GLSL separable:
+  peor 5 LSB vs Pillow `GaussianBlur`; glow CPU-locked, ver BASELINE).
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

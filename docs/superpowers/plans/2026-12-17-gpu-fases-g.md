@@ -49,9 +49,9 @@
 
 **Files:** Spike en `tools/gpu_spike_glow.py` (temporal); si GO: Modify `app/gpu.py`, `app/gpu_shaders.py` (pases H/V ping-pong de blur gaussiano separable), `tests/test_gpu_parity.py`; si NO-GO: solo `docs/perf/BASELINE.md` + ROADMAP §10.
 
-- [ ] Spike: reproducir `app/fx.py:apply_glow` (blur `GaussianBlur(radius)` + screen blend + umbral smoothstep) con blur separable GLSL; medir maxdiff vs CPU en set pinneado (radios 2/8/20, threshold 0/128).
-- [ ] Decisión: ≤1 LSB alcanzable → implementar como pases previos al pase post (el blur rompe "un pase" pero sigue siendo una subida/lectura); si no, NO-GO documentado y glow sigue CPU-locked.
-- [ ] Commit + push.
+- [x] Spike: reproducir `app/fx.py:apply_glow` (blur `GaussianBlur(radius)` + screen blend + umbral smoothstep) con blur separable GLSL; medir maxdiff vs CPU en set pinneado (radios 2/8/20, threshold 0/128). (Peor 5 LSB; ver BASELINE.)
+- [x] Decisión: ≤1 LSB alcanzable → implementar como pases previos al pase post (el blur rompe "un pase" pero sigue siendo una subida/lectura); si no, NO-GO documentado y glow sigue CPU-locked. (**NO-GO**: glow CPU-locked.)
+- [x] Commit + push. (Solo docs; spike eliminado.)
 
 ### G3 — Border (canvas que crece)
 
