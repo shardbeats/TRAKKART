@@ -1390,7 +1390,11 @@ served as the transcription reference.
   readback NO-GO (moderngl en `QOpenGLWidget` funciona a nivel básico,
   pero la pierna PIL→QPixmap es 1.26 ms/frame a 640px ~1% del frame
   Live, sharing cross-context sin probar y offscreen nunca llama
-  `initializeGL` → sin cobertura; UI intacta, ver BASELINE).
+  `initializeGL` → sin cobertura; UI intacta, ver BASELINE); G8 export
+  GPU opt-in DONE dic-2026 (`gpu_export=False` por defecto, patrón F3:
+  still + frames planos por `render_full_kwargs` a tamaño documento,
+  fallback CPU por still/frame con nota; dissolve/morph siguen CPU;
+  default byte-idéntico, hashes intactos).
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

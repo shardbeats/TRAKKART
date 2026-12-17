@@ -105,6 +105,13 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
   encoder (NVENC/QSV/AMF, probed with a real frame at export time) it is
   used; otherwise it falls back to `libx264` and the result note says
   so. Unchecked, output is identical to before.
+- **GPU export (opt-in, G8):** the "GPU export (still/animation)"
+  checkbox in the export dialog, next to HW encode. When on, the still
+  and plain animation frames render through the GPU chain at document
+  size when the recipe is supported; any failure falls back to CPU per
+  still/frame and the result note says so (pixels may differ slightly
+  from the CPU render; dissolve/morph stay on CPU). Unchecked, bytes
+  are identical to before.
 - **Modulation matrix (preset, v2.21.0):** MOTION → Details →
   Modulation matrix: 6 sources (2 LFOs sine/triangle/saw/square with
   loops 1-8, phase and bipolar; 2 point envelopes loop/one-shot;

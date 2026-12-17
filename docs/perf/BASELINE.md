@@ -185,6 +185,22 @@ plan's GO criteria, so the UI is untouched:
 Reopen only if the presentation leg is ever measured hot (it is
 ~1% of a Live frame today).
 
+## G8 opt-in GPU export (2026-12-17): implemented, default off
+
+`gpu_export` (pref aditiva, patrón `hw_encode` de F3) rinde el still y
+los frames planos de animación con `render_full_kwargs` a tamaño
+documento cuando `supports()` pasa; cualquier fallo GL o receta no
+soportada cae a CPU por still/frame, con nota honesta vía `notify`
+(still GPU/CPU, y "dissolve/morph quedan en CPU" en esos modos).
+Dissolve/morph no se tocaron: siguen en el motor de partículas CPU.
+El kwarg solo se pasa si está activo (stream MP4 largo incluido), así
+los fakes históricos y el default quedan byte-idénticos;
+`tests/reference_hashes.json` intacto verificado con el default.
+Tests: `tests/test_gpu_export.py` (prefs roundtrip/normalize, plumbing
+de opts, fallback byte-idéntico sin GL en still y en frames, y render
+real cuando hay GPU). Subsets afectados verdes (export/gif/hw/parity/
+ui-export) y flake8 limpio.
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete

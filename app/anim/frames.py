@@ -201,6 +201,7 @@ def gif_frames(
     img_b: Image.Image | list | None = None,
     fps: int | None = None,
     envelopes=None,
+    gpu_export: bool = False,
 ) -> list[Image.Image]:
     """Build frames from the still image using pipeline render() + post anim.
 
@@ -216,6 +217,9 @@ def gif_frames(
     joint-hold; uniform fps playback); transition frames ignore it.
     `envelopes` (session-only, never in presets) modulates motion_amount,
     drift_amount and grain over t=i/n; empty/None renders byte-identical.
+    `gpu_export` (G8 opt-in, default off) renders plain-mode frames via
+    the GPU full chain where supported, CPU per frame otherwise;
+    dissolve/morph stay on CPU either way.
     """
     if mode not in GIF_MODES:
         mode = "both"
@@ -253,7 +257,7 @@ def gif_frames(
     _check_gif_budget(n, small.width, small.height)
     out = list(iter_plain_frames(
         img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
-        _small=small))
+        _small=small, gpu_export=bool(gpu_export)))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -390,7 +394,8 @@ def _anim_base_key(spec) -> tuple:
 def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
                       envelopes=None, hold_cap: int | None = None,
-                      _small: Image.Image | None = None):
+                      _small: Image.Image | None = None,
+                      gpu_export: bool = False):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -400,6 +405,10 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     one is built, never the other way around.
     `_small` reuses an already-fitted canvas (gif_frames shares its own
     so `_canvas_a` runs once per export, not twice).
+    `gpu_export` (G8 opt-in, default off = CPU bytes) tries the GPU
+    full chain per frame (`render_full_kwargs` on the fitted canvas)
+    and falls back to the CPU base+stack path on any miss/failure;
+    the per-frame glitch/crt/grain/dust post steps stay CPU either way.
     """
     from app.ordered_maps import march_offset
     from app.render_params import normalize_scanlines, normalize_slice_bands
@@ -523,6 +532,18 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     # the rendered base (apply_stack never mutates it, same contract as
     # the preview stage cache in services/render_service.py).
     _base_cache: dict = {"key": None, "base": None}
+    # G8 opt-in GPU frame render (resolved once; per-frame gate below).
+    _gpu_supports = _gpu_render_full = None
+    _gpu_ok = False
+    if gpu_export:
+        try:
+            from app import gpu as _gpu_mod
+
+            _gpu_ok = bool(_gpu_mod.available())
+            _gpu_supports = _gpu_mod.supports
+            _gpu_render_full = _gpu_mod.render_full_kwargs
+        except Exception:  # noqa: BLE001
+            _gpu_ok = False
 
     def _sheen(frame: Image.Image, progress: float, amount: float, loops: float) -> Image.Image:
         """sheen_sweep con la grilla `d` precomputada una vez por dims."""
@@ -601,13 +622,21 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         if vals:
             kwargs = apply_values_to_kwargs(kwargs, vals)
         spec = RenderSpec(**kwargs)
-        _key = _anim_base_key(spec)
-        if _key == _base_cache["key"]:
-            frame = apply_stack(_base_cache["base"], spec)
-        else:
-            _base_cache["base"] = render_base(small, spec)
-            _base_cache["key"] = _key
-            frame = apply_stack(_base_cache["base"], spec)
+        frame = None
+        if _gpu_ok:
+            try:
+                if _gpu_supports(kwargs):
+                    frame = _gpu_render_full(small, kwargs)
+            except Exception:  # noqa: BLE001
+                frame = None
+        if frame is None:
+            _key = _anim_base_key(spec)
+            if _key == _base_cache["key"]:
+                frame = apply_stack(_base_cache["base"], spec)
+            else:
+                _base_cache["base"] = render_base(small, spec)
+                _base_cache["key"] = _key
+                frame = apply_stack(_base_cache["base"], spec)
         ang = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
         if want_sheen and amt > 0:

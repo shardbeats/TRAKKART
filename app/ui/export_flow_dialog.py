@@ -110,6 +110,7 @@ def export(win, quick: bool = False) -> None:
         if prefs.out_dir and prefs_match:
             init_gopts["mp4_size"] = getattr(prefs, "mp4_size", "1080p")
             init_gopts["hw_encode"] = bool(getattr(prefs, "hw_encode", False))
+            init_gopts["gpu_export"] = bool(getattr(prefs, "gpu_export", False))
             init_gopts["gif_compress"] = getattr(prefs, "gif_compress", "balanced")
             init_gopts["gif_target_mb"] = getattr(prefs, "gif_target_mb", 10)
             for key in ("mp4", "webp", "apng", "tiff", "social", "sep", "sep_trap", "sp404"):
@@ -185,6 +186,7 @@ def export(win, quick: bool = False) -> None:
                 sp404=bool(gopts.get("sp404", False)),
                 mp4=bool(gopts.get("mp4", False)),
                 hw_encode=bool(gopts.get("hw_encode", False)),
+                gpu_export=bool(gopts.get("gpu_export", False)),
                 gif_frames=int(gopts["frames"]), gif_mode=str(gopts["mode"]),
                 gif_fps=int(gopts["fps"]), gif_size=int(gopts["size"]),
                 gif_pingpong=bool(gopts["pingpong"]),

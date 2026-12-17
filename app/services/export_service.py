@@ -105,6 +105,7 @@ def export_full(
     mp4_size: str | int | None = None,
     mp4_fps: int | None = None,
     hw_encode: bool = False,
+    gpu_export: bool = False,
     webp: bool = False,
     apng: bool = False,
     tiff: bool = False,
@@ -130,6 +131,11 @@ def export_full(
     (single-export; batch keeps the GIF route). `hw_encode` (opt-in,
     default off) prefers a probed hardware H.264 encoder and falls back
     to libx264, reported via `notify`; off keeps the historical call.
+    `gpu_export` (G8 opt-in, default off) renders the still (and plain
+    animation frames) through the GPU full chain at document size when
+    supported, with CPU fallback per still/frame; the outcome is
+    reported honestly via `notify` and pixels may differ slightly
+    from the CPU render. Off keeps export bytes identical.
     Stills stay full-doc;
     MP4 renders at `mp4_size` (Canvas/1080p/720p, default 1080p) so a
     3000px doc at 60fps doesn't ship hundreds of MB. ~9:16 docs snap
@@ -174,7 +180,30 @@ def export_full(
     want_sp404 = bool(sp404)
     if progress is not None:
         progress("still", 0, 1)
-    res = render_full(src, preset, dpi=int(dpi if dpi is not None else 300))
+    res = None
+    _gpu_still = False
+    if gpu_export:
+        try:
+            from app import gpu as _gpu_mod
+            from app.render_params import preset_to_render_kwargs
+
+            _gpu_kwargs = preset_to_render_kwargs(
+                preset, dpi=int(dpi if dpi is not None else 300))
+            if bool(_gpu_mod.available()) and _gpu_mod.supports(_gpu_kwargs):
+                res = _gpu_mod.render_full_kwargs(src, _gpu_kwargs)
+                _gpu_still = True
+        except Exception:  # noqa: BLE001
+            res = None
+            _gpu_still = False
+    if res is None:
+        res = render_full(src, preset, dpi=int(dpi if dpi is not None else 300))
+    if gpu_export and notify is not None:
+        notify.append(
+            "GPU export: still rendered on GPU (pixels may differ "
+            "slightly from the CPU render)"
+            if _gpu_still else
+            "GPU export requested but unavailable/unsupported here: "
+            "CPU render used")
     if progress is not None:
         progress("still", 1, 1)
 
@@ -243,6 +272,13 @@ def export_full(
         elif (want_gif or want_webp or want_apng or want_mp4) and not list_skipped:
             # GIF (and short MP4s) keep the capped list path (<=GIF_LIST_MAX,
             # ping-pong intact). Long particle MP4s stream below without it.
+            # G8: only pass gpu_export when opted in (historical calls stay
+            # untouched); dissolve/morph ignore it and stay CPU (noted).
+            _gpu_frames_kw = {"gpu_export": True} if gpu_export else {}
+            if gpu_export and mode_eff in ("dissolve", "morph") \
+                    and notify is not None:
+                notify.append(
+                    "GPU export: dissolve/morph frames stay on CPU")
             frames = _gif_frames(
                 src, preset,
                 frames=n_req,
@@ -252,6 +288,7 @@ def export_full(
                 img_b=morph_src,
                 fps=int(fps),
                 envelopes=envelopes,
+                **_gpu_frames_kw,
             )
         if want_mp4 and mode_eff in ("dissolve", "morph"):
             from app.gif import MAX_MP4_FRAMES, MAX_TOTAL_FRAMES, plan_dissolve
@@ -359,10 +396,15 @@ def export_full(
                 from app.anim.frames import iter_plain_frames
                 from app.video_io import write_mp4_iter
 
+                # G8: only pass gpu_export when opted in (historical calls
+                # and test fakes stay untouched, same rule as _hw_kw).
+                _gpu_stream_kw = {"gpu_export": True} if gpu_export else {}
+
                 def _plain_at_mp4_dims():
                     for _f in iter_plain_frames(
                             src, preset, n=int(n_req), mode=mode_eff,
-                            max_side=mp4_side, fps=int(fps), envelopes=envelopes):
+                            max_side=mp4_side, fps=int(fps),
+                            envelopes=envelopes, **_gpu_stream_kw):
                         if (_f.width, _f.height) != (mp4_w, mp4_h):
                             yield _f.resize((mp4_w, mp4_h), Image.BILINEAR)
                         else:

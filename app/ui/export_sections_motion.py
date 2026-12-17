@@ -11,6 +11,7 @@ from __future__ import annotations
 
 def build_motion_section(dlg, col, selection, *, mp4: bool = False,
                          mp4_size: str = "1080p", hw_encode: bool = False,
+                         gpu_export: bool = False,
                          webp: bool = False,
                          apng: bool = False, gif_frames: int = 6,
                          gif_mode: str = "both", gif_fps: int = 8,
@@ -70,6 +71,12 @@ def build_motion_section(dlg, col, selection, *, mp4: bool = False,
         dlg.chk_hw_encode.setEnabled(False)
         dlg.chk_hw_encode.setToolTip("Settings → Extras → Install video")
     col.addWidget(dlg.chk_hw_encode)
+    # -- GPU export (G8, opt-in): still/plain frames via the GPU chain when
+    # supported; CPU fallback per still/frame, noted in the result --
+    dlg.chk_gpu_export = QCheckBox("GPU export (still/animation)")
+    dlg.chk_gpu_export.setChecked(bool(gpu_export))
+    dlg.chk_gpu_export.setToolTip("Render the still and plain animation frames on GPU when supported; falls back to CPU per frame, noted in the result. Pixels may differ slightly from CPU")
+    col.addWidget(dlg.chk_gpu_export)
     # -- GIF compression (R3 keys): off ships legacy bytes, balanced/social
     # run gifsicle; the target only applies to social (1-100MB) --
     from PySide6.QtWidgets import QComboBox as _Cmb2
@@ -164,6 +171,8 @@ def gif_opts(dlg) -> dict:
     g["mp4"] = bool(dlg.chk_mp4.isChecked() and dlg._video_ok)
     g["hw_encode"] = bool(getattr(dlg, "chk_hw_encode", None) is not None
                           and dlg.chk_hw_encode.isChecked() and dlg._video_ok)
+    g["gpu_export"] = bool(getattr(dlg, "chk_gpu_export", None) is not None
+                           and dlg.chk_gpu_export.isChecked())
     g["webp"] = bool(dlg.chk_webp.isChecked())
     g["apng"] = bool(dlg.chk_apng.isChecked())
     g["tiff"] = bool(dlg.chk_tiff.isChecked())

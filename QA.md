@@ -594,6 +594,13 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
   candidate stack parity ≤1 LSB in `tests/test_gpu_parity.py`; any
   active non-candidate (grain/dust/mosh/jpeg/blur/pixelsort/…) keeps
   the whole tail on CPU. Export/batch/CLI/video never use the GPU tail.
+- GPU export (G8, opt-in): `gpu_export` pref (default off) renders the
+  still and plain animation frames via the GPU full chain at document
+  size when supported, CPU fallback per still/frame with an honest
+  `notify` note; dissolve/morph stay CPU. Gate:
+  `tests/test_gpu_export.py` (prefs/plumbing, GL-absent fallback
+  byte-identical in stills and frames, real-GPU render when present).
+  Default off: export bytes identical, `reference_hashes.json` intact.
 - Missing video extra (`imageio`/`imageio-ffmpeg` absent): `has_video()`
   is False, `write_mp4*` raises `VideoBackendMissing` with pip
   instructions (no ImportError traceback); stills/GIF keep working.

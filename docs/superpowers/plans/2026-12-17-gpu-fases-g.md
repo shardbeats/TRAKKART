@@ -99,10 +99,10 @@
 
 **Files:** Modify `app/export_prefs.py` (pref aditiva `gpu_export=False`, patrón `hw_encode` de F3), `app/services/export_service.py`, `app/ui/export_sections_motion.py` (casilla junto a la de HW encode) u opts equivalentes; docs `MANUAL.md`/`MANUAL_EN.md`/`QA.md`/`ROADMAP.md`/`CHANGELOG.md`.
 
-- [ ] `gpu_export=True` → export de stills/animación usa la cadena GPU de preview a tamaño documento (`render_full_kwargs`) con fallback CPU ante fallo GL y **nota honesta** en el resultado (patrón `notify` de F3). Default False: bytes idénticos, `reference_hashes.json` intacto — el gate se verifica con el default, no con la opción.
-- [ ] Tests: prefs roundtrip/normalize, plumbing de opts, fallback forzando GL ausente, y default-byte-identical (suite existente sin tocar).
-- [ ] Docs de cierre del plan G: MANUAL (casilla + nota de divergencia posible), QA (gate nuevo), ROADMAP §10 (estado final 4b/G1–G8, NO-GOs), CHANGELOG en la entrada 2.22.0 en curso.
-- [ ] Commit + push. Fuera de este plan (como en el anterior): bump de versión, builds de release, tag y publicación.
+- [x] `gpu_export=True` → export de stills/animación usa la cadena GPU de preview a tamaño documento (`render_full_kwargs`) con fallback CPU ante fallo GL y **nota honesta** en el resultado (patrón `notify` de F3). Default False: bytes idénticos, `reference_hashes.json` intacto — el gate se verifica con el default, no con la opción. Alcance honesto: still + frames planos (plain) vía `iter_plain_frames(gpu_export=...)`; dissolve/morph quedan CPU con nota. El kwarg solo se pasa cuando está activo (fakes históricos intactos, mismo patrón `_hw_kw`).
+- [x] Tests: prefs roundtrip/normalize, plumbing de opts, fallback forzando GL ausente, y default-byte-identical (suite existente sin tocar). `tests/test_gpu_export.py` (5).
+- [x] Docs de cierre del plan G: MANUAL (casilla + nota de divergencia posible), QA (gate nuevo), ROADMAP §10 (estado final 4b/G1–G8, NO-GOs), CHANGELOG en la entrada 2.22.0 en curso.
+- [x] Commit + push. Fuera de este plan (como en el anterior): bump de versión, builds de release, tag y publicación.
 
 ## Orden de ejecución recomendado
 

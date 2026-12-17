@@ -106,6 +106,13 @@ foto (0 = solo pigmento). Todo con los sliders del panel LIQUID:
   usable (NVENC/QSV/AMF, probado con un frame real al exportar), se usa;
   si no, cae a `libx264` y la nota del resultado lo dice. Sin la casilla,
   salida idéntica a siempre.
+- **GPU export (opt-in, G8):** casilla "GPU export (still/animation)" en
+  el diálogo de export, junto a la de HW encode. Activa, el still y los
+  frames planos de animación se rinden con la cadena GPU a tamaño
+  documento cuando la receta es soportada; ante cualquier fallo cae a
+  CPU por still/frame y la nota del resultado lo dice (los píxeles
+  pueden diferir ligeramente del render CPU; dissolve/morph quedan en
+  CPU). Sin la casilla, bytes idénticos a siempre.
 - **Matriz de modulación (preset, v2.21.0):** MOTION → Details →
   Modulation matrix: 6 fuentes (2 LFO sine/triangle/saw/square con
   loops 1-8, fase y bipolar; 2 envelopes de puntos loop/one-shot;
