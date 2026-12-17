@@ -100,8 +100,12 @@ foto (0 = solo pigmento). Todo con los sliders del panel LIQUID:
   the preview was generated, the MOTION bar shows a ⚠ badge. Click
   Rebuild to refresh it. Exports always re-render fresh, so a stale
   preview can never produce a stale MP4.
-- **Encoder:** MP4 always uses software H.264 (`libx264`, bundled).
-  No hardware options, no probing: one encoder that works everywhere.
+- **Encoder:** MP4 usa por defecto software H.264 (`libx264`, bundled,
+  bytes deterministas). Opt-in: casilla "Hardware MP4 encode" en el
+  diálogo de export (MOTION): si el ffmpeg bundled trae un encoder HW
+  usable (NVENC/QSV/AMF, probado con un frame real al exportar), se usa;
+  si no, cae a `libx264` y la nota del resultado lo dice. Sin la casilla,
+  salida idéntica a siempre.
 - **Matriz de modulación (preset, v2.21.0):** MOTION → Details →
   Modulation matrix: 6 fuentes (2 LFO sine/triangle/saw/square con
   loops 1-8, fase y bipolar; 2 envelopes de puntos loop/one-shot;

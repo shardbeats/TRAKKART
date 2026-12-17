@@ -585,9 +585,15 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
 - Stale preview badge: `clip_fingerprint()` covers source + preset meta +
   chain repeat + anim spec; the ⚠ + Rebuild appear only when VIDEO frames
   predate current inputs. Exports always re-render, so MP4s never go stale.
-- Encoder: MP4 always uses software H.264 (`libx264`, bundled) — no
-  hardware probing, no selector, no fallback paths. One encoder that
-  works on every machine.
+- Encoder: MP4 defaults to software H.264 (`libx264`, bundled). The
+  opt-in "Hardware MP4 encode" checkbox (F3) probes NVENC/QSV/AMF with
+  a real frame at export; probe/encode failure falls back to libx264
+  with an honest note (`tests/test_hw_encode.py`, incl. real NVENC when
+  present). Default off: MP4 bytes identical to before.
+- GPU post-FX (F4, preview only): `supports_post` all-or-nothing gate;
+  candidate stack parity ≤1 LSB in `tests/test_gpu_parity.py`; any
+  active non-candidate (grain/dust/mosh/jpeg/blur/pixelsort/…) keeps
+  the whole tail on CPU. Export/batch/CLI/video never use the GPU tail.
 - Missing video extra (`imageio`/`imageio-ffmpeg` absent): `has_video()`
   is False, `write_mp4*` raises `VideoBackendMissing` with pip
   instructions (no ImportError traceback); stills/GIF keep working.

@@ -101,8 +101,8 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 ### F6 — Cierre condicional y docs
 
-- [ ] AllSIMD: solo si F0/F2 muestran resize/blur dominantes. Modo `exact` (`PILLOW_ALLSIMD_FAST=0`), variante de build, revalidación de paridad estilo `test_gpu_parity`. Si no, se descarta con los datos en `BASELINE.md`.
-- [ ] Docs: `MANUAL.md`/`MANUAL_EN.md` (solo superficie nueva: preferencia HW, avisos), `QA.md` (gate), `ROADMAP.md` (§5/§10 actualizados), entrada CHANGELOG.
+- [x] AllSIMD: solo si F0/F2 muestran resize/blur dominantes. Modo `exact` (`PILLOW_ALLSIMD_FAST=0`), variante de build, revalidación de paridad estilo `test_gpu_parity`. Si no, se descarta con los datos en `BASELINE.md`. Hecho: NO-GO registrado en `BASELINE.md` (sin etapa resize/blur dominante medida) + ROADMAP M4.
+- [x] Docs: `MANUAL.md`/`MANUAL_EN.md` (solo superficie nueva: preferencia HW, avisos), `QA.md` (gate), `ROADMAP.md` (§5/§10 actualizados), entrada CHANGELOG. Hecho en el commit de cierre F6.
 - [ ] **Fuera de este plan:** bump a 2.22.0, builds de release, tag y publicación — siguen necesitando su propio go-ahead.
 
 ## Orden de ejecución recomendado

@@ -381,6 +381,8 @@ extra (per §4: never in the base exe).
   (export itself always re-renders fresh, so MP4s can't go stale).
   MP4 uses the bundled software H.264 encoder only (no hardware
   probing, no selector): one path that works on every machine.
+  (Superseded dic-2026 by F3: opt-in hardware encode, probed, default
+  off = this historical path byte-identical; see §10/CHANGELOG.)
   Pinned by `tests/test_export_hygiene.py`.
 - Phase D — docs + gates (done): MANUAL section "Datamosh, segments and
   export hygiene" (10 flavors, Repeat, ⚠ Rebuild, encoder select) + README
@@ -1362,11 +1364,17 @@ served as the transcription reference.
    a `GPU`/`CPU` status suffix; `moderngl` in `requirements.txt`
    (+~0.1MB to the exe, reviewed). Export/batch/CLI/video stay
    untouched (CPU).
-- Step 4b — GPU post-FX: NOT started (future work; post runs on CPU
-  today, fast enough at proxy size for v1). Proposal drafted
-  nov-2026 in `docs/srs-gpu-postfx.md` (subset scope + all-or-nothing
-  tail rule + parity criteria) — needs explicit owner approval
-  before any implementation.
+- Step 4b — GPU post-FX: DONE dic-2026 (owner GO vía "hacemos
+  todas"). `supports_post()` todo-o-nada en `app/gpu.py`: subset v1 =
+  brand + vignette/scanlines/grille/letterbox/fade/split_tone/
+  gradient_map (≤8 stops) en un pase (`POSTFX_330`), truncamiento
+  uint8 por efecto espejo del CPU; border/halftone/slice/wave/chroma/
+  pasteup y efectos RNG/codec/blur quedan CPU. Solo preview
+  (Live/Still/Full); export/batch/CLI/video CPU byte-idénticos.
+  Paridad ≤1 LSB en `tests/test_gpu_parity.py` (13 pass); spike Full
+  3000px: GPU 278ms vs CPU 1190ms (`docs/perf/BASELINE.md`). Nota:
+  divergencia de píxeles aislados a 3000px con ruido semilla-7 preexiste
+  en HEAD (4a), verificada por A/B con stash — no introducida por 4b.
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 
@@ -1438,7 +1446,10 @@ evaluation only — nothing enters `requirements.txt` without a GO.
   BSD-3, pure-python, PySide6-tested, offline, ~+0.5MB, QSS-safe.
   `pip install superqt`. Pins: `tests/test_ux.py`
   (+ range slider offscreen, session-only curves) — no theme change.
-- M4 Pillow-AllSIMD (drop-in Pillow) — EVAL ONLY, not default.
+- M4 Pillow-AllSIMD (drop-in Pillow) — NO-GO for now (dic-2026, F6):
+  F0/F2 measured no resize/blur-dominated stage (hot stages = ink
+  solver + FX stack), so the exact-mode win doesn't pay today.
+  `docs/perf/BASELINE.md`. EVAL ONLY if that profile changes.
   3-6x resize/blur/filter wins, same `PIL` API, ~+0MB (replaces
   Pillow). BUT fast-mode pixels differ a few levels → breaks
   bit-identical parity. Rule: eval in `exact` mode
