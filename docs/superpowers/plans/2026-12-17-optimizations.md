@@ -93,9 +93,9 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 **Files:** Modify `.github/workflows/ci.yml`; sin tocar `tools/` salvo artefactos.
 
-- [ ] Sharding del job fast (matriz 2–3 runners partida por fichero de test) usando el `--durations` de F0.
-- [ ] Cachés: pip (`setup-python@v7` cache) y, si compensa, numba_cache entre corridas.
-- [ ] Nightly sigue completo; el fast por push debe bajar del tiempo de la corrida mala de referencia (2h08m).
+- [x] Sharding del job fast (matriz 2–3 runners partida por fichero de test) usando el `--durations` de F0. Hecho: matriz de 3 shards con bin-pack voraz por tamaño de fichero en el propio workflow (76 ficheros, cargas ~8.7k líneas/shard), `--durations=10` por shard, lint en job propio, fuzzer solo en shard 0.
+- [x] Cachés: pip (`setup-python@v7` cache) y, si compensa, numba_cache entre corridas. Hecho: caché pip en los tres jobs (clave: lock + dev) y `actions/cache` sobre `.numba_cache` (`NUMBA_CACHE_DIR` del workspace, clave con hash del lock).
+- [ ] Nightly sigue completo; el fast por push debe bajar del tiempo de la corrida mala de referencia (2h08m). Nightly intacto (job `full` sin cambios de alcance); el tiempo por shard se verifica en la corrida del propio push de F5.
 
 **Gate:** push a rama → fast verde con tiempos por shard en el log; nightly intacto.
 
