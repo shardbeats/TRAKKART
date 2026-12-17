@@ -238,10 +238,18 @@ def _vel_size(h: int, w: int, vel_side: int = INK_VEL_SIDE) -> tuple[int, int]:
 
 
 def _resize_float(field, w: int, h: int, resample=None) -> np.ndarray:
-    """Resample a float field to (h, w) (Pillow, bilinear by default)."""
+    """Resample a float field to (h, w) (Pillow, bilinear by default).
+
+    The default bilinear path runs the bit-identical njit kernel (H5);
+    explicit resamples (Lanczos) and non-2D fields stay on Pillow.
+    """
     f = np.asarray(field, dtype=np.float32)
     if f.shape == (h, w):
         return f
+    if resample is None and f.ndim == 2:
+        from app.accelerate import resize_float_bilinear
+
+        return resize_float_bilinear(f, int(w), int(h))
     from PIL import Image
     if resample is None:
         resample = Image.BILINEAR
