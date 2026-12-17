@@ -660,13 +660,16 @@ def _release(tex) -> None:
         pass
 
 
-def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
+def _gpu_post_pass(img: Image.Image, spec, only_ids=None,
+                   include_brand: bool = True) -> Image.Image:
     """Multi-pass GPU brand+post tail. Raises on GL errors (CPU fallback).
 
     One pass per active entry, ping-ponging FBO textures: rolls sample
     the previous pass output, and each pass runs at the canvas size
     current at that stack position (border growth, G3). Per-pass uint8
-    quantization mirrors the CPU astype after every effect.
+    quantization mirrors the CPU astype after every effect. `only_ids`
+    restricts the run to one stack segment (H3); `include_brand=False`
+    skips the pinned brand pass when the caller already applied it.
     """
     import moderngl
 
@@ -681,8 +684,11 @@ def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
     prog["u_ng"].value = int(n_stops)
     brand = parse_hex(str(getattr(spec, "replace_color", "") or ""))
     entries = [e["id"] for e in _post_entries(spec)
-               if e["id"] in GPU_POST_IDS and _fx_active(e["id"], spec)]
-    passes = ([None] if brand else []) + entries
+               if e["id"] in GPU_POST_IDS and _fx_active(e["id"], spec)
+               and (only_ids is None or e["id"] in only_ids)]
+    passes = ([None] if brand and include_brand else []) + entries
+    if not passes:
+        return img
     src_w, src_h, src_is_fbo = w, h, False
     cur_w, cur_h = w, h
     last_fbo = None
@@ -729,11 +735,77 @@ def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
     return Image.frombytes("RGB", (cur_w, cur_h), back).transpose(Image.FLIP_TOP_BOTTOM)
 
 
+def _gpu_segment_ok(fid: str, spec) -> bool:
+    """True when one active entry can run as a GPU post segment (H3)."""
+    if fid not in GPU_POST_IDS or not _fx_active(fid, spec):
+        return False
+    if fid == "gradient_map":
+        from app.grade import normalize_stops
+
+        stops = normalize_stops(_get(spec, "gradient_stops", None) or [])
+        if len(stops) > 8:
+            return False
+    return True
+
+
 def _spec_tail(spec, img: Image.Image) -> Image.Image:
-    """Brand+stack: GPU post pass when all-or-nothing gate passes."""
+    """Brand+stack tail, segmented (H3).
+
+    All-GPU stacks keep the single multi-pass fast path. Mixed stacks
+    run maximal GPU-eligible stretches on the GPU and CPU-locked
+    entries on the CPU, in stack order (readback/re-upload at segment
+    boundaries, per-segment <=1 LSB like every GPU pass). Brand stays
+    pinned before the stack: GPU when its hex parses, CPU otherwise.
+    A GL failure inside a segment replays just that segment on CPU.
+    """
     if supports_post(spec) and _post_has_work(spec):
         return _gpu_post_pass(img, spec)
-    return _render_spec_tail(spec, img)
+    if not available():
+        return _render_spec_tail(spec, img)
+    from app.color import parse_hex
+    from app.fx import replace_white
+    from app.fx_dispatch import apply_fx as _apply_fx
+
+    entries = _post_entries(spec)
+    brand_hex = str(getattr(spec, "replace_color", "") or "")
+    brand_rgb = parse_hex(brand_hex) if brand_hex else None
+    if brand_rgb is None and not any(_gpu_segment_ok(e["id"], spec)
+                                     for e in entries):
+        return _render_spec_tail(spec, img)
+    out = img
+    if brand_hex:
+        if brand_rgb is not None:
+            try:
+                out = _gpu_post_pass(out, spec, only_ids=(),
+                                     include_brand=True)
+            except Exception:  # noqa: BLE001
+                out = replace_white(out, color=brand_hex)
+        else:
+            out = replace_white(out, color=brand_hex)
+
+    def flush(segment, cur):
+        if not segment:
+            return cur
+        try:
+            return _gpu_post_pass(cur, spec, only_ids=tuple(segment),
+                                  include_brand=False)
+        except Exception:  # noqa: BLE001
+            for fid in segment:
+                cur = _apply_fx(spec, cur, fid)
+            return cur
+
+    segment: list[str] = []
+    for entry in entries:
+        fid = entry["id"]
+        if _gpu_segment_ok(fid, spec):
+            segment.append(fid)
+        elif not _fx_active(fid, spec):
+            continue  # neutral entry: no-op on either backend
+        else:
+            out = flush(segment, out)
+            segment = []
+            out = _apply_fx(spec, out, fid)
+    return flush(segment, out)
 
 
 def render_proxy_kwargs(img: Image.Image, kwargs: dict,
