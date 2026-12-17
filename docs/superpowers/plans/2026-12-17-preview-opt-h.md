@@ -74,3 +74,9 @@ kernel njit `resize_bilinear` en `accelerate.py` usado solo en `_step`
 ## Cierre
 Actualizar `docs/perf/BASELINE.md` (sección Plan H con números), CHANGELOG
 `[2.22.0]` (solo bullets perf), y el estado de este plan.
+
+## Estado (2026-12-17): cerrado
+H4 `e592c11`, H1 `00a2a1f`, H3 `eb27715`, H2 `a145e72`, H5 `844ef64` (GO,
++24.8% bake Ink completo vs PIL). Números y decisiones en
+`docs/perf/BASELINE.md` (sección Plan H). Gate por fase: tests afectados +
+flake8 + `reference_hashes.json` intacto, todo verde y pusheado a `main`.

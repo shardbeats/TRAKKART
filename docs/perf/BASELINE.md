@@ -201,6 +201,47 @@ de opts, fallback byte-idéntico sin GL en still y en frames, y render
 real cuando hay GPU). Subsets afectados verdes (export/gif/hw/parity/
 ui-export) y flake8 limpio.
 
+## Plan H — preview render optimizations (2026-12-17): implemented
+
+Baseline (640px, this machine): cheap recipe 0.004s; CPU FX stack 0.049s;
+Liquid Ink per param change 0.67–0.88s (Live budget 120ms). Ink cProfile
+0.727s total: `_step` 0.579s cumulative, `_resize_float` (PIL) 0.212s,
+bilinear sample 0.098s, `project` njit 0.032s (F2a).
+
+- H4 debounce restart (`e592c11`): `schedule_refresh` re-arms the single-shot
+  timer on every change (removed the `isActive()` guard), so drags render
+  once at settle. Stamps `_last_interaction_t` for H2.
+- H1 GPU stage cache + final memo (`00a2a1f`): proxy-path base cached
+  separately from the CPU `_STAGE_CACHE` (GPU bases differ ≤1 LSB and must
+  not poison CPU goldens), keyed on compensated base fields; final-result
+  memo (4 entries) makes exact A/B tweaks instant. Export-sized renders
+  bypass both.
+- H3 segmented post tail (`eb27715`): mixed stacks run maximal GPU stretches
+  between CPU-locked entries instead of all-CPU; brand pinned first;
+  per-segment CPU replay on GL failure. Parity ≤1 LSB per segment
+  (`tests/test_gpu_segmented_tail.py`, real GL).
+- H2 draft tier during interactions (`a145e72`): while the last interaction
+  is <1200ms old, async proxy renders cap the long side at 480 and (only
+  with `pre_ink>0`) Ink grids at dye≤256/vel≤96/pressure≤12; the existing
+  500ms idle refine lands document size once settled. `is_heavy_preset`
+  includes `pre_ink>0`, so Ink never renders synchronously on the GUI
+  thread. Exports never see draft (helper only called from the preview
+  worker's draft branch).
+- H5 njit bilinear resize for Ink (`844ef64`): **GO**. The Pillow mode-F
+  separable model was reverse-engineered exactly (widened support, float64
+  accumulation with float32 between passes, reciprocal `*(1/fs)` weight
+  argument, vertical-first only when width strictly upscales while height
+  strictly downscales): bit-identical to PIL on 24 random shapes plus
+  extreme values, and `liquid_ink` output byte-identical kernel vs
+  fallback (`tests/test_ink_resize_kernel.py`). Resize itself 1.7–4.2×
+  faster at hot shapes; full 640px Ink bake 0.534s vs 0.711s PIL median
+  (+24.8%, gate was ≥8%). Default-bilinear `_resize_float` calls only;
+  Lanczos stays on PIL.
+
+Gate per phase: affected tests + flake8 (120) + `reference_hashes.json`
+intact. Full fast suite still hangs near 96% on this machine (pre-existing;
+subset gates per user decision).
+
 ## Environment note
 
 `C:\venvs\dev` failed to load Qt after the lock install (incomplete
