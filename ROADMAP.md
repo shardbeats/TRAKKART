@@ -1377,7 +1377,11 @@ served as the transcription reference.
   en HEAD (4a), verificada por A/B con stash — no introducida por 4b.
   Plan G: G1 (slice/wave/chroma/halftone/pasteup, multi-pase ping-pong)
   DONE dic-2026, paridad ≤1 LSB; G2 glow NO-GO (spike GLSL separable:
-  peor 5 LSB vs Pillow `GaussianBlur`; glow CPU-locked, ver BASELINE).
+  peor 5 LSB vs Pillow `GaussianBlur`; glow CPU-locked, ver BASELINE);
+  G3 border DONE (canvas expandido en su posición de pila, slot 12);
+  G4 warp pre-FX DONE (único líquido: campo horneado en CPU vía
+  `liquid_warp.warp_offsets`, resample GPU nearest/bilinear, paridad
+  ≤1 LSB; mezclas de líquidos siguen CPU enteras).
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

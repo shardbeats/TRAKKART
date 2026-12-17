@@ -25,7 +25,7 @@ import threading
 import numpy as np
 from PIL import Image
 
-from app.gpu_shaders import DITHER_330, POSTFX_330, VERT_330
+from app.gpu_shaders import DITHER_330, POSTFX_330, VERT_330, WARP_330
 
 # method -> (map id, bayer cells or None).
 # baked = float/RNG threshold masks uploaded exactly (no float32-vs-64 risk).
@@ -117,11 +117,30 @@ def available() -> bool:
         return False
 
 
+def supports_warp(p) -> bool:
+    """G4 gate: GPU dither method + warp as the SOLE active liquid.
+
+    Any other active liquid (goo/caustic/morpho/ink/water_oil) keeps
+    the whole chain on CPU — the all-or-nothing rule of the F4 tail,
+    applied to the pre-dither liquid slot.
+    """
+    if float(_get(p, "pre_warp", 0.0) or 0.0) <= 0:
+        return False
+    if any(float(_get(p, k, 0.0) or 0.0) > 0 for k in
+           ("pre_goo", "pre_caustic", "pre_morpho", "pre_ink")):
+        return False
+    if str(_get(p, "liquid_method", "water") or "water") != "water":
+        return False
+    if float(_get(p, "color_blend", 0.0) or 0.0) > 0:
+        return False
+    return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
+
+
 def supports(p) -> bool:
     """GPU dither covers ordered/cmyk/edges; ED/hilbert/ascii stay on CPU."""
     if any(float(_get(p, k, 0.0) or 0.0) > 0 for k in
-           ("pre_warp", "pre_goo", "pre_caustic", "pre_morpho", "pre_ink")):
-        return False  # liquids run pre-dither on CPU; preview falls back
+           ("pre_goo", "pre_caustic", "pre_morpho", "pre_ink")):
+        return False  # liquids (warp excepted, G4) run pre-dither on CPU
     if str(_get(p, "liquid_method", "water") or "water") != "water":
         return False  # Water+Oil relief is CPU-only too
     if float(_get(p, "color_blend", 0.0) or 0.0) > 0:
@@ -333,6 +352,75 @@ def _dither_pass(graded: Image.Image, k: dict, palette) -> Image.Image:
     prog["u_palette"].value = 2
     vao.render(mode=moderngl.TRIANGLES)
     back = fbo.read(components=3)
+    return Image.frombytes("RGB", (w, h), back).transpose(Image.FLIP_TOP_BOTTOM)
+
+
+def _warp_field_offsets(k: dict, w: int, h: int):
+    """Exact CPU warp offsets for the (preview-compensated) kwargs.
+
+    Mirrors the warp call in app.liquids.apply_liquids param by param;
+    the field itself comes from app.liquid_warp.warp_offsets, the same
+    code the CPU remap uses — seeded noise stays on CPU, no RNG in GLSL.
+    """
+    from app.liquid_warp import warp_offsets
+
+    env_raw = k.get("liquid_env")
+    env = 1.0 if env_raw is None else max(0.0, min(1.0, float(env_raw)))
+    progress = k.get("liquid_progress")
+    progress = None if progress is None else float(progress)
+    return warp_offsets(
+        int(h), int(w),
+        amount_px=float(k.get("pre_warp", 0.0) or 0.0) * env,
+        scale=float(k.get("pre_warp_scale", 2.0) or 2.0),
+        seed=int(k.get("warp_seed", 0x51A7) or 0),
+        progress=progress,
+        rise=float(k.get("pre_warp_rise", 0.0) or 0.0),
+        drift=(1.0 if k.get("pre_warp_drift") is None
+               else float(k.get("pre_warp_drift"))),
+        twist=(1.0 if k.get("pre_warp_twist") is None
+               else float(k.get("pre_warp_twist"))),
+        twist_seed=k.get("twist_seed"))
+
+
+def _gpu_warp_pass(img: Image.Image, k: dict) -> Image.Image:
+    """GPU domain-warp over the canvas; identity cases return img as-is.
+
+    The displacement field is baked on CPU and uploaded as an RG float
+    texture (ox, oy in px); the shader resamples exactly like the CPU
+    path (nearest half-even legacy, bilinear calm/rise). Raises on GL
+    errors so the caller falls back to the CPU proxy.
+    """
+    import moderngl
+
+    w, h = img.size
+    got = _warp_field_offsets(k, w, h)
+    if got is None:
+        return img
+    if not available():
+        raise RuntimeError("GPU unavailable")
+    oy, ox, bilinear = got
+    prog, vao, _vbo = _prog("warp", WARP_330)
+    src = _upload_tex(w, h, img.convert("RGB").tobytes())
+    arr = np.stack([ox, oy], axis=-1).astype("f4")
+    tex = _LOCAL.ctx.texture((w, h), 2, arr.tobytes(), dtype="f4")
+    tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    fbo, out_tex = _new_fbo(w, h)
+    try:
+        fbo.use()
+        src.use(0)
+        prog["u_image"].value = 0
+        tex.use(1)
+        prog["u_offsets"].value = 1
+        prog["u_w"].value = float(w)
+        prog["u_h"].value = float(h)
+        prog["u_bilinear"].value = 1 if bilinear else 0
+        vao.render(mode=moderngl.TRIANGLES)
+        back = fbo.read(components=3)
+    finally:
+        _release(fbo)
+        _release(out_tex)
+        _release(tex)
+        _release(src)
     return Image.frombytes("RGB", (w, h), back).transpose(Image.FLIP_TOP_BOTTOM)
 
 
@@ -644,6 +732,10 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
             canvas = apply_drift_loop(canvas, pattern=str(k["drift_pattern"]),
                                       amount=float(k.get("drift_amount", 0.0)),
                                       progress=pos, loops=1.0)
+    # G4: warp is the only liquid supports() lets through; mirror the
+    # render_base order here (drift -> liquids -> pre), GPU resample.
+    if float(k.get("pre_warp", 0.0) or 0.0) > 0:
+        canvas = _gpu_warp_pass(canvas, k)
     if any(float(k.get(key, 0.0) or 0.0) for key in
            ("pre_blur", "pre_sharpen", "pre_hue", "pre_denoise", "pre_smooth")):
         from app.fx import apply_pre as _apply_pre
@@ -738,4 +830,4 @@ def render_kwargs_or_cpu(img: Image.Image, kwargs: dict,
 __all__ = ["GPU_POST_IDS", "available", "render_kwargs_or_cpu",
            "render_proxy_or_cpu", "render_full_or_cpu",
            "render_proxy_kwargs", "render_full_kwargs", "supports",
-           "supports_post", "clear_lut_cache"]
+           "supports_post", "supports_warp", "clear_lut_cache"]

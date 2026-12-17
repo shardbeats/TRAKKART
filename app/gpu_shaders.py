@@ -371,4 +371,50 @@ void main() {
 }
 """
 
-__all__ = ["DITHER_330", "POSTFX_330", "VERT_330"]
+WARP_330 = """
+#version 330
+uniform sampler2D u_image;
+uniform sampler2D u_offsets;
+uniform float u_w, u_h;
+uniform int u_bilinear;
+in vec2 v_uv;
+out vec4 f_color;
+// Sample the uploaded (top-first) image at top-origin pixel coords.
+vec3 sampleAt(vec2 p) {
+    return texture(u_image, (p + 0.5) / vec2(u_w, u_h)).rgb;
+}
+// Round half to even, exact tie handling (mirrors numpy round).
+float bankers(float x) {
+    float f = floor(x);
+    float d = x - f;
+    if (d < 0.5) return f;
+    if (d > 0.5) return f + 1.0;
+    return mod(f, 2.0) < 0.5 ? f : f + 1.0;
+}
+void main() {
+    vec2 q = vec2(floor(gl_FragCoord.x), floor(u_h - gl_FragCoord.y));
+    vec2 off = texture(u_offsets, (q + 0.5) / vec2(u_w, u_h)).rg;
+    vec2 s = q + off;
+    vec3 col;
+    if (u_bilinear > 0) {
+        // app.accelerate._remap_kernel: clamp to [0, dim-1.001], then
+        // blend the 4 taps; CPU truncates to uint8 (floor here).
+        vec2 c = clamp(s, vec2(0.0), vec2(u_w, u_h) - 1.001);
+        vec2 i0 = floor(c);
+        vec2 i1 = min(i0 + 1.0, vec2(u_w, u_h) - 1.0);
+        vec2 f = c - i0;
+        col = sampleAt(i0) * (1.0 - f.y) * (1.0 - f.x)
+            + sampleAt(vec2(i1.x, i0.y)) * (1.0 - f.y) * f.x
+            + sampleAt(vec2(i0.x, i1.y)) * f.y * (1.0 - f.x)
+            + sampleAt(i1) * f.y * f.x;
+    } else {
+        // Legacy liquid_warp: round half-even, edge clamp, nearest tap.
+        vec2 i0 = clamp(vec2(bankers(s.x), bankers(s.y)), vec2(0.0),
+                        vec2(u_w, u_h) - 1.0);
+        col = sampleAt(i0);
+    }
+    f_color = vec4(floor(clamp(col, 0.0, 1.0) * 255.0) / 255.0, 1.0);
+}
+"""
+
+__all__ = ["DITHER_330", "POSTFX_330", "VERT_330", "WARP_330"]

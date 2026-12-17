@@ -65,10 +65,10 @@
 
 **Files:** Modify `app/gpu.py` (`_run_chain`: pase warp GPU entre canvas y grade, espejo de `render_base`), `app/gpu_shaders.py` (nuevo `WARP_330` o reusar patrón de sampling), `tests/test_gpu_parity.py`; referencia CPU `app/liquid_warp.py:liquid_warp`, cadena en `app/liquids.py:54-70`.
 
-- [ ] Gate nuevo `supports_warp(kwargs)`: método dither GPU **y** `pre_warp>0` como **único** líquido activo (goo/caustic/morpho/ink/water_oil a 0); resto de recetas con warp mezclado → cadena actual intacta.
-- [ ] Spike previo dentro de la fase: el campo de desplazamiento se genera en CPU (ruido sembrado exacto) y se sube como textura LUT; el shader hace el sampling bilineal que hoy hace numpy. Paridad ≤1 LSB sobre el set pinneado; si el sampling difiere, NO-GO documentado.
-- [ ] `pre_hue`/march: evaluar en el spike si son point-ops triviales dentro del pase de grade existente; solo entran si no exigen tocar el grade chain (regla §10 intacta).
-- [ ] Commit + push.
+- [x] Gate nuevo `supports_warp(kwargs)`: método dither GPU **y** `pre_warp>0` como **único** líquido activo (goo/caustic/morpho/ink/water_oil a 0); resto de recetas con warp mezclado → cadena actual intacta.
+- [x] Spike previo dentro de la fase: el campo de desplazamiento se genera en CPU (ruido sembrado exacto) y se sube como textura LUT; el shader hace el sampling bilineal que hoy hace numpy. Paridad ≤1 LSB sobre el set pinneado; si el sampling difiere, NO-GO documentado. (GO: `liquid_warp.warp_offsets` expone el campo exacto; shader nearest bankers (legacy) / bilinear espejo de `_remap_kernel` (rise); paridad verde.)
+- [x] `pre_hue`/march: evaluar en el spike si son point-ops triviales dentro del pase de grade existente; solo entran si no exigen tocar el grade chain (regla §10 intacta). (Evaluado: `pre_hue` sigue en `apply_pre` CPU ya presente en la cadena; march = `u_phase` existente del dither. Sin cambios.)
+- [x] Commit + push.
 
 ### G5 — Spike Jacobi GPU (Liquid Ink) — decisión, no compromiso
 

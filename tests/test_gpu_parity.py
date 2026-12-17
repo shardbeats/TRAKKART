@@ -297,6 +297,45 @@ def test_post_g3_border_expands_canvas():
         _check(img, kw)
 
 
+def test_supports_warp_gate_needs_no_gl():
+    # G4: warp as the SOLE active liquid on a GPU dither method.
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0)) is True
+    assert gpu.supports(_kwargs("bayer8", pre_warp=10.0)) is True
+    assert gpu.supports_warp(_kwargs("bayer8")) is False  # no warp to run
+    assert gpu.supports_warp(_kwargs("floyd", pre_warp=10.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_goo=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_caustic=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_morpho=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_ink=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     liquid_method="water_oil")) is False
+    assert gpu.supports(_kwargs("bayer8", pre_warp=10.0,
+                                pre_goo=5.0)) is False
+
+
+def test_warp_g4_matches_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", pre_warp=14.0))               # legacy nearest
+    _check(img, _kwargs("bayer8", pre_warp=14.0,
+                        pre_warp_rise=0.7))                     # calm bilinear
+    _check(img, _kwargs("bayer8", pre_warp=10.0, pre_warp_scale=3.5,
+                        warp_seed=0x1234))
+    kw = _kwargs("bayer8", pre_warp=12.0)
+    kw["liquid_progress"] = 0.3
+    _check(img, kw)
+    kw2 = _kwargs("bayer8", pre_warp=12.0, pre_warp_rise=0.5)
+    kw2["liquid_progress"] = 0.3
+    _check(img, kw2)
+    # Warp composes with the CPU pre chain and the GPU post tail.
+    _check(img, _kwargs("bayer8", pre_warp=9.0, pre_hue=20.0,
+                        vignette=30.0))
+
+
 def test_full_or_cpu_backend_and_fallback(monkeypatch):
     """Full stills: GPU when working, CPU sized identically otherwise."""
     from app.pipeline import render
