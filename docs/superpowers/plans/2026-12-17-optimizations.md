@@ -1,0 +1,116 @@
+# Optimizaciones TRAKKART — Plan maestro por fases
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Ejecutar las 8 optimizaciones auditadas (medición, motor, animación, encode, GPU, bundle, arranque, CI) en secuencia con gates, sin cambiar píxeles por defecto.
+
+**Architecture:** Monolito intacto (ver `docs/ARCHITECTURE.md`). Cada fase es un plan ejecutable independiente con su propio merge; F0 (medición) abre y sus números deciden F1c y F6. Las fases de motor (F2) son byte-idénticas: `tests/reference_hashes.json` no se toca salvo BLESS humano revisado.
+
+**Tech Stack:** Python 3.11+ (ref 3.14), PySide6, Pillow, numpy, numba/llvmlite, imageio-ffmpeg, moderngl (preview), PyInstaller, GitHub Actions.
+
+**Spec:** auditoría en conversación (2026-12-17) + `ROADMAP.md` §5/§10/§11 + `docs/srs-gpu-postfx.md` (F4).
+
+## Global Constraints
+
+- Offline, CPU-local; **sin dependencias pip nuevas** salvo decisión explícita registrada en la fase (única candidata: Pillow-AllSIMD en F6, solo si los datos mandan).
+- Lock exacto instalable en 3.11 y 3.14 (`requirements.lock.txt`); CI instala el lock.
+- `tests/reference_hashes.json` byte-idéntico por defecto; BLESS solo con diff revisado y decisión humana (`QA.md`).
+- Sin renames de schema/claves de preset; campos nuevos aditivos (la preferencia de encoder HW vive en export prefs, no en presets).
+- Código y docstrings en inglés; planes y commits en español.
+- Gate por fase: `pytest tests -m "not slow" -n 4` + `flake8 app tests --max-line-length=120` (Qt offscreen).
+- Trabajo en `main` (checkout primario) con rama/worktree por fase; sin push/tag/publicar sin autorización por fase.
+- gifsicle/ffmpeg: subproceso externo vendorizado, nunca enlazados; TRAKKART sigue GPL-3.0-only.
+
+## Review Focus
+
+- **Sin numba** (máquina limpia): ED color debe degradar a numpy correcto y lento, nunca a error; el aviso de F1b lo explica.
+- **Sin GPU/sin contexto GL**: preview GPU cae a CPU con bytes idénticos a hoy (paridad pinneada en `tests/test_gpu_parity.py`).
+- **Encoder HW ausente o que falla a mitad**: fallback a libx264 software o error claro pre-encode; nunca exportador corrupto etiquetado como OK.
+- **Imagen límite** (8000px/50MP/40MB, `app/safety.py`): los caminos streaming (GIF F2, MP4 F3) respetan caps y presupuestos de memoria; nada materializa la lista entera en silencio.
+- **Presets históricos** (liquid/DATAMOSH incluidos): mismos bytes con el motor nuevo; cualquier diff de hash bloquea el merge hasta revisión humana.
+
+---
+
+## Secuencia (dependencias primero)
+
+`F0 medición → F1 victorias baratas → F2 motor byte-idéntico → F3 encode HW → F4 GPU post-FX → F5 CI → F6 cierre condicional`
+
+F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar tras cualquier fase: cada una deja el árbol verde por sí sola.
+
+### F0 — Harness de medición (sin cambio de comportamiento)
+
+**Files:** Modify `tools/bench.py`; Create `docs/perf/BASELINE.md` (números, no gate); Test: `tests/test_bench_smoke.py` (el harness corre en mini).
+
+**Tasks:**
+- [ ] Extender `tools/bench.py`: renders completos con presets reales (B&W ED, color ED, ordered, liquid ink, DATAMOSH, stack solo-FX) a 640/1080/3000px, con tiempos por etapa donde la API lo permita (`render_base` vs `apply_stack` en `app/pipeline.py:566,650`).
+- [ ] Medir arranque en frío: fuente (`import main` ya lazy, 0.04s medido) y exe frozen tras el rebuild de F1a.
+- [ ] Baseline de CI: `--durations=25` en job nightly (solo artefacto/logs, sin tocar el job fast todavía).
+- [ ] Escribir `docs/perf/BASELINE.md` con los números y decidir con ellos: ¿F1c (paneles perezosos) sí/no? ¿F6 AllSIMD sí/no?
+
+**Gate:** harness corre en verde local; `test_bench_smoke` en la puerta rápida; hashes intactos.
+
+### F1 — Victorias baratas sin píxeles
+
+**Files:** Modify `build_portable.py` (exclusiones PyInstaller); Modify UI de export (aviso/progreso sin numba); Test: `tests/test_dependency_lock.py` + smoke de arranque frozen.
+
+- [ ] **F1a Bundle actual:** rebuild con el lock unificado; medir `_internal` real (el `dist/` actual es pre-lock: trae `av.libs`/numpy 2.5.4 muertos). Excluir `opengl32sw.dll` (~20MB) solo tras verificar que `app/gpu.py` cae a CPU sin GL software.
+- [ ] **F1b Sin numba, sin susto:** si `has_numba()` es False al exportar ED color, aviso + progreso cancelable visible (el coste numpy está medido: ~45s a 3000px, ROADMAP §5).
+- [ ] **F1c Arranque:** SOLO si F0 supera el umbral acordado: construcción perezosa de paneles en `window_assembly` (al abrir el acordeón). Si F0 dice que no duele, se cierra sin tocar.
+
+**Gate:** portable rehecho arranca y pasa smoke; cero píxeles tocados.
+
+### F2 — Motor byte-idéntico (Jacobi + streaming GIF)
+
+**Files:** Modify `app/accelerate.py` (impl `project` njit), `app/liquid_ink.py:273,428`; Modify `app/anim/frames.py` (GIF stream sobre `iter_plain_frames:274`, reuso de base vía stage-cache); Test: goldens de ink/anim existentes + `tests/test_accelerate.py`.
+
+- [ ] **F2a Jacobi njit:** kernel paralelo por filas para la proyección de presión; misma ordenación de suma que la referencia numpy (patrón ya usado en `_sample_kernel`/`_remap_kernel`, `accelerate.py:302,366`). Paralelo sí, `fastmath` no.
+- [ ] **F2b GIF streaming:** `gif_frames` deja de materializar la lista cuando el caller acepta stream; presupuesto de memoria visible antes de alocar (patrón F4 de `docs/SECURITY.md`).
+- [ ] **F2c Reuso de base en anim:** cuando solo varía el stack/post, una sola `render_base` por export (hoy cada frame paga pipeline completo).
+
+**Gate:** `reference_hashes.json` intacto (sin BLESS); paridad njit↔numpy bit a bit en tests; MANUAL sin cambios (superficie igual).
+
+### F3 — Encode de vídeo HW opt-in
+
+**Files:** Spike previo (¿qué encoders trae el ffmpeg de imageio-ffmpeg? `ffmpeg -encoders`); Modify `app/export_prefs.py` (preferencia aditiva `hw_encode` off por defecto), ruta MP4; Test: detección mockeada + fallback x264.
+
+- [ ] Spike con evidencia: NVENC/QSV/AMF presentes o no en el binario bundled; si no están, F3 se reduce a documentar y cerrar (sin deps nuevas).
+- [ ] Si hay HW: detección en runtime, preferencia explícita del usuario, x264 como default histórico (determinismo byte a byte intacto por defecto).
+- [ ] Progreso/estima honesta iguales que hoy (`ROADMAP.md:382,926`).
+
+**Gate:** sin la preferencia activada, MP4 byte-idéntico a hoy; con ella, vídeo válido y fallback probado.
+
+### F4 — GPU post-FX (ROADMAP §10 paso 4b)
+
+**Files:** Spec existente `docs/srs-gpu-postfx.md`; Modify `app/gpu.py`/`app/gpu_shaders.py`; Test: extender `tests/test_gpu_parity.py` (gate ≤1 LSB).
+
+- [ ] GO explícito del owner registrado en el commit de arranque (el SRS lo exige; "hacemos todas" = GO, se deja constancia).
+- [ ] Subset + regla todo-o-nada de la cola post según SRS; grade sigue en CPU (decisión nov-2026, no reabrir).
+- [ ] Cableado solo en preview Live/Still tras el dither GPU/CPU actual; export sigue CPU.
+
+**Gate:** paridad ≤1 LSB en el set pinneado; sin GL → CPU idéntico a hoy.
+
+### F5 — CI rápida de verdad
+
+**Files:** Modify `.github/workflows/ci.yml`; sin tocar `tools/` salvo artefactos.
+
+- [ ] Sharding del job fast (matriz 2–3 runners partida por fichero de test) usando el `--durations` de F0.
+- [ ] Cachés: pip (`setup-python@v7` cache) y, si compensa, numba_cache entre corridas.
+- [ ] Nightly sigue completo; el fast por push debe bajar del tiempo de la corrida mala de referencia (2h08m).
+
+**Gate:** push a rama → fast verde con tiempos por shard en el log; nightly intacto.
+
+### F6 — Cierre condicional y docs
+
+- [ ] AllSIMD: solo si F0/F2 muestran resize/blur dominantes. Modo `exact` (`PILLOW_ALLSIMD_FAST=0`), variante de build, revalidación de paridad estilo `test_gpu_parity`. Si no, se descarta con los datos en `BASELINE.md`.
+- [ ] Docs: `MANUAL.md`/`MANUAL_EN.md` (solo superficie nueva: preferencia HW, avisos), `QA.md` (gate), `ROADMAP.md` (§5/§10 actualizados), entrada CHANGELOG.
+- [ ] **Fuera de este plan:** bump a 2.22.0, builds de release, tag y publicación — siguen necesitando su propio go-ahead.
+
+## Orden de ejecución recomendado
+
+F0 → F1 → F2 → F5 → F3 → F4 → F6. (F5 adelanta a F3/F4 por barato y porque acelera todas las verificaciones siguientes; F4 última por ser la única con superficie visual nueva en preview.)
+
+## Riesgos
+
+- Paridad float32 GPU/CPU en F4: mitigada por el gate ≤1 LSB ya existente y la regla todo-o-nada.
+- Optimizaciones fantasma: prohibido optimizar sin fila en `BASELINE.md` que lo respalde.
+- El `dist/` local está stale (pre-lock): ningún número de bundle se cita hasta F1a.
