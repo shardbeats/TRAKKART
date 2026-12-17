@@ -129,14 +129,18 @@ def supports(p) -> bool:
     return str(_get(p, "method", "") or "").lower() in _GPU_MAPS
 
 
-#: GPU post-FX candidates (F4 subset): stack id -> shader order slot id.
-#: border/haltone/slice/wave/chroma/pasteup stay CPU (resize, pattern or
-#: roll geometry baked per-frame); RNG/codec/blur effects are CPU-locked
-#: per SRS §3. `supports_post` is all-or-nothing over ACTIVE entries.
+#: GPU post-FX candidates: stack id -> shader slot id. The tail runs one
+#: pass per active entry (ping-pong FBOs), so rolls sample the previous
+#: pass output and border can grow the canvas mid-stack (G3). Seeded
+#: geometry (slice/wave offsets, paste textures) is baked on CPU into
+#: LUT textures — no RNG in shader. RNG/codec/blur effects stay
+#: CPU-locked per SRS §3. `supports_post` is all-or-nothing over ACTIVE.
 GPU_POST_IDS: dict[str, int] = {
     "vignette": 0, "scanlines": 1, "grille": 2, "letterbox": 3,
     "fade": 4, "split_tone": 5, "gradient_map": 6,
+    "slice": 7, "wave": 8, "chroma": 9, "halftone": 10, "pasteup": 11,
 }
+_PASTE_BLENDS = {"overlay": 0, "multiply": 1, "screen": 2}
 
 
 def _f(p, key: str) -> float:
@@ -167,15 +171,19 @@ def _fx_active(fid: str, p) -> bool:
     if fid in ("split_tone", "fade", "vignette", "grain", "dust", "mosh",
                "jpeg", "post_blur"):
         return _f(p, fid) > 0
-    if fid in ("scanlines", "halftone", "border", "letterbox", "pixelsort",
+    if fid == "halftone":
+        return _i(p, "halftone") >= 3  # texture.halftone no-ops below 3
+    if fid == "slice":
+        # glitch.slice_shift no-ops with <2 bands or max_offset <= 0
+        return _i(p, "glitch_slice_bands") >= 2 \
+            and int(_get(p, "glitch_slice_max", 24) or 0) > 0
+    if fid in ("scanlines", "border", "letterbox", "pixelsort",
                "wave", "post_sharpen"):
         return _i(p, fid) != 0
     if fid == "grille":
         return _i(p, "grille") in (2, 3)
     if fid == "chroma":
         return _i(p, "glitch_chroma") != 0
-    if fid == "slice":
-        return _i(p, "glitch_slice_bands") != 0
     return True  # unknown effect: assume active (safe CPU fallback)
 
 
@@ -340,37 +348,93 @@ def _render_spec_tail(spec, img: Image.Image) -> Image.Image:
     return out
 
 
-def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
-    """One-pass GPU brand+post tail. Raises on GL errors (CPU fallback)."""
+def _slice_row_offsets(spec, h: int) -> np.ndarray:
+    """Per-row slice offsets, exact mirror of glitch.slice_shift edges."""
+    bands = _i(spec, "glitch_slice_bands")
+    max_off = int(_get(spec, "glitch_slice_max", 24) or 0)
+    seed = int(_get(spec, "glitch_slice_seed", 0x6A17) or 0)
+    rng = np.random.default_rng(seed)
+    picked = rng.integers(-max_off, max_off + 1, size=bands)
+    edges = np.linspace(0, h, bands + 1).astype(int)
+    rows = np.zeros(h, dtype=np.float32)
+    for i in range(bands):
+        rows[int(edges[i]):int(edges[i + 1])] = float(picked[i])
+    return rows
+
+
+def _wave_row_offsets(spec, w: int, h: int) -> np.ndarray:
+    """Per-row wave offsets, exact mirror of glitch.wave (float32 sin)."""
+    amp = min(30, _i(spec, "wave"))
+    seed = int(_get(spec, "wave_seed", 0x9A9E) or 0)
+    rng = np.random.default_rng(seed)
+    phase = float(rng.uniform(0.0, 6.2831853))
+    wave_len = max(32.0, w / 6.0)
+    offs = (np.sin(np.arange(h, dtype=np.float32) / wave_len
+                   * 6.2831853 + phase) * amp).astype(int)
+    return offs.astype(np.float32)
+
+
+def _offsets_texture(values: np.ndarray):
+    import moderngl
+
+    tex = _LOCAL.ctx.texture((len(values), 1), 1,
+                             values.astype("f4").tobytes(), dtype="f4")
+    tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    return tex
+
+
+def _paste_texture(spec, w: int, h: int):
+    """Baked pasteup texture (CPU seeded RNG) sampled per-pixel in shader."""
+    import moderngl
+
+    from app.pasteup import make_texture
+
+    tex_arr = make_texture(h, w, mode=str(_get(spec, "paste_mode", "off") or "off"),
+                           seed=int(_get(spec, "paste_seed", 0x9A57) or 0))
+    gray = (tex_arr[..., 0] / 255.0).astype("f4")
+    tex = _LOCAL.ctx.texture((w, h), 1, gray.tobytes(), dtype="f4")
+    tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    return tex
+
+
+def _gradient_texture(spec):
     import moderngl
     import struct
 
-    from app.color import parse_hex
     from app.grade import normalize_stops
 
-    if not available():
-        raise RuntimeError("GPU unavailable")
-    w, h = img.size
-    prog, vao, _vbo = _prog("postfx", POSTFX_330)
-    src = _upload_tex(w, h, img.convert("RGB").tobytes())
-    # Gradient LUT texture: (r, g, b, pos/100) rows, padded with repeats.
     stops = normalize_stops(getattr(spec, "gradient_stops", None) or [])
     rows = [(c[0] / 255.0, c[1] / 255.0, c[2] / 255.0, p / 100.0)
             for p, c in stops]
     while len(rows) < 8:
         rows.append(rows[-1] if rows else (0.0, 0.0, 0.0, 1.0))
     raw = b"".join(struct.pack("ffff", *r) for r in rows[:8])
-    gmap = _LOCAL.ctx.texture((8, 1), 4, raw, dtype="f4")
-    gmap.filter = (moderngl.NEAREST, moderngl.NEAREST)
-    fbo = _LOCAL.ctx.simple_framebuffer((w, h))
-    fbo.use()
-    src.use(0)
-    prog["u_image"].value = 0
-    gmap.use(1)
-    prog["u_gmap"].value = 1
-    prog["u_w"].value = float(w)
-    prog["u_h"].value = float(h)
-    brand = parse_hex(str(getattr(spec, "replace_color", "") or ""))
+    tex = _LOCAL.ctx.texture((8, 1), 4, raw, dtype="f4")
+    tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    return tex, len(stops)
+
+
+def _new_fbo(w: int, h: int):
+    import moderngl
+
+    tex = _LOCAL.ctx.texture((w, h), 4)
+    tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
+    return _LOCAL.ctx.framebuffer(color_attachments=[tex]), tex
+
+
+def _letterbox_bar(spec, h: int) -> int:
+    pct = int(getattr(spec, "letterbox", 0) or 0)
+    return max(1, round(h * min(25, pct) / 100.0)) if pct > 0 else 0
+
+
+def _set_post_uniforms(prog, spec, fid, out_w, out_h, src_w, src_h,
+                       src_is_fbo, brand) -> None:
+    """Uniforms for one post pass at the current canvas size."""
+    prog["u_w"].value = float(out_w)
+    prog["u_h"].value = float(out_h)
+    prog["u_sw"].value = float(src_w)
+    prog["u_sh"].value = float(src_h)
+    prog["u_srcFlip"].value = 1.0 if src_is_fbo else 0.0
     prog["u_brandOn"].value = 1.0 if brand else 0.0
     if brand:
         prog["u_brand"].value = (brand[0] / 255.0, brand[1] / 255.0,
@@ -381,20 +445,101 @@ def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
         1.0, float(getattr(spec, "split_tone", 0.0) or 0.0) / 100.0)
     prog["u_scanEvery"].value = int(getattr(spec, "scanlines", 0) or 0)
     prog["u_grille"].value = int(getattr(spec, "grille", 0) or 0)
-    bar = 0
-    pct = int(getattr(spec, "letterbox", 0) or 0)
-    if pct > 0:
-        bar = max(1, round(h * min(25, pct) / 100.0))
-    prog["u_bar"].value = int(bar)
-    prog["u_ng"].value = int(len(stops))
-    order = [GPU_POST_IDS[e["id"]] for e in _post_entries(spec)
-             if e["id"] in GPU_POST_IDS and _fx_active(e["id"], spec)]
-    for slot in range(7):
-        prog[f"u_o{slot}"].value = int(order[slot]) if slot < len(order) else -1
-    prog["u_on"].value = int(len(order))
-    vao.render(mode=moderngl.TRIANGLES)
-    back = fbo.read(components=3)
-    return Image.frombytes("RGB", (w, h), back).transpose(Image.FLIP_TOP_BOTTOM)
+    prog["u_bar"].value = int(_letterbox_bar(spec, out_h))
+    prog["u_chromaDx"].value = int(getattr(spec, "glitch_chroma", 0) or 0)
+    prog["u_halftoneCell"].value = min(12, int(getattr(spec, "halftone", 0) or 0))
+    prog["u_halftoneLines"].value = 1 if str(
+        getattr(spec, "halftone_shape", "dots") or "dots") == "lines" else 0
+    blend = str(getattr(spec, "paste_blend", "overlay") or "overlay")
+    prog["u_blend"].value = _PASTE_BLENDS.get(blend, 0)
+    prog["u_pasteOpacity"].value = min(
+        100.0, max(0.0, float(getattr(spec, "paste_opacity", 0.0) or 0.0))) / 100.0
+    slot = GPU_POST_IDS[fid] if fid else -1
+    for i in range(7):
+        prog[f"u_o{i}"].value = int(slot) if i == 0 else -1
+    prog["u_on"].value = 1 if fid else 0
+
+
+def _entry_aux_textures(spec, fid, w: int, h: int):
+    """(offsets_tex, paste_tex) bound for a roll/paste pass, else dummies."""
+    if fid == "slice":
+        return _offsets_texture(_slice_row_offsets(spec, h)), _dummy_tex((1, 1), 1)
+    if fid == "wave":
+        return _offsets_texture(_wave_row_offsets(spec, w, h)), _dummy_tex((1, 1), 1)
+    if fid == "pasteup":
+        return _dummy_tex((1, 1), 1), _paste_texture(spec, w, h)
+    return _dummy_tex((1, 1), 1), _dummy_tex((1, 1), 1)
+
+
+def _release(tex) -> None:
+    try:
+        tex.release()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _gpu_post_pass(img: Image.Image, spec) -> Image.Image:
+    """Multi-pass GPU brand+post tail. Raises on GL errors (CPU fallback).
+
+    One pass per active entry, ping-ponging FBO textures: rolls sample
+    the previous pass output, and each pass runs at the canvas size
+    current at that stack position (border growth, G3). Per-pass uint8
+    quantization mirrors the CPU astype after every effect.
+    """
+    import moderngl
+
+    from app.color import parse_hex
+
+    if not available():
+        raise RuntimeError("GPU unavailable")
+    w, h = img.size
+    prog, vao, _vbo = _prog("postfx", POSTFX_330)
+    src = _upload_tex(w, h, img.convert("RGB").tobytes())
+    gmap, n_stops = _gradient_texture(spec)
+    prog["u_ng"].value = int(n_stops)
+    brand = parse_hex(str(getattr(spec, "replace_color", "") or ""))
+    entries = [e["id"] for e in _post_entries(spec)
+               if e["id"] in GPU_POST_IDS and _fx_active(e["id"], spec)]
+    passes = ([None] if brand else []) + entries
+    src_w, src_h, src_is_fbo = w, h, False
+    cur_w, cur_h = w, h
+    last_fbo = None
+    owned, owned_aux = [], []
+    try:
+        for fid in passes:
+            fbo, out_tex = _new_fbo(cur_w, cur_h)
+            owned.append((fbo, out_tex))
+            fbo.use()
+            src.use(0)
+            prog["u_image"].value = 0
+            gmap.use(1)
+            prog["u_gmap"].value = 1
+            offsets, paste = _entry_aux_textures(spec, fid, src_w, src_h)
+            # Cache dummies are shared and must never be released.
+            if offsets is not _dummy_tex((1, 1), 1):
+                owned_aux.append(offsets)
+            if paste is not _dummy_tex((1, 1), 1):
+                owned_aux.append(paste)
+            offsets.use(2)
+            prog["u_offsets"].value = 2
+            paste.use(3)
+            prog["u_paste"].value = 3
+            _set_post_uniforms(prog, spec, fid, cur_w, cur_h, src_w, src_h,
+                               src_is_fbo, brand if fid is None else None)
+            vao.render(mode=moderngl.TRIANGLES)
+            src, last_fbo = out_tex, fbo
+            src_w, src_h, src_is_fbo = cur_w, cur_h, True
+    finally:
+        back = last_fbo.read(components=3) if last_fbo is not None else None
+        for fbo, tex in owned:
+            _release(fbo)
+            _release(tex)
+        for tex in owned_aux:
+            _release(tex)
+        _release(gmap)
+        if not src_is_fbo:
+            _release(src)
+    return Image.frombytes("RGB", (cur_w, cur_h), back).transpose(Image.FLIP_TOP_BOTTOM)
 
 
 def _spec_tail(spec, img: Image.Image) -> Image.Image:

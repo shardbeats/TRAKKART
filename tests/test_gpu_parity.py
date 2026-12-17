@@ -198,8 +198,13 @@ def test_supports_post_gate_needs_no_gl():
         gradient_stops=[(0.0, "#000000"), (100.0, "#F2F0E8")])) is True
     assert gpu.supports_post(_kwargs("bayer8", grain=10.0)) is False
     assert gpu.supports_post(_kwargs("bayer8", border=5)) is False
-    assert gpu.supports_post(_kwargs("bayer8", halftone=6)) is False
-    assert gpu.supports_post(_kwargs("bayer8", wave=5)) is False
+    assert gpu.supports_post(_kwargs("bayer8", halftone=6)) is True
+    assert gpu.supports_post(_kwargs("bayer8", wave=5)) is True
+    assert gpu.supports_post(_kwargs("bayer8", glitch_chroma=3)) is True
+    assert gpu.supports_post(_kwargs("bayer8", glitch_slice_bands=6)) is True
+    assert gpu.supports_post(_kwargs("bayer8", paste_mode="paper",
+                                     paste_opacity=50.0)) is True
+    assert gpu.supports_post(_kwargs("bayer8", wave=5, grain=10.0)) is False
     assert gpu.supports_post(_kwargs("bayer8", vignette=30.0, dust=5.0)) is False
     many = [(float(i * 11), "#101010") for i in range(10)]
     assert gpu.supports_post(_kwargs("bayer8", gradient_stops=many)) is False
@@ -234,6 +239,39 @@ def test_post_candidates_stacked_and_full():
                         scanlines=4, letterbox=12, fade=25.0))
     _check_full(_big(), _kwargs("bayer8", palette="SLIME", posterize=0,
                                 **stacked))
+
+
+def test_post_g1_candidates_match_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", glitch_chroma=4))
+    _check(img, _kwargs("bayer8", glitch_chroma=-3))
+    _check(img, _kwargs("bayer8", glitch_slice_bands=7, glitch_slice_max=18))
+    _check(img, _kwargs("bayer8", wave=9))
+    _check(img, _kwargs("bayer8", halftone=5))
+    _check(img, _kwargs("bayer8", halftone=8, halftone_shape="lines"))
+    _check(img, _kwargs("bayer8", paste_mode="paper", paste_opacity=60.0))
+    _check(img, _kwargs("bayer8", paste_mode="riso", paste_opacity=45.0,
+                        paste_blend="multiply"))
+    _check(img, _kwargs("bayer8", paste_mode="fiber", paste_opacity=70.0,
+                        paste_blend="screen"))
+
+
+def test_post_g1_stacked_and_reordered():
+    _needs_gl()
+    img = _images()["photo"]
+    stacked = dict(glitch_chroma=3, glitch_slice_bands=5, wave=6, halftone=4,
+                   paste_mode="paper", paste_opacity=40.0, vignette=35.0,
+                   scanlines=3)
+    _check(img, _kwargs("bayer8", palette="SLIME", **stacked))
+    # Stack ids map onto params; reordered custom stack must still parity.
+    ids = {"wave": "wave", "vignette": "vignette", "slice": "slice",
+           "halftone": "halftone", "chroma": "chroma", "pasteup": "pasteup",
+           "scanlines": "scanlines"}
+    reordered = [{"id": ids[k], "enabled": True} for k in
+                 ("pasteup", "scanlines", "chroma", "halftone", "slice",
+                  "vignette", "wave")]
+    _check(img, _kwargs("bayer8", fx_stack=reordered, **stacked))
 
 
 def test_full_or_cpu_backend_and_fallback(monkeypatch):

@@ -37,11 +37,11 @@
 - Consumes: `supports_post(spec)`, `_gpu_post_pass(img, spec)` de F4; offsets sembrados exactos de `app/glitch.py:slice_shift` (rng `0x6A17`, `linspace` edges) y `wave` (fase `rng.uniform(0, 6.2831853)`, len `max(32, w/6)`, truncamiento `astype(int)`).
 - Produces: `GPU_POST_IDS` ampliado con `slice:7, wave:8, chroma:9, halftone:10, pasteup:11`; textura LUT 1D de offsets por fila (`wave`, alto ≤ canvas) y por banda (`slice`, lookup por fila en shader).
 
-- [ ] Test de gate: `supports_post` True con cada candidato activo solo y en combo; False si además hay `grain` activo.
-- [ ] Test de paridad por candidato + apilado (orden de pila respetado, truncamiento por efecto) + reordenada.
-- [ ] Implementar en shader: `chroma` (roll R/B por canal con wrap, `np.roll` exacto vía `mod`), `halftone` dots/lines (`texture.py:15-37`: c clamp 3..12, `r<lum*1.05`, lines por columna), `pasteup` blend math desde `app/pasteup.py:apply_paste` (leer modos/blends; si un modo/blend no es point-op cerrado, ese modo queda CPU vía `_fx_active`).
-- [ ] Spike de pasteup dentro de la tarea: enumerar modos de `apply_paste`; los no point-op (si los hay) se excluyen y se documentan.
-- [ ] Commit + push G1.
+- [x] Test de gate: `supports_post` True con cada candidato activo solo y en combo; False si además hay `grain` activo.
+- [x] Test de paridad por candidato + apilado (orden de pila respetado, truncamiento por efecto) + reordenada.
+- [x] Implementar en shader: `chroma` (roll R/B por canal con wrap, `np.roll` exacto vía `mod`), `halftone` dots/lines (`texture.py:15-37`: c clamp 3..12, `r<lum*1.05`, lines por columna), `pasteup` blend math desde `app/pasteup.py:apply_paste` (leer modos/blends; si un modo/blend no es point-op cerrado, ese modo queda CPU vía `_fx_active`).
+- [x] Spike de pasteup dentro de la tarea: enumerar modos de `apply_paste`; los no point-op (si los hay) se excluyen y se documentan. (Todos los modos son point-op con la textura horneada en CPU; sin exclusiones.)
+- [x] Commit + push G1. (Pase multi-pase ping-pong: un pase por entrada activa; offsets slice/wave y textura pasteup horneados en CPU, sin RNG en shader.)
 
 **Gate:** paridad ≤1 LSB; `test_fx.py` verde; hashes intactos.
 
