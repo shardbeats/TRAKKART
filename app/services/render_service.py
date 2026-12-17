@@ -130,9 +130,12 @@ def clear_preview_caches() -> None:
         pass
     else:
         try:
-            _gpu.clear_lut_cache()
+            _gpu.clear_gpu_caches()
         except Exception:  # noqa: BLE001
-            pass
+            try:
+                _gpu.clear_lut_cache()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:

@@ -68,6 +68,75 @@ def clear_lut_cache() -> None:
         cache.clear()
 
 
+# H1 preview caches (proxy only): stage cache holds the pre-tail dithered
+# image keyed like the CPU `_stage_key` (separate cache: GPU bases differ
+# from CPU bases by <=1 LSB and must never poison CPU goldens); the final
+# memo holds whole proxy results so exact A/B revisits are instant.
+_GPU_CACHES: dict = {}
+_GPU_CACHES_LOCK = threading.Lock()
+_GPU_STAGE_CACHE_MAX = 2
+_GPU_FINAL_CACHE_MAX = 4
+
+
+def _gpu_cache(key: str, max_entries: int):
+    with _GPU_CACHES_LOCK:
+        cache = _GPU_CACHES.get(key)
+        if cache is None:
+            from app.services.render_service import PreviewCache
+
+            cache = _GPU_CACHES[key] = PreviewCache(max_entries)
+        return cache
+
+
+def clear_gpu_caches() -> None:
+    """Empty LUT + stage + final caches (used by `clear_preview_caches`)."""
+    clear_lut_cache()
+    with _GPU_CACHES_LOCK:
+        caches = list(_GPU_CACHES.values())
+    for cache in caches:
+        cache.clear()
+
+
+def _final_key(img: Image.Image, kwargs: dict, max_side: int | None) -> tuple:
+    """Final-result memo key: hash of the proxy pixels + every kwarg.
+
+    Hashes the downscaled proxy (cached) instead of sampling: the memo
+    returns a whole image, so a sampled-key collision between two
+    documents would show the wrong picture, not just a stale stage.
+    """
+    import hashlib
+
+    from app.services.render_service import PREVIEW_LONG_SIDE, downscale_for_preview
+
+    side = int(max_side or PREVIEW_LONG_SIDE)
+    small, _f = downscale_for_preview(img, max_side=side)
+    digest = hashlib.sha256(small.tobytes()).digest()
+    items = tuple(sorted((str(k), repr(v)) for k, v in dict(kwargs).items()))
+    return ((small.size, small.mode, side, digest), items)
+
+
+def _gpu_stage_key(img: Image.Image, max_side: int, k: dict) -> tuple:
+    """GPU stage key: like CPU `_stage_key` but over compensated kwargs.
+
+    Separate cache from the CPU one on purpose: GPU bases differ from
+    CPU bases by <=1 LSB and must never poison CPU goldens.
+    """
+    from dataclasses import fields as _dc_fields
+
+    from app.pipeline import RenderSpec, base_key_fields
+    from app.services.render_service import content_key
+
+    names = {f.name for f in _dc_fields(RenderSpec)}
+    spec = RenderSpec(**{name: k[name] for name in names if name in k})
+    vals = []
+    for f in base_key_fields(spec):
+        try:
+            vals.append(repr(getattr(spec, f, None)))
+        except Exception:  # noqa: BLE001
+            vals.append("<?>")
+    return (content_key(img, int(max_side)), tuple(vals))
+
+
 def _dummy_tex(unit_size: tuple[int, int], components: int):
     """Cached placeholder so no sampler is ever unbound (per GL context)."""
     import moderngl
@@ -687,35 +756,16 @@ def render_full_kwargs(img: Image.Image, kwargs: dict) -> Image.Image:
     return _run_chain(img, kwargs, full=True)
 
 
-def _run_chain(img: Image.Image, kwargs: dict, full: bool,
-               max_side: int | None = None) -> Image.Image:
-    if not available():
-        raise RuntimeError("GPU unavailable")
-    if not supports(kwargs):
-        raise RuntimeError("GPU dither does not cover this preset")
-    from dataclasses import fields as _dc_fields
-
+def _run_base(small: Image.Image, spec, k: dict) -> Image.Image:
+    """Pre-tail GPU base: canvas -> drift -> warp -> pre -> grade -> dither."""
     from app.compose import compose_canvas
     from app.dither import _prepared
     from app.drift import apply_drift_loop
     from app.grade import gradient_map
     from app.grade import posterize as _grade_posterize
-    from app.pipeline import RenderSpec, resolve_palette
+    from app.pipeline import resolve_palette
     from app.render_params import apply_palette_depth
-    from app.services.render_service import (
-        PREVIEW_LONG_SIDE,
-        compensate_preview_params,
-        downscale_for_preview,
-    )
 
-    fields = [f.name for f in _dc_fields(RenderSpec) if f.name in kwargs]
-    spec = RenderSpec(**{name: kwargs[name] for name in fields})
-    if full:
-        small, f = img, 1.0
-        k = dict(kwargs)
-    else:
-        small, f = downscale_for_preview(img, max_side=max_side or PREVIEW_LONG_SIDE)
-        k = compensate_preview_params(dict(kwargs), f)
     canvas = compose_canvas(small, spec, getattr(spec, "bg_image", None))
     if str(k.get("drift_pattern", "off") or "off") != "off" \
             and float(k.get("drift_amount", 0.0) or 0.0) > 0:
@@ -765,6 +815,39 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     if pixel > 1:
         dithered = dithered.resize((dithered.width * pixel, dithered.height * pixel),
                                    Image.NEAREST)
+    return dithered
+
+
+def _run_chain(img: Image.Image, kwargs: dict, full: bool,
+               max_side: int | None = None) -> Image.Image:
+    if not available():
+        raise RuntimeError("GPU unavailable")
+    if not supports(kwargs):
+        raise RuntimeError("GPU dither does not cover this preset")
+    from dataclasses import fields as _dc_fields
+
+    from app.pipeline import RenderSpec
+    from app.services.render_service import (
+        PREVIEW_LONG_SIDE,
+        compensate_preview_params,
+        downscale_for_preview,
+    )
+
+    fields = [f.name for f in _dc_fields(RenderSpec) if f.name in kwargs]
+    spec = RenderSpec(**{name: kwargs[name] for name in fields})
+    if full:
+        return _spec_tail(spec, _run_base(img, spec, dict(kwargs)))
+    side = int(max_side or PREVIEW_LONG_SIDE)
+    small, f = downscale_for_preview(img, max_side=side)
+    k = compensate_preview_params(dict(kwargs), f)
+    cache = _gpu_cache("stage", _GPU_STAGE_CACHE_MAX)
+    key = _gpu_stage_key(img, side, k)
+    hit = cache.get(key)
+    if hit is None:
+        dithered = _run_base(small, spec, k)
+        cache.put(key, dithered.copy())
+    else:
+        dithered = hit.copy()
     return _spec_tail(spec, dithered)
 
 
@@ -780,7 +863,14 @@ def render_proxy_or_cpu(img: Image.Image, preset,
         kwargs = dict(preset) if isinstance(preset, dict) else {}
     if available() and supports(kwargs):
         try:
-            return render_proxy_kwargs(img, kwargs, max_side=max_side), "GPU"
+            final_cache = _gpu_cache("final", _GPU_FINAL_CACHE_MAX)
+            fkey = _final_key(img, kwargs, max_side)
+            memo = final_cache.get(fkey)
+            if memo is not None:
+                return memo.copy(), "GPU"
+            out = render_proxy_kwargs(img, kwargs, max_side=max_side)
+            final_cache.put(fkey, out.copy())
+            return out, "GPU"
         except Exception:  # noqa: BLE001
             pass
     return render_preview_small(img, preset,
@@ -819,7 +909,14 @@ def render_kwargs_or_cpu(img: Image.Image, kwargs: dict,
 
     if available() and supports(kwargs):
         try:
-            return render_proxy_kwargs(img, kwargs, max_side=max_side), "GPU"
+            final_cache = _gpu_cache("final", _GPU_FINAL_CACHE_MAX)
+            fkey = _final_key(img, kwargs, max_side)
+            memo = final_cache.get(fkey)
+            if memo is not None:
+                return memo.copy(), "GPU"
+            out = render_proxy_kwargs(img, kwargs, max_side=max_side)
+            final_cache.put(fkey, out.copy())
+            return out, "GPU"
         except Exception:  # noqa: BLE001
             pass
     small, f = downscale_for_preview(img, max_side=max_side or PREVIEW_LONG_SIDE)
@@ -830,4 +927,5 @@ def render_kwargs_or_cpu(img: Image.Image, kwargs: dict,
 __all__ = ["GPU_POST_IDS", "available", "render_kwargs_or_cpu",
            "render_proxy_or_cpu", "render_full_or_cpu",
            "render_proxy_kwargs", "render_full_kwargs", "supports",
-           "supports_post", "supports_warp", "clear_lut_cache"]
+           "supports_post", "supports_warp", "clear_lut_cache",
+           "clear_gpu_caches"]
