@@ -864,6 +864,80 @@ def test_list_budget_note_flags_count_and_ram():
     assert _list_budget_note(120, 1080, 1080) == ""
 
 
+def test_iter_gif_frames_matches_list_path():
+    # F2b streaming: same pixels as gif_frames, no list materialized.
+    import inspect
+
+    from app.anim.frames import iter_gif_frames
+    p = _preset(motion_amount=1.0)
+    stream = iter_gif_frames(_img(64), p, frames=4, mode="both", max_side=64)
+    assert inspect.isgenerator(stream)
+    got = [f.tobytes() for f in stream]
+    listed = [f.tobytes() for f in gif_frames(
+        _img(64), p, frames=4, mode="both", max_side=64, pingpong=False)]
+    assert got == listed
+
+
+def test_iter_gif_frames_rejects_pingpong_and_over_cap_before_frames():
+    import pytest
+
+    from app.anim.frames import iter_gif_frames
+    p = _preset()
+    stream = iter_gif_frames(_img(64), p, frames=4, mode="both",
+                             max_side=64, pingpong=True)
+    with pytest.raises(ValueError, match="[Pp]ing"):
+        next(stream)
+    # Over the list cap the budget refuses before any frame is yielded.
+    stream = iter_gif_frames(_img(64), p, frames=901, mode="both", max_side=64)
+    with pytest.raises(ValueError, match="[Gg][Ii][Ff]"):
+        next(stream)
+
+
+def test_plain_frames_reuse_base_when_only_post_varies(monkeypatch):
+    # F2c: motion_amount=0 freezes phase/hue, so every frame shares one
+    # base; the FX stack still applies per frame on the cached base.
+    from app.anim.frames import iter_plain_frames
+    import app.pipeline as pipeline
+
+    calls = {"n": 0}
+    real_base = pipeline.render_base
+
+    def counting(img, spec):
+        calls["n"] += 1
+        return real_base(img, spec)
+
+    monkeypatch.setattr(pipeline, "render_base", counting)
+    p = _preset(motion_amount=0.0, vignette=70.0,
+                fx_stack=[{"id": "vignette", "enabled": True}])
+    frames = list(iter_plain_frames(_img(64), p, n=3, mode="hue", max_side=64))
+    assert calls["n"] == 1
+    # Stack never mutates the cached base: all frames byte-identical.
+    assert frames[0].tobytes() == frames[1].tobytes() == frames[2].tobytes()
+
+
+def test_plain_frames_base_busts_when_phase_or_hue_moves(monkeypatch):
+    from app.anim.frames import iter_plain_frames
+    import app.pipeline as pipeline
+
+    calls = {"n": 0}
+    real_base = pipeline.render_base
+
+    def counting(img, spec):
+        calls["n"] += 1
+        return real_base(img, spec)
+
+    monkeypatch.setattr(pipeline, "render_base", counting)
+    # Marching phase changes the base every frame.
+    p = _preset(motion_amount=1.0)
+    frames = list(iter_plain_frames(_img(64), p, n=4, mode="phase", max_side=64))
+    assert calls["n"] == 4
+    assert len({f.tobytes() for f in frames}) > 1
+    # Hue swing changes pre_hue (a base field) every frame.
+    calls["n"] = 0
+    list(iter_plain_frames(_img(64), p, n=4, mode="hue", max_side=64))
+    assert calls["n"] == 4
+
+
 def test_export_dialog_warns_list_budget_before_render(qt_app, tmp_path):
     from PIL import Image
 

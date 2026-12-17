@@ -63,9 +63,9 @@ F0 alimenta a F1c/F5/F6. F4 es la fase larga y va tras lo seguro. Se puede parar
 
 **Files:** Modify `app/accelerate.py` (impl `project` njit), `app/liquid_ink.py:273,428`; Modify `app/anim/frames.py` (GIF stream sobre `iter_plain_frames:274`, reuso de base vía stage-cache); Test: goldens de ink/anim existentes + `tests/test_accelerate.py`.
 
-- [ ] **F2a Jacobi njit:** kernel paralelo por filas para la proyección de presión; misma ordenación de suma que la referencia numpy (patrón ya usado en `_sample_kernel`/`_remap_kernel`, `accelerate.py:302,366`). Paralelo sí, `fastmath` no.
-- [ ] **F2b GIF streaming:** `gif_frames` deja de materializar la lista cuando el caller acepta stream; presupuesto de memoria visible antes de alocar (patrón F4 de `docs/SECURITY.md`).
-- [ ] **F2c Reuso de base en anim:** cuando solo varía el stack/post, una sola `render_base` por export (hoy cada frame paga pipeline completo).
+- [x] **F2a Jacobi njit:** kernel paralelo por filas para la proyección de presión; misma ordenación de suma que la referencia numpy (patrón ya usado en `_sample_kernel`/`_remap_kernel`, `accelerate.py:302,366`). Paralelo sí, `fastmath` no. Hecho: `jacobi_project` en `accelerate.py` (referencia numpy movida tal cual a `_project_numpy`, kernel njit bit-idéntico, `liquid_ink.project` delega); Liquid Ink 3000px 1.70s→1.45s, 1080px 1.02s→0.78s, 640px 0.89s→0.66s (bench F0).
+- [x] **F2b GIF streaming:** `gif_frames` deja de materializar la lista cuando el caller acepta stream; presupuesto de memoria visible antes de alocar (patrón F4 de `docs/SECURITY.md`). Hecho: `iter_gif_frames` (mismos píxeles, presupuesto GIF antes del primer frame, pingpong rechazado por necesitar la lista); la ruta MP4 larga ya streameaba vía `iter_plain_frames`.
+- [x] **F2c Reuso de base en anim:** cuando solo varía el stack/post, una sola `render_base` por export (hoy cada frame paga pipeline completo). Hecho: stage-cache de un slot en `iter_plain_frames` con la clave de `base_key_fields` (precedente `services/render_service.py`) y enmascarado de campos drift/líquido inertes según los guards de `render_base`/`apply_liquids`; fase/hue en movimiento rompen la clave y re-renderizan.
 
 **Gate:** `reference_hashes.json` intacto (sin BLESS); paridad njit↔numpy bit a bit en tests; MANUAL sin cambios (superficie igual).
 

@@ -273,10 +273,13 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
     """Jacobi pressure projection: divergence-free velocity, Neumann walls.
 
     Wall cells (and the outer border) use p_neighbor = p_center, and
-    velocity is zeroed inside walls before and after the solve.
+    velocity is zeroed inside walls before and after the solve. The
+    accelerated kernel (app.accelerate.jacobi_project) is bit-identical
+    to the numpy reference, so ink goldens do not move.
     """
-    uu = np.asarray(u, dtype=np.float32).copy()
-    vv = np.asarray(v, dtype=np.float32).copy()
+    from app.accelerate import jacobi_project
+
+    uu = np.asarray(u)
     h, w = int(uu.shape[0]), int(uu.shape[1])
     if walls is None:
         wall = np.zeros((h, w), dtype=bool)
@@ -286,36 +289,7 @@ def project(u, v, iters=PRESSURE_ITERS, walls=None) -> tuple[np.ndarray, np.ndar
         n = max(0, int(iters))
     except (TypeError, ValueError):
         n = PRESSURE_ITERS
-    uu[wall] = 0.0
-    vv[wall] = 0.0
-    up = np.pad(uu, 1, mode="edge")
-    vp = np.pad(vv, 1, mode="edge")
-    div = ((up[1:-1, 2:] - up[1:-1, :-2]) + (vp[2:, 1:-1] - vp[:-2, 1:-1])) * 0.5
-    div = div.astype(np.float32)
-    div[wall] = 0.0
-    p = np.zeros((h, w), dtype=np.float32)
-    wm = np.pad(wall, 1, mode="constant", constant_values=True)
-    wL = wm[1:-1, :-2]
-    wR = wm[1:-1, 2:]
-    wU = wm[:-2, 1:-1]
-    wD = wm[2:, 1:-1]
-    for _ in range(n):
-        pp = np.pad(p, 1, mode="edge")
-        pL = np.where(wL, p, pp[1:-1, :-2])
-        pR = np.where(wR, p, pp[1:-1, 2:])
-        pU = np.where(wU, p, pp[:-2, 1:-1])
-        pD = np.where(wD, p, pp[2:, 1:-1])
-        p = ((pL + pR + pU + pD - div) * 0.25).astype(np.float32)
-    pp = np.pad(p, 1, mode="edge")
-    pL = np.where(wL, p, pp[1:-1, :-2])
-    pR = np.where(wR, p, pp[1:-1, 2:])
-    pU = np.where(wU, p, pp[:-2, 1:-1])
-    pD = np.where(wD, p, pp[2:, 1:-1])
-    uu = (uu - (pR - pL) * 0.5).astype(np.float32)
-    vv = (vv - (pD - pU) * 0.5).astype(np.float32)
-    uu[wall] = 0.0
-    vv[wall] = 0.0
-    return uu, vv
+    return jacobi_project(u, v, wall, n)
 
 
 def _splat_specs(dh: int, dw: int, vh: int, vw: int, s: int,

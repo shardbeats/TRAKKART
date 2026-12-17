@@ -22,7 +22,8 @@ from app.anim.frames import (GIF_MODE_INFO, _canvas_a, _dissolve_adjust,  # noqa
                              _dissolve_tint, _dissolve_trail, _morph_loop,
                              _split_chain_entries, gif_dissolve_frames, gif_frames,
                              gif_morph_frames, iter_dissolve_frames,
-                             iter_morph_frames, mode_desc, mode_label)
+                             iter_gif_frames, iter_morph_frames, mode_desc,
+                             mode_label)
 from app.anim.io import _fit_small, _pingpong, save_apng, save_gif, save_webp  # noqa: F401
 from app.anim.limits import (CLIP_MP4_BPX_PER_NOISE, CLIP_MP4_BPX_QUIET,  # noqa: F401
                              GIF_FRAMES_SUGGESTED, GIF_FPS_SUGGESTED, GIF_LIMIT_SIDE,  # noqa: F401
@@ -53,6 +54,7 @@ __all__ = ["GIF_MODES", "GIF_MODE_INFO", "mode_label", "mode_desc",
            "Segment", "plan_segments", "segment_total",
            "_canvas_a", "_split_chain_entries",
            "iter_dissolve_frames", "_morph_loop", "iter_morph_frames",
+           "iter_gif_frames",
            "gif_dissolve_frames", "gif_morph_frames",
            "MAX_GIF_PIXELS", "_check_gif_budget", "save_gif",
            "estimate_gif", "save_webp", "estimate_webp", "estimate_gif_compressed",
