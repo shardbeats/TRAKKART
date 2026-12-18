@@ -912,15 +912,20 @@ def _run_chain(img: Image.Image, kwargs: dict, full: bool,
     side = int(max_side or PREVIEW_LONG_SIDE)
     small, f = downscale_for_preview(img, max_side=side)
     k = compensate_preview_params(dict(kwargs), f)
+    # The tail must run on the COMPENSATED spec: passing the original spec
+    # renders document-px radii (border/scanlines/...) at proxy scale, so
+    # the GPU proxy disagreed with the CPU proxy (e.g. border 12px instead
+    # of the rounded 3px at f=0.25). Mirror the CPU render_preview_small.
+    spec_k = RenderSpec(**{name: k[name] for name in fields if name in k})
     cache = _gpu_cache("stage", _GPU_STAGE_CACHE_MAX)
     key = _gpu_stage_key(img, side, k)
     hit = cache.get(key)
     if hit is None:
-        dithered = _run_base(small, spec, k)
+        dithered = _run_base(small, spec_k, k)
         cache.put(key, dithered.copy())
     else:
         dithered = hit.copy()
-    return _spec_tail(spec, dithered)
+    return _spec_tail(spec_k, dithered)
 
 
 def render_proxy_or_cpu(img: Image.Image, preset,

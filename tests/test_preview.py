@@ -756,7 +756,7 @@ def test_preview_floors_keep_scanlines_and_halftone():
     # preview must keep the effect visible instead of silently dropping it.
     from app.services.render_service import PREVIEW_FLOORS, compensate_preview_params
 
-    assert PREVIEW_FLOORS == {"scanlines": 2, "halftone": 3}
+    assert PREVIEW_FLOORS == {"scanlines": 2, "halftone": 3, "border": 1}
     for key, floor in PREVIEW_FLOORS.items():
         out = compensate_preview_params({key: 6, "pixel_size": 4}, 0.21)
         assert out[key] >= floor

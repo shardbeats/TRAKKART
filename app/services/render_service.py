@@ -311,11 +311,12 @@ RADIUS_KEYS = tuple(k for k, v in SCALE_POLICY.items()
                     if v == "scaled" and k != "pixel_size")
 
 #: Engine floors (document px): below these scanlines (< 2) and halftone
-#: (< 3) are silent no-ops, so a small preview factor would make effects
-#: visible in the document vanish. Clamped only when the ORIGINAL value was
-#: > 0 (off stays off); params whose engine accepts sub-1 values (pre_blur,
-#: pre_warp, ...) are deliberately not in this table.
-PREVIEW_FLOORS: dict[str, int] = {"scanlines": 2, "halftone": 3}
+#: (< 3) are silent no-ops, and border rounds to 0 (a frame that vanishes
+#: in the proxy but exists in the document), so a small preview factor
+#: would make effects visible in the document vanish. Clamped only when
+#: the ORIGINAL value was > 0 (off stays off); params whose engine accepts
+#: sub-1 values (pre_blur, pre_warp, ...) are deliberately not in this table.
+PREVIEW_FLOORS: dict[str, int] = {"scanlines": 2, "halftone": 3, "border": 1}
 
 
 def compensate_preview_params(kwargs: dict, f: float) -> dict:

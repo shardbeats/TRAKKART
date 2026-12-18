@@ -297,6 +297,28 @@ def test_post_g3_border_expands_canvas():
         _check(img, kw)
 
 
+def test_proxy_tail_uses_compensated_params():
+    # Regression: the GPU proxy tail ran on the ORIGINAL (document-px) spec
+    # while the base ran on compensated kwargs, so border/scanlines rendered
+    # at document thickness on the 640px proxy (border 12 -> +24px instead
+    # of the compensated +6px) and disagreed with the CPU proxy.
+    _needs_gl()
+    from app.presets import Preset
+    from app.render_params import preset_to_render_kwargs
+    from app.services.render_service import render_preview_small
+
+    img = Image.fromarray(np.full((1800, 2400, 3), 128, np.uint8))
+    preset = Preset(name="t", method="bayer8", palette="BW", pixel_size=1,
+                    border=12, border_color="#FF0000", scanlines=3)
+    kw = preset_to_render_kwargs(preset)
+    got = gpu.render_proxy_kwargs(img, kw, max_side=640)
+    ref = render_preview_small(img, preset, max_side=640)
+    assert got.size == ref.size
+    ga = np.asarray(got).astype(int)
+    ra = np.asarray(ref).astype(int)
+    assert np.abs(ga - ra).max() <= 1
+
+
 def test_supports_warp_gate_needs_no_gl():
     # G4: warp as the SOLE active liquid on a GPU dither method.
     assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0)) is True
