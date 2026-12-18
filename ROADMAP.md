@@ -1394,7 +1394,15 @@ served as the transcription reference.
   GPU opt-in DONE dic-2026 (`gpu_export=False` por defecto, patrón F3:
   still + frames planos por `render_full_kwargs` a tamaño documento,
   fallback CPU por still/frame con nota; dissolve/morph siguen CPU;
-  default byte-idéntico, hashes intactos).
+  default byte-idéntico, hashes intactos). Plan H preview DONE dic-2026
+  (`docs/superpowers/plans/2026-12-17-preview-opt-h.md`, números en
+  BASELINE): H4 debounce con reinicio real; H1 caché de etapa GPU en proxy
+  + memo de resultado final (caché separada de la CPU para no envenenar
+  goldens); H3 cola post segmentada (tramos GPU entre efectos CPU-locked,
+  paridad ≤1 LSB por segmento); H2 peldaño draft en interacción (lado
+  ≤480, rejillas Ink reducidas, refine al asentar; Ink nunca síncrono en
+  GUI); H5 resize bilineal njit bit-exacto vs PIL (bake Ink +24.8% medido
+  a 640px). Solo preview: export por defecto byte-idéntico.
 
 ## 11. OSS adoption queue (researched nov-2026, not scheduled)
 

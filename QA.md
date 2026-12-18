@@ -601,6 +601,20 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
   `tests/test_gpu_export.py` (prefs/plumbing, GL-absent fallback
   byte-identical in stills and frames, real-GPU render when present).
   Default off: export bytes identical, `reference_hashes.json` intact.
+- Preview optimizations (Plan H, preview only): H4 debounce restarts on
+  every change; H1 proxy GPU stage cache (separate from the CPU stage
+  cache) + final-result memo (exact A/B tweaks instant, export-sized
+  renders bypass both); H3 segmented post tail — mixed stacks run maximal
+  GPU stretches between CPU-locked entries with per-segment CPU replay on
+  GL failure, parity ≤1 LSB per segment
+  (`tests/test_gpu_segmented_tail.py`, real GL); H2 draft tier while the
+  last interaction is recent (proxy side ≤480, Ink grids capped
+  dye≤256/vel≤96/pressure≤12 only with `pre_ink>0`, idle refine to
+  document size on settle; exports never see draft) and `pre_ink>0` counts
+  as heavy so Ink never renders synchronously on the GUI thread
+  (`tests/test_preview_draft.py`); H5 njit bilinear resize bit-identical
+  to PIL for Ink float fields (Lanczos stays on PIL; full 640px Ink bake
+  +24.8% measured vs PIL) (`tests/test_ink_resize_kernel.py`).
 - Missing video extra (`imageio`/`imageio-ffmpeg` absent): `has_video()`
   is False, `write_mp4*` raises `VideoBackendMissing` with pip
   instructions (no ImportError traceback); stills/GIF keep working.
