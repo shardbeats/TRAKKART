@@ -51,7 +51,9 @@ def randomize(win) -> None:
     except Exception:  # noqa: BLE001
         seed = 0
     rng = random.Random(seed)
-    win.cmb_method.setCurrentText(rng.choice(list(VISIBLE_METHODS)))
+    # N4: "none" (FX-only passthrough) never appears by surprise.
+    pool = [m for m in VISIBLE_METHODS if m != "none"]
+    win.cmb_method.setCurrentText(rng.choice(pool))
     names = list_palettes() or palette_names()
     win._on_palette_preset_changed(rng.choice(names))
     win.sld_thr.setValue(rng.randint(80, 180))

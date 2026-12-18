@@ -5,7 +5,8 @@ from __future__ import annotations
 
 def sync_method_widgets(win) -> None:
     """Enable method-gated controls (serpentine ED-only, linear ED/ordered/
-    hilbert/stencil/warp_lines, angle analytic-screens-only, rosette/LPI CMYK-only).
+    hilbert/stencil/warp_lines, angle analytic-screens-only, rosette/LPI
+    CMYK-only, palette/depth/threshold/pixel inert under "none" (N4)).
 
     Called after apply_preset (setters block signals, so the combo signal
     never fires) and on method change. Missing widgets = no-op.
@@ -19,11 +20,16 @@ def sync_method_widgets(win) -> None:
     except Exception:  # noqa: BLE001
         return
     linear_on = method in _ED or method in _OM or method in ("hilbert", "stencil", "warp_lines")
+    dither_on = method != "none"  # N4: passthrough ignores dither controls
     for attr, on in (("chk_serpentine", method in _ED),
                      ("chk_linear", linear_on),
                      ("spn_angle", method in _AN),
                      ("cmb_rosette", method == "cmyk"),
-                     ("spn_lpi", method == "cmyk")):
+                     ("spn_lpi", method == "cmyk"),
+                     ("cmb_pal_preset", dither_on),
+                     ("spn_pal_depth", dither_on),
+                     ("sld_thr", dither_on),
+                     ("spn_pixel", dither_on)):
         try:
             getattr(win, attr).setEnabled(bool(on))
         except Exception:  # noqa: BLE001
