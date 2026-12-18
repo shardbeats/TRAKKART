@@ -592,16 +592,16 @@ def test_tile_matrix_non_multiple():
     assert t.shape == (6, 10)
 
 
-# ---- from tests/test_motors_grid.py: Motors grid: 38 thumbnails dialog, chunk fill, fill_all, click-applies, opener...
+# ---- from tests/test_motors_grid.py: Motors grid: one thumbnail per visible method, chunk fill, fill_all, click-applies, opener...
 
 
-def test_motors_grid_builds_38_cells(window):
+def test_motors_grid_builds_visible_cells(window):
     from app.ui.motors_dialog import MotorsDialog
     from tests.conftest import close_dialog
 
     dlg = MotorsDialog(window)
     try:
-        assert len(dlg._cells) == 38
+        assert len(dlg._cells) == 39
         assert set(dlg._cells.keys()) == set(VISIBLE_METHODS)
         assert list(dlg._pending) == list(VISIBLE_METHODS)
     finally:
