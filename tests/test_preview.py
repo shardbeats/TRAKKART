@@ -761,3 +761,36 @@ def test_preview_floors_keep_scanlines_and_halftone():
         out = compensate_preview_params({key: 6, "pixel_size": 4}, 0.21)
         assert out[key] >= floor
         assert out[key] > 0
+
+
+def test_none_method_pipeline_passthrough_with_fx_stack():
+    # N3: method="none" reaches the FX stack unquantized (no palette, no
+    # pixelation even with pixel_size=4 stored); border still expands.
+    import numpy as np
+    from PIL import Image as _Image
+
+    from app.pipeline import render
+
+    img = _Image.new("RGB", (64, 64), (200, 50, 90))
+    out = render(img, method="none", pixel_size=4, border=8,
+                 border_color="#FF0000", scanlines=3)
+    assert out.size == (80, 80)
+    a = np.asarray(out)
+    assert a[0, 0].tolist() == [255, 0, 0]
+    block = a[40:43, 40:43].reshape(-1, 3)
+    assert any(tuple(px) == (200, 50, 90) for px in block)
+
+
+def test_none_method_preview_proxy_keeps_border():
+    # N3: CPU proxy compensation applies the same to "none" (square source
+    # so the default 1:1 canvas does not crop): 640 + 2*round(12*640/2400).
+    import numpy as np
+    from PIL import Image as _Image
+
+    from app.services.render_service import render_preview_small
+
+    img = _Image.new("RGB", (2400, 2400), (128, 128, 128))
+    preset = Preset(name="t", method="none", border=12, border_color="#FF0000")
+    out = render_preview_small(img, preset, max_side=640)
+    assert out.size == (646, 646)
+    assert np.asarray(out)[0, 0].tolist() == [255, 0, 0]

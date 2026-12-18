@@ -70,6 +70,7 @@ def test_supports_gate_needs_no_gl():
     assert gpu.supports(_kwargs("bayer8", color_blend=50.0)) is False
     assert gpu.supports(_kwargs("hilbert")) is False
     assert gpu.supports(_kwargs("ascii")) is False
+    assert gpu.supports(_kwargs("none")) is False  # N3: passthrough stays CPU
     assert gpu.supports(_kwargs("bayer8", grain=10.0)) is True
     assert gpu.supports(_kwargs("bayer8", pre_blur=2.0)) is True
     assert gpu.supports(_kwargs("bayer8", drift_pattern="snow", drift_amount=30.0)) is True
