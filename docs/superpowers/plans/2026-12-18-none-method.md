@@ -54,3 +54,16 @@ loop de `test_ui_render` ya recorre `METHODS`; añadir aserción de gating.
 CHANGELOG: bullet en `[2.22.0]` (sin publicar). Manual: nota corta del
 método `none` y sus controles inertes. Estado de este plan al cerrar.
 Gate final: subset afectado completo + flake8 + hashes (solo `+none`).
+
+## Estado de cierre (2026-12-18)
+
+Cerrado e implementado (enfoque A, ejecución nativa):
+N1 `fde1f01` (core passthrough), N2 `6896a99` (hash `none` bendecido,
++1 línea; conteos 42/39), N3 `1937cff` (pipeline/preview/GPU:
+`supports()` False → CPU por diseño, proxy compensado con borde),
+N4 `bd42e41` (gating UI + pool aleatorio sin `none`), N5 docs
+(CHANGELOG `[2.22.0]` + MANUAL/MANUAL_EN). Gate final verde:
+`test_dither`, `test_smoke_matrix`, `test_reference_hashes`,
+`test_preview`, `test_gpu_parity`, `test_ui_presets`, `test_ui_render`
++ flake8; `reference_hashes.json` solo crece la línea `none`.
+Sigue sin tag ni release: v2.22.0 espera autorización del dueño.
