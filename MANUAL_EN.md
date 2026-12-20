@@ -177,15 +177,24 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
 ## Clip import (v2.0)
 
 - **Input:** MOTION → Open clip (MP4-family: `.mp4/.mov/.mkv/.avi/.m4v/.webm`
-  plus GIF/WebP animation, ≤120 frames, 720p proxy, session-only —
-  never saved into presets, batch stays stills-only). Dropping a
+  plus GIF/WebP animation). Video opens as a disk-proxy session
+  (720p proxy cached on disk, preview only): RAM holds a 120f window
+  around the playhead, so scrub and trim address the whole source
+  beyond 120 frames; GIF/WebP keep a virtual in-memory session (no
+  transcode). Session-only — never saved into presets, batch stays
+  stills-only. Dropping a
   footage file onto the window opens it as a clip (still WebP still
   opens as an image). Without the video backend the dialog explains
-  the install instead of failing. **Start at (s)** sets the in-point:
-  MP4-family seeks with a fast input `-ss`, GIF/WebP skip frames; past
-  the end fails with a clean message. The info line shows `from Xs`
-  plus the source length.
-- **Watch:** Trim spins pick the inclusive `[start, end]` range; ▶ Play
+  the install instead of failing. **Start at (s)** is legacy-only
+  (disabled while a disk session is active — a session always starts
+  at 0 and you trim in place): MP4-family seeks with a fast input
+  `-ss`, GIF/WebP skip frames; past the end fails with a clean
+  message. If proxy generation fails, import falls back to the legacy
+  in-RAM path (≤120f, 720p proxy) with the usual `capped at 120f` note.
+- **Watch:** Trim spins pick the inclusive `[start, end]` range in
+  absolute source frames (timecode labels show `frame · seconds` at
+  the clip fps, and **In ← / Out ←** set a point at the playhead);
+  ▶ Play
   loops it dithered through the live preset (seed = base + frame index,
   so grain/dust flicker per frame — that is the look), or drag the
   slider to scrub frame by frame. Preview renders in a worker thread:
@@ -213,9 +222,12 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
   export); still outputs stay off in that case. The plan shows the
   track against the clip (`silence after the track ends`, `cut at the
   clip end`, `silent MP4` when the file is missing). No audio trimming/
-  fades in-app.
-- **Full length MP4 (streaming):** the 120f import is only the preview
-  window — tick **Full length MP4** and the export renders the whole
+  fades in-app. Trim ceilings: GIF/ZIP trims over 900f are refused
+  before rendering; MP4 trims cap at 3600f with a note. Session export
+  streams from the disk proxy (Source tier re-decodes the original
+  file, byte-identical to the previous trim-source path).
+- **Full length MP4 (streaming):** the 120f RAM window is only the
+  preview slice of the session — tick **Full length MP4** and the export renders the whole
   clip from Start at (s) to the source end (capped at 3600f / 60s),
   decoded in 120f windows so RAM stays flat. Same pixels as a full-RAM
   render (global seeds + matrix; legacy session envelopes still apply
@@ -240,7 +252,10 @@ drags the photo (0 = pigment only). All with the LIQUID panel sliders:
   pixels, same ratio; the cache keys the recipe so no stale frame
   survives). A vertical phone clip into a 1:1 canvas crops sides, like
   any still would.
-- **Hygiene:** a long source shows "capped at 120f"; File → New
+- **Hygiene:** with a disk session the info line shows the full
+  source length and trim (no 120f cap); only the legacy fallback
+  shows "capped at 120f". Proxy files stay cached between sessions
+  (oldest pruned over the size cap); File → New
   project (or Close) drops the session clip and its preview cache.
   Exports never overwrite: a second export lands as `base_2`.
   Quick export repeats still bundles only (clip is dialog-only,

@@ -146,3 +146,10 @@
 - Proxy lossless o por segmentos (solo si el scrub desde proxy resultara lento en uso real — medir antes de reabrir).
 - Audio de preview, thumbnails de waveform, marcadores múltiples.
 - Subir el cap legacy de 120f o tocar presets/batch/CLI.
+
+## Estado de cierre (P5)
+
+- Commits: P1 `81bd892` (core `app/clip_session.py`), P2 `64889fb` (UI sesión + pulido Impeccable de la fila de clip), P3 `087a409` (selector de trim in/out con timecode), P4 `e9a3f60` (export de sesión en streaming: Source byte-idéntico vía `iter_dither_trim_source`, proxy desde el proxy en disco, techos GIF 900f bloqueantes / MP4 3600f con nota en `notify`), P5 docs (este commit).
+- Gate P5: subsets afectados en offscreen (`tests/test_clip.py`, `tests/test_clip_session.py`, `test_ui_export.py -k clip`, `test_ui_video.py -k clip/video`) + `flake8 app tests --max-line-length=120` = 0; `tests/reference_hashes.json` sin diff; `import app` sigue en `2.22.0`; sin tag `v2.22.0` ni release (espera autorización del dueño).
+- Nota de entorno: el fichero completo `tests/test_ui_video.py` se cuelga en este equipo alrededor de los tests de temporizadores draft/refine (evidencia: corridas aisladas `-k` verdes; fichero completo sin evidencia). No reabrir sin datos nuevos de regresión.
+- Spike VFR: no hizo falta fixture VFR dedicado — el total real viene del proxy MP4 generado (conteo exacto), y los tests de sesión (200f) cubren scrub/trim absolutos y timecode con el fps del clip.
