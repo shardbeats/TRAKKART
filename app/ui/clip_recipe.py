@@ -50,8 +50,10 @@ def dithered_frame(win, idx: int):
     from app.ui import clip_controller as _cc
     from app.ui.preview_worker import render_clip_frame
 
-    frames = list(getattr(win, "_clip_frames", []) or [])
-    i = max(0, min(len(frames) - 1, int(idx)))
+    total = _cc.session_total(win)
+    if total < 1:
+        return None
+    i = max(0, min(total - 1, int(idx)))
     key = _cc._recipe_key(win)
     cache = getattr(win, "_clip_dither_cache", None)
     if not isinstance(cache, dict):
@@ -60,19 +62,20 @@ def dithered_frame(win, idx: int):
     hit = cache.get(i)
     if hit is not None and hit[0] == key:
         return hit[1]
-    n = len(frames)
+    src = _cc._src_frame(win, i)
+    if src is None:
+        return None
     try:
         preset = win.current_params()
     except Exception:  # noqa: BLE001
-        return frames[i]
+        return src
     try:
         env = dict(getattr(win, "_envelopes", {}) or {})
     except Exception:  # noqa: BLE001
         env = {}
-    out = render_clip_frame(frames[i], preset, i, n, env)
+    out = render_clip_frame(src, preset, i, total, env)
     cache[i] = (key, out)
-    # Session cap: trimmed range at most (proxy RAM, no hoard).
-    if len(cache) > max(8, n + 1):
+    if len(cache) > max(8, _cc._cache_cap(win)):
         cache.pop(next(iter(cache)))
     return out
 
@@ -109,10 +112,21 @@ def sync_info(win) -> None:
         from app.clip import clip_duration
 
         info = dict(getattr(win, "_clip_info", {}) or {})
-        n = len(getattr(win, "_clip_frames", []) or [])
+        sess = _cc._session(win)
+        n = _cc.session_total(win)
         s = int(win.spn_clip_start.value())
         e = int(win.spn_clip_end.value())
         fps = _cc._export_fps(win)
+        if sess is not None:
+            name = __import__("pathlib").Path(
+                str(getattr(sess, "source_path", info.get("path", "clip")))).name
+            span = max(0, e - s + 1)
+            sfps = int(getattr(sess, "fps", info.get("fps", 24)) or 24)
+            win.lbl_clip_info.setText(
+                f"{name} · {n}f @{sfps}fps · trim {s}-{e}"
+                f" (= {clip_duration(span, fps):.1f}s @ {fps}fps)"
+                " · disk proxy 720p")
+            return
         name = __import__("pathlib").Path(str(info.get("path", "clip"))).name
         trunc = " · capped at 120f" if info.get("truncated") else ""
         start_tag = f" · from {info.get('start_s', 0.0):.1f}s" if info.get("start_s") else ""
@@ -128,13 +142,18 @@ def sync_ui(win) -> None:
     from app.ui import clip_controller as _cc
 
     on = _cc.has_clip(win)
-    n = len(getattr(win, "_clip_frames", []) or [])
+    n = _cc.session_total(win)
     for attr in ("btn_clip_close", "spn_clip_start", "spn_clip_end",
                  "sld_clip", "btn_clip_play"):
         try:
             getattr(win, attr).setEnabled(on)
         except Exception:  # noqa: BLE001
             pass
+    try:
+        # "Start at (s)" is legacy-only: no reimport to change zone.
+        win.spn_clip_start_s.setEnabled(_cc._session(win) is None)
+    except Exception:  # noqa: BLE001
+        pass
     if on:
         try:
             for spn in (win.spn_clip_start, win.spn_clip_end):
@@ -152,7 +171,8 @@ def sync_ui(win) -> None:
             pass
     else:
         try:
-            win.lbl_clip_info.setText("No clip (session-only, ≤120f · 720p proxy)")
+            win.lbl_clip_info.setText(
+                "No clip loaded — Open clip… to scrub and trim (720p disk proxy)")
             win.lbl_clip_pos.setText("–")
         except Exception:  # noqa: BLE001
             pass

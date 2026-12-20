@@ -23,7 +23,7 @@ def _clip_info_for_dialog(win) -> dict | None:
         return None
     try:
         info = dict(getattr(win, "_clip_info", {}) or {})
-        n = len(getattr(win, "_clip_frames", []) or [])
+        n = _cc.session_total(win)
         s = max(0, min(n - 1, int(win._clip_start)))
         e = max(0, min(n - 1, int(win._clip_end)))
         fps = _cc.clip_fps(win)

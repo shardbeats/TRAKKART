@@ -29,17 +29,38 @@ def open_path(win, path) -> bool:
         start_s = 0.0
     _cc._busy(win, True, "Importing clip...")
     reset_start = False
+    session = None
+    frames = None
+    info = None
     try:
-        try:
-            frames, info = import_clip(Path(path), start_s=start_s)
-        except Exception as e:  # noqa: BLE001
-            if start_s > 0 and "beyond clip length" in str(e):
-                # Stale start from a longer clip: load from 0 and reset
-                # the spinner instead of warning (owner nov-2026).
-                frames, info = import_clip(Path(path), start_s=0.0)
-                reset_start = True
-            else:
-                raise
+        # Disk-proxy session first (absolute trim beyond 120f). A stale
+        # legacy start_s keeps the legacy route (and its reset hack).
+        if start_s <= 0:
+            try:
+                from app import clip_session as _cs
+
+                session = _cs.open_clip_session(Path(path))
+            except (_cs.ClipProxyError, OSError):
+                session = None  # proxy failed: legacy fallback below
+        if session is not None:
+            from app.clip_session import CLIP_WINDOW_FRAMES, session_window
+
+            frames = list(session_window(session, 0, CLIP_WINDOW_FRAMES))
+            info = {"path": str(Path(path)), "fps": int(session.fps),
+                    "frames": int(session.total_frames),
+                    "duration": float(session.duration_s),
+                    "truncated": False, "start_s": 0.0}
+        else:
+            try:
+                frames, info = import_clip(Path(path), start_s=start_s)
+            except Exception as e:  # noqa: BLE001
+                if start_s > 0 and "beyond clip length" in str(e):
+                    # Stale start from a longer clip: load from 0 and reset
+                    # the spinner instead of warning (owner nov-2026).
+                    frames, info = import_clip(Path(path), start_s=0.0)
+                    reset_start = True
+                else:
+                    raise
     except VideoBackendMissing as e:
         QMessageBox.warning(win, "TRAKKART", str(e))
         return False
@@ -49,10 +70,12 @@ def open_path(win, path) -> bool:
     finally:
         _cc._busy(win, False)
     _cc.stop(win)
+    win._clip_session = session
+    win._clip_window_start = 0
     win._clip_frames = frames
     win._clip_info = info
     win._clip_start = 0
-    win._clip_end = len(frames) - 1
+    win._clip_end = _cc.session_total(win) - 1
     win._clip_audio = ""
     # New clip = new pixels: a stale cache keyed by frame index would
     # show the previous clip's frames when the recipe is unchanged.
@@ -72,11 +95,15 @@ def open_path(win, path) -> bool:
     _cc.sync_ui(win)
     _cc.scrub(win, 0)
     try:
-        trunc = " · truncated to 120f" if info.get("truncated") else ""
-        start_tag = f" · from {info.get('start_s', 0.0):.1f}s" if info.get("start_s") else ""
-        reset_tag = " · start reset to 0 (was beyond clip length)" if reset_start else ""
-        win._status(f"Clip: {Path(path).name} · {len(frames)}f"
-                    f" @{info.get('fps', 24)}fps{start_tag}{trunc}{reset_tag} (proxy 720p)")
+        if session is not None:
+            win._status(f"Clip: {Path(path).name} · {session.total_frames}f"
+                        f" @{session.fps}fps (disk proxy 720p)")
+        else:
+            trunc = " · truncated to 120f" if info.get("truncated") else ""
+            start_tag = f" · from {info.get('start_s', 0.0):.1f}s" if info.get("start_s") else ""
+            reset_tag = " · start reset to 0 (was beyond clip length)" if reset_start else ""
+            win._status(f"Clip: {Path(path).name} · {len(frames)}f"
+                        f" @{info.get('fps', 24)}fps{start_tag}{trunc}{reset_tag} (proxy 720p)")
     except Exception:  # noqa: BLE001
         pass
     return True
@@ -87,6 +114,8 @@ def close_clip(win) -> None:
 
     _cc.stop(win)
     _cc.clear_strip(win)
+    win._clip_session = None  # proxy files stay cached on disk
+    win._clip_window_start = 0
     win._clip_frames = []
     win._clip_info = {}
     win._clip_start = 0
@@ -111,7 +140,7 @@ def set_range(win) -> None:
 
     if not _cc.has_clip(win):
         return
-    n = len(win._clip_frames)
+    n = _cc.session_total(win)
     try:
         s = max(0, min(n - 1, int(win.spn_clip_start.value())))
         e = max(0, min(n - 1, int(win.spn_clip_end.value())))

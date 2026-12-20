@@ -878,3 +878,82 @@ def test_open_path_resets_stale_start_instead_of_warning(window, monkeypatch):
     assert len(window._clip_frames) == 4
     assert "reset to 0" in window.lbl_status.text()
     cc.close_clip(window)
+
+
+# ---- Clip proxy session UI (P2): absolute trim beyond the 120f window. ----
+
+def _write_mp4_200(path, n=200, fps=10):
+    pytest.importorskip("imageio_ffmpeg")
+    import numpy as np
+    import imageio.v2 as iio2
+
+    w = iio2.get_writer(str(path), fps=fps, codec="libx264", macro_block_size=2)
+    for i in range(n):
+        w.append_data(np.full((48, 64, 3), (i % 256, 40, 90), dtype=np.uint8))
+    w.close()
+    return path
+
+
+def test_session_ui_total_beyond_120_and_trim(window, monkeypatch):
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest.skip("no video backend")
+    from app.ui import clip_controller as cc
+
+    _fake_env(monkeypatch)
+    src = _write_mp4_200(window.out_dir.parent / "long.mp4")
+    assert cc.open_path(window, src) is True
+    total = cc.session_total(window)
+    assert total == pytest.approx(200, abs=2)
+    assert getattr(window, "_clip_session", None) is not None
+    assert cc.has_clip(window)
+    assert int(window.spn_clip_end.maximum()) == total - 1
+    assert not window.spn_clip_start_s.isEnabled()  # legacy-only with session
+    assert "capped at 120f" not in window.lbl_clip_info.text()
+    assert f"{total}f" in window.lbl_clip_info.text()
+
+    cc.scrub(window, 150)
+    assert int(window.sld_clip.value()) == 150
+    assert int(getattr(window, "_clip_window_start", -1)) == 120
+    assert window.lbl_clip_pos.text().startswith("151/")
+
+    window.spn_clip_start.setValue(120)
+    window.spn_clip_end.setValue(180)
+    cc.set_range(window)
+    assert cc.trim_range(window) == (120, 180, 61)
+    cc.close_clip(window)
+    assert getattr(window, "_clip_session", None) is None
+    assert not cc.has_clip(window)
+
+
+def test_clip_empty_state_copy_and_position_alignment(window):
+    # Impeccable clarify/layout: actionable empty state + right-anchored
+    # position readout with an accessible name.
+    from PySide6.QtCore import Qt
+
+    assert "No clip loaded" in window.lbl_clip_info.text()
+    assert window.lbl_clip_pos.alignment() & Qt.AlignRight
+    assert window.lbl_clip_pos.accessibleName() != ""
+    assert window.lbl_clip_info.accessibleName() != ""
+
+
+def test_session_ui_fallback_to_legacy_on_proxy_failure(window, monkeypatch):
+    from app import clip_session as cs
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest.skip("no video backend")
+    from app.ui import clip_controller as cc
+
+    _fake_env(monkeypatch)
+
+    def _boom(*a, **k):
+        raise cs.ClipProxyError("boom")
+
+    monkeypatch.setattr(cs, "build_proxy", _boom)
+    src = _write_mp4_200(window.out_dir.parent / "long2.mp4")
+    assert cc.open_path(window, src) is True
+    assert getattr(window, "_clip_session", None) is None
+    assert cc.session_total(window) == len(window._clip_frames) <= 120
+    cc.close_clip(window)

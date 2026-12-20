@@ -55,17 +55,31 @@ def build_strip(win) -> None:
                     w.deleteLater()
             except Exception:  # noqa: BLE001
                 pass
-        frames = list(getattr(win, "_clip_frames", []) or [])
-        btns: list = []
-        for i in _cc.strip_indices(len(frames)):
+        sess = _cc._session(win)
+        total = _cc.session_total(win)
+        indices = _cc.strip_indices(total)
+        if sess is not None:
             try:
-                pm = pil_to_pixmap(frames[i], max_side=48)
+                from app.clip_session import session_frames_at
+
+                thumbs = list(session_frames_at(sess, indices))
+            except Exception:  # noqa: BLE001
+                thumbs = []
+        else:
+            src_frames = list(getattr(win, "_clip_frames", []) or [])
+            thumbs = [src_frames[i] for i in indices
+                      if i < len(src_frames)]
+            indices = indices[:len(thumbs)]
+        btns: list = []
+        for i, thumb in zip(indices, thumbs):
+            try:
+                pm = pil_to_pixmap(thumb, max_side=48)
                 b = QPushButton()
                 b.setIcon(QIcon(pm))
                 b.setIconSize(pm.size().boundedTo(QSize(36, 28)))
                 b.setFixedSize(42, 34)
                 b.setFlat(True)
-                b.setToolTip(f"Frame {i + 1}/{len(frames)}")
+                b.setToolTip(f"Frame {i + 1}/{total}")
                 b.clicked.connect(lambda _c=False, j=i: _cc.scrub(win, int(j)))
                 lay.addWidget(b)
                 btns.append((b, int(i)))

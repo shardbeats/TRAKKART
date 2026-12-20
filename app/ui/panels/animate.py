@@ -307,7 +307,7 @@ def _build_still_source(win, g: QVBoxLayout) -> None:
 
 
 def build_clip_section(win, g: QVBoxLayout) -> None:
-    """Clip import + timeline: session-only, ≤120f, 720p proxy.
+    """Clip import + timeline: disk-proxy session, absolute trim, 720p proxy.
 
     The canvas shows the clip dithered through the live preset recipe
     (no raw/proxy toggle: what you see is what the export renders).
@@ -318,7 +318,7 @@ def build_clip_section(win, g: QVBoxLayout) -> None:
     open_row = QHBoxLayout()
     open_row.setSpacing(8)
     win.btn_clip_open = QPushButton("Open clip...")
-    win.btn_clip_open.setToolTip("Import MP4/GIF/WebP (≤120f, 720p proxy, session-only)")
+    win.btn_clip_open.setToolTip("Import MP4/GIF/WebP (disk proxy 720p, absolute trim)")
     win.btn_clip_open.setAccessibleName("Open clip file")
     win.btn_clip_open.clicked.connect(win.open_clip_dialog)
     open_row.addWidget(win.btn_clip_open, 1)
@@ -343,9 +343,10 @@ def build_clip_section(win, g: QVBoxLayout) -> None:
     start_row.addWidget(win.lbl_clip_start_s)
     start_row.addWidget(win.spn_clip_start_s, 1)
     g.addLayout(start_row)
-    win.lbl_clip_info = QLabel("No clip (session-only, ≤120f · 720p proxy)")
+    win.lbl_clip_info = QLabel("No clip loaded — Open clip… to scrub and trim (720p disk proxy)")
     win.lbl_clip_info.setWordWrap(True)
     win.lbl_clip_info.setObjectName("subtitleLabel")
+    win.lbl_clip_info.setAccessibleName("Clip information")
     win.lbl_clip_info.setToolTip("Framing follows IMAGE → Crop: the clip cover-fits the still canvas (mode/focus/zoom)")
     g.addWidget(win.lbl_clip_info)
     win.lbl_clip_crop = QLabel("Framing: IMAGE → Crop (cover-fit to the still canvas)")
@@ -363,7 +364,9 @@ def build_clip_section(win, g: QVBoxLayout) -> None:
     win.lbl_clip_trim = _field_label("Trim:", win.spn_clip_start)
     trim_row.addWidget(win.lbl_clip_trim)
     trim_row.addWidget(win.spn_clip_start)
-    trim_row.addWidget(QLabel("–"))
+    sep = QLabel("–")
+    sep.setObjectName("subtitleLabel")
+    trim_row.addWidget(sep)
     win.spn_clip_end = QSpinBox()
     win.spn_clip_end.setRange(0, 0)
     win.spn_clip_end.setToolTip("Last frame of the range (inclusive)")
@@ -371,6 +374,9 @@ def build_clip_section(win, g: QVBoxLayout) -> None:
     win.spn_clip_end.valueChanged.connect(lambda _: win._on_clip_range())
     trim_row.addWidget(win.spn_clip_end)
     win.lbl_clip_pos = QLabel("–")
+    win.lbl_clip_pos.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    win.lbl_clip_pos.setObjectName("subtitleLabel")
+    win.lbl_clip_pos.setAccessibleName("Timeline position")
     win.lbl_clip_pos.setToolTip("Timeline position (frame / total)")
     trim_row.addWidget(win.lbl_clip_pos, 1)
     g.addLayout(trim_row)

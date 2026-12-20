@@ -153,6 +153,8 @@ class MainWindow(QMainWindow):
         self._mod_source_cfg: dict = dict(self._state._mod_source_cfg)
         # -- clip import (session-only, <=120f, 720p proxy) --
         self._clip_frames: list = list(self._state._clip_frames)
+        self._clip_session = self._state._clip_session
+        self._clip_window_start: int = self._state._clip_window_start
         self._clip_info: dict = dict(self._state._clip_info)
         self._clip_start: int = self._state._clip_start
         self._clip_end: int = self._state._clip_end
