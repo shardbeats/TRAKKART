@@ -117,6 +117,12 @@ def sync_info(win) -> None:
         s = int(win.spn_clip_start.value())
         e = int(win.spn_clip_end.value())
         fps = _cc._export_fps(win)
+        cfps = _cc.clip_fps(win) or fps
+        try:
+            win.lbl_clip_in_time.setText(f"{s} · {s / cfps:.1f}s")
+            win.lbl_clip_out_time.setText(f"{e} · {e / cfps:.1f}s")
+        except Exception:  # noqa: BLE001 - stub windows in tests
+            pass
         if sess is not None:
             name = __import__("pathlib").Path(
                 str(getattr(sess, "source_path", info.get("path", "clip")))).name
@@ -144,7 +150,8 @@ def sync_ui(win) -> None:
     on = _cc.has_clip(win)
     n = _cc.session_total(win)
     for attr in ("btn_clip_close", "spn_clip_start", "spn_clip_end",
-                 "sld_clip", "btn_clip_play"):
+                 "sld_clip", "btn_clip_play", "btn_clip_in_now",
+                 "btn_clip_out_now"):
         try:
             getattr(win, attr).setEnabled(on)
         except Exception:  # noqa: BLE001
@@ -174,6 +181,8 @@ def sync_ui(win) -> None:
             win.lbl_clip_info.setText(
                 "No clip loaded — Open clip… to scrub and trim (720p disk proxy)")
             win.lbl_clip_pos.setText("–")
+            win.lbl_clip_in_time.setText("–")
+            win.lbl_clip_out_time.setText("–")
         except Exception:  # noqa: BLE001
             pass
         return

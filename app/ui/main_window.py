@@ -1260,6 +1260,16 @@ class MainWindow(QMainWindow):
 
         _cc.set_range(self)
 
+    def _on_clip_in_now(self) -> None:
+        from app.ui import clip_controller as _cc
+
+        _cc.set_in_at_playhead(self)
+
+    def _on_clip_out_now(self) -> None:
+        from app.ui import clip_controller as _cc
+
+        _cc.set_out_at_playhead(self)
+
     def _on_clip_scrub(self, value: int) -> None:
         from app.ui import clip_controller as _cc
 

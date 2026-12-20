@@ -164,4 +164,42 @@ def set_range(win) -> None:
     _cc.sync_info(win)
 
 
-__all__ = ["open_dialog", "open_path", "close_clip", "set_range"]
+def _playhead(win) -> int:
+    from app.ui import clip_controller as _cc
+
+    total = _cc.session_total(win)
+    try:
+        idx = int(win.sld_clip.value())
+    except Exception:  # noqa: BLE001
+        return 0
+    return max(0, min(max(0, total - 1), idx))
+
+
+def set_in_at_playhead(win) -> None:
+    """Trim in = current playhead; set_range clamps in<=out."""
+    from app.ui import clip_controller as _cc
+
+    if not _cc.has_clip(win):
+        return
+    try:
+        win.spn_clip_start.setValue(_playhead(win))
+    except Exception:  # noqa: BLE001
+        pass
+    _cc.set_range(win)
+
+
+def set_out_at_playhead(win) -> None:
+    """Trim out = current playhead; set_range clamps in<=out."""
+    from app.ui import clip_controller as _cc
+
+    if not _cc.has_clip(win):
+        return
+    try:
+        win.spn_clip_end.setValue(_playhead(win))
+    except Exception:  # noqa: BLE001
+        pass
+    _cc.set_range(win)
+
+
+__all__ = ["open_dialog", "open_path", "close_clip", "set_range",
+           "set_in_at_playhead", "set_out_at_playhead"]

@@ -957,3 +957,44 @@ def test_session_ui_fallback_to_legacy_on_proxy_failure(window, monkeypatch):
     assert getattr(window, "_clip_session", None) is None
     assert cc.session_total(window) == len(window._clip_frames) <= 120
     cc.close_clip(window)
+
+
+def test_trim_selector_timecode_and_playhead_buttons(window, monkeypatch):
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest.skip("no video backend")
+    from app.ui import clip_controller as cc
+
+    # No clip: buttons disabled, setters are no-ops.
+    assert not window.btn_clip_in_now.isEnabled()
+    assert not window.btn_clip_out_now.isEnabled()
+    cc.set_in_at_playhead(window)
+    cc.set_out_at_playhead(window)
+    assert int(window.spn_clip_start.value()) == 0
+
+    _fake_env(monkeypatch)
+    src = _write_mp4_200(window.out_dir.parent / "trim.mp4")
+    assert cc.open_path(window, src) is True
+    fps = cc.clip_fps(window)
+    assert window.btn_clip_in_now.isEnabled()
+    assert window.btn_clip_out_now.isEnabled()
+    assert window.btn_clip_in_now.accessibleName() != ""
+
+    cc.scrub(window, 150)
+    cc.set_in_at_playhead(window)
+    assert int(window.spn_clip_start.value()) == 150
+    assert window.lbl_clip_in_time.text() == f"150 · {150 / fps:.1f}s"
+
+    # Out before in: clamp raises out to in, never inverts the range.
+    window.sld_clip.setValue(100)
+    cc.set_out_at_playhead(window)
+    s, e, _n = cc.trim_range(window)
+    assert s == 150 and e == 150
+    assert window.lbl_clip_out_time.text() == f"150 · {150 / fps:.1f}s"
+
+    cc.close_clip(window)
+    assert not window.btn_clip_in_now.isEnabled()
+    assert not window.btn_clip_out_now.isEnabled()
+    cc.set_in_at_playhead(window)  # still a no-op without clip
+    assert int(window.spn_clip_start.value()) == 150
