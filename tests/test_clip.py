@@ -998,3 +998,133 @@ def test_trim_selector_timecode_and_playhead_buttons(window, monkeypatch):
     assert not window.btn_clip_out_now.isEnabled()
     cc.set_in_at_playhead(window)  # still a no-op without clip
     assert int(window.spn_clip_start.value()) == 150
+
+
+# ---- Session export (P4): Source byte-identical, proxy streaming, ceilings. ----
+
+def _open_session200(window, monkeypatch, name="exp.mp4"):
+    from app.video_io import has_video
+
+    if not has_video():
+        pytest.skip("no video backend")
+    from app.ui import clip_controller as cc
+
+    _fake_env(monkeypatch)
+    src = _write_mp4_200(window.out_dir.parent / name)
+    assert cc.open_path(window, src) is True
+    assert getattr(window, "_clip_session", None) is not None
+    return cc, src
+
+
+def test_session_export_source_matches_trim_source(window, monkeypatch):
+    cc, src = _open_session200(window, monkeypatch)
+    from pathlib import Path as _P
+
+    from app.clip import CLIP_SOURCE_SIDE, iter_dither_trim_source
+
+    captured = {}
+
+    def fake_write(stream, out_path, fps=24, quality=8):
+        captured["frames"] = [f.copy() for f in stream]
+        _P(out_path).write_bytes(b"x")
+        return _P(out_path)
+
+    monkeypatch.setattr("app.clip.write_clip_mp4", fake_write)
+    preset = window.current_params()
+    env = dict(getattr(window, "_envelopes", {}) or {})
+    out = window.out_dir / "sess_src.mp4"
+    cc.render_clip_export_session(window, "mp4", preset, 120, 61, 10, out,
+                                  res="source")
+    expected = list(iter_dither_trim_source(src, preset, 0.0, 120, 61,
+                                            CLIP_SOURCE_SIDE, 300, env))
+    assert len(captured["frames"]) == len(expected) == 61
+    for got, want in zip(captured["frames"], expected):
+        assert got.size == want.size
+        assert got.tobytes() == want.tobytes()
+    cc.close_clip(window)
+
+
+def test_session_export_proxy_mp4_frame_count(window, monkeypatch):
+    cc, _src = _open_session200(window, monkeypatch, "exp2.mp4")
+    import imageio.v2 as iio2
+
+    out = window.out_dir / "sess_proxy.mp4"
+    cc.render_clip_export_session(window, "mp4", window.current_params(),
+                                  120, 61, 10, out, res="proxy")
+    assert out.is_file() and out.stat().st_size > 0
+    reader = iio2.get_reader(str(out))
+    try:
+        n = sum(1 for _ in reader)
+    finally:
+        reader.close()
+    assert n == 61
+    cc.close_clip(window)
+
+
+def test_session_export_gif_over_900_blocked_before_render(window, monkeypatch):
+    cc, _src = _open_session200(window, monkeypatch, "exp3.mp4")
+    out = window.out_dir / "too_big.gif"
+    with pytest.raises(ValueError, match="900"):
+        cc.render_clip_export_session(window, "gif", window.current_params(),
+                                      0, 901, 10, out)
+    assert not out.exists()
+    cc.close_clip(window)
+
+
+def test_session_export_mp4_over_3600_capped_with_note(window, monkeypatch):
+    cc, _src = _open_session200(window, monkeypatch, "exp4.mp4")
+    from pathlib import Path as _P
+
+    seen = {}
+
+    from PIL import Image as Img
+
+    def fake_iter2(sess, start, end):
+        seen["range"] = (start, end)
+        yield Img.new("RGB", (8, 8), (1, 2, 3))
+
+    monkeypatch.setattr("app.clip_session.iter_session_frames", fake_iter2)
+    monkeypatch.setattr(
+        "app.clip.iter_dither_clip",
+        lambda frames, preset, **k: iter(frames))
+
+    def fake_write(stream, out_path, fps=24, quality=8):
+        list(stream)
+        _P(out_path).write_bytes(b"x")
+        return _P(out_path)
+
+    monkeypatch.setattr("app.clip.write_clip_mp4", fake_write)
+    notes = []
+    out = window.out_dir / "capped.mp4"
+    cc.render_clip_export_session(window, "mp4", window.current_params(),
+                                  10, 4000, 10, out, res="proxy", notify=notes)
+    assert seen["range"] == (10, 10 + 3600 - 1)
+    assert any("3600" in n for n in notes)
+    cc.close_clip(window)
+
+
+def test_export_flow_clip_routes_session_without_materializing(window, monkeypatch):
+    cc, _src = _open_session200(window, monkeypatch, "exp5.mp4")
+    from app.ui.export_flow_clip import _run_clip_exports
+
+    window.spn_clip_start.setValue(0)
+    window.spn_clip_end.setValue(9)
+    cc.set_range(window)
+    orig = cc.render_clip_export_session
+    calls = []
+
+    def spy(*a, **k):
+        calls.append((a, k))
+        return orig(*a, **k)
+
+    monkeypatch.setattr(cc, "render_clip_export_session", spy)
+    names = _run_clip_exports(window, "expflow", window.out_dir,
+                              {"mp4": True, "fps": 10}, window.current_params())
+    assert calls, "Export window must route sessions via the streaming path"
+    assert names and names[0].endswith(".mp4")
+    assert (window.out_dir / names[0]).is_file()
+    # Panel path routes the same way.
+    out = cc.export_clip(window, "mp4", fps=10, out_dir=window.out_dir)
+    assert out is not None and out.is_file()
+    assert len(calls) == 2
+    cc.close_clip(window)

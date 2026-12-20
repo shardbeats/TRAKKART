@@ -12,6 +12,7 @@ from __future__ import annotations
 from app.ui.clip_export import (
     _clip_base, _free_path, clear_audio, clip_names, export_clip,
     pick_audio, render_clip_export, render_clip_export_long,
+    render_clip_export_session,
 )
 from app.ui.clip_io import (
     close_clip, open_dialog, open_path, set_in_at_playhead,
@@ -47,7 +48,8 @@ __all__ = ["has_clip", "clip_fps", "motion_source", "set_motion_source",
            "request_clip_frame", "strip_indices",
            "build_strip", "clear_strip", "highlight_strip",
            "pick_audio", "clear_audio", "clip_names", "render_clip_export",
-           "render_clip_export_long", "export_clip",
+           "render_clip_export_long", "render_clip_export_session",
+           "export_clip",
            "_busy", "_free_path", "_export_fps", "_recipe_key",
            "_paint_clip_frame", "_worker_running", "_launch_clip_frame",
            "_wanted_index", "_on_clip_frame_done", "_on_clip_frame_error",

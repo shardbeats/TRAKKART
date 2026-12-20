@@ -22,9 +22,19 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
 
     if not clip or not _cc.has_clip(win):
         return []
-    span = _cc.trimmed(win)
-    if not span:
-        return []
+    sess = _cc._session(win)
+    span = None
+    start, count = 0, 0
+    if sess is not None:
+        start, _e, count = _cc.trim_range(win)
+        if count < 1:
+            return []
+        span_len = count
+    else:
+        span = _cc.trimmed(win)
+        if not span:
+            return []
+        span_len = len(span)
     try:
         fps = _cc._export_fps(win, clip.get("fps"))
     except Exception:  # noqa: BLE001
@@ -47,7 +57,7 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
         gif_target_mb = 10
     names: list[str] = []
     full_mp4 = bool(clip.get("mp4") and clip.get("full"))
-    short_span = len(span)
+    short_span = span_len
     try:
         label = f"{short_span}f @{fps}fps" + (" + full-length MP4" if full_mp4 else "")
     except Exception:  # noqa: BLE001
@@ -69,9 +79,15 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
                 names.append(out.name)
                 continue
             try:
-                _cc.render_clip_export(win, kind, preset, span, fps, out, track,
-                                       res, quality, gif_compress, gif_target_mb,
-                                       notify=notes)
+                if sess is not None:
+                    _cc.render_clip_export_session(
+                        win, kind, preset, start, count, fps, out, track,
+                        res, quality, gif_compress, gif_target_mb,
+                        notify=notes)
+                else:
+                    _cc.render_clip_export(win, kind, preset, span, fps, out,
+                                           track, res, quality, gif_compress,
+                                           gif_target_mb, notify=notes)
             except Exception as e:  # noqa: BLE001
                 QMessageBox.warning(win, "TRAKKART", f"Clip export error ({kind}): {e}")
                 continue
@@ -80,7 +96,7 @@ def _run_clip_exports(win, base: str, out_dir, clip: dict | None,
         _busy(win, False)
     if names:
         try:
-            win._status(f"Clip exported: {', '.join(names)} ({len(span)}f @{fps}fps)")
+            win._status(f"Clip exported: {', '.join(names)} ({span_len}f @{fps}fps)")
         except Exception:  # noqa: BLE001
             pass
     return names
