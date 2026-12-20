@@ -36,6 +36,13 @@ def get_out_dir() -> Path:
     return p
 
 
+def get_clip_proxies_dir() -> Path:
+    """On-disk preview proxies cache (one file per source version)."""
+    p = get_data_dir() / "clip_proxies"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def get_presets_dir() -> Path:
     """User presets (writable). Bundled ones are seeded here on startup."""
     p = get_data_dir() / "presets"
