@@ -17,7 +17,7 @@ for code and this file gets fixed in the same commit.
 | `tests/` | pytest suite (77 test modules) + `reference_hashes.json`. | Per-commit subset selection lives in `docs/TEST_MAP.md`. |
 | `features/` | pytest-bdd scenarios (`.feature` files). QA surface, not app code. | Searched by `tests/test_e2e.py`. |
 | `docs/` | Internal governance: this file, `ARCHITECTURE.md`, `ENVIRONMENTS.md`, `SECURITY.md`, `DEVELOPMENT.md`, `TEST_MAP.md`, `QA.md`, `MAINTENANCE.md`, `ROADMAP.md`, `QUALITY_METRICS.md`. | `QA.md`/`MAINTENANCE.md`/`ROADMAP.md`/`QUALITY_METRICS.md` moved here in stage 3; root files of those names are redirect stubs. `DESIGN.md`/`PRODUCT.md` stay at root (design tooling reads them there). |
-| `docs/superpowers/specs/`, `docs/superpowers/plans/` | Dated design specs and implementation plans. | Immutable history; append a closing-state section, never rewrite. |
+| `docs/superpowers/specs/`, `docs/superpowers/plans/`, `docs/superpowers/reports/` | Dated design specs, implementation plans, and preserved SDD reports. | Immutable history; append a closing-state section, never rewrite. |
 | `docs/research/`, `docs/perf/` | Measured knowledge and baselines (GO/NO-GO verdicts). | |
 | `docs/animations/` | Reference animation snippets (TSX/Tailwind) used when designing motion. | Not part of the Qt app; do not wire into builds. |
 | `presets/`, `palettes/` (repo root) | **Seed assets shipped with the repo**, copied into the user data dir on startup. | Not user data. See Data dirs below. |
@@ -79,6 +79,12 @@ Runtime paths come only from `app/paths.py` (`get_data_dir()`:
 
 - Never write runtime output into the repo tree (root logs, stray `*.log` /
   `.coverage` at root are build scratch: git-ignored and disposable).
+- Logs/scratch policy: `*.log`, `.coverage*`, `data/`, `out/`, `build/`,
+  `dist/` are git-ignored by design (`.gitignore`) — delete freely, never
+  force-add. `.superpowers/` is agent/SDD tooling state, git-ignored
+  wholesale since stage 5; anything there that must survive as project
+  history moves verbatim into `docs/superpowers/reports/` (the gif-compression
+  fix-wave report is the precedent).
 - Never move/rename flat `app/*.py` or `app/ui/` modules into sub-packages
   without an explicit task (`ARCHITECTURE.md` non-goal).
 - Never touch `tests/reference_hashes.json` without a human-reviewed BLESS.

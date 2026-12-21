@@ -31,3 +31,6 @@ dist-installer/
 
 # Helper promocional personal del dueño (fuera del repo, no lintear en CI)
 tools/make_slideshow.py
+
+# Agent/SDD tooling state (never tracked; reports that must survive go to docs/)
+.superpowers/

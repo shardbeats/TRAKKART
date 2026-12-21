@@ -163,3 +163,36 @@ Pendiente (OK explícito del dueño, una por etapa): 3) mover `.md` internos
 de raíz a `docs/` con stubs de redirección; 4) subcarpetas `tools/`; 5)
 política de `.superpowers/` y logs. Cablear CI (`gate.py` en workflows)
 solo tras verde local sostenido.
+
+
+## Extensión: etapas 3–5 (OK del dueño: "Etapas 3-5", 2026-12-20)
+
+- Etapa 3 (`83ac1c6`): `QA.md`, `MAINTENANCE.md`, `ROADMAP.md`,
+  `QUALITY_METRICS.md` → `docs/` con stubs de redirección en raíz.
+  `DESIGN.md`/`PRODUCT.md` se quedan en raíz (los lee el tooling de
+  diseño); referencias vivas actualizadas (`AGENTS.md`, `ARCHITECTURE.md`,
+  `TEST_MAP.md`, `STRUCTURE.md`); historia fechada intacta. Gate exit 0.
+- Etapa 4 (`43b5659`): `tools/` en `bench/` (bench, check_numba_parity),
+  `measure/` (5× `measure_*`), `audit/` (audit_contrast, quality_metrics,
+  fuzz_presets), `spikes/` (gpu_spike_preview); raíz conserva
+  `capture_readme_shots.py`, `make_icon.py`, `release_check.bat`. Cada
+  script movido resuelve ROOT con un nivel más (`parents[2]` /
+  `parent.parent.parent`). Referencias funcionales actualizadas:
+  `ci.yml`, `release_check.bat`, `test_bench_smoke.py`, `test_ui_a11y.py`,
+  `test_pipeline.py` (import `tools.audit.fuzz_presets`, atrapado por el
+  gate), docs vivos. Verificado por ejecución: bench `--help`, audit de
+  contraste, fuzz `--cases 2`, py_compile de los 11 movidos, pytest
+  (bench smoke + a11y + pipeline + repo scripts) exit 0. `scripts/gate.py`
+  no tiene regla para `tools/` (cae a fallback core con warning) — deuda
+  menor anotada, no bloqueante.
+- Etapa 5 (este commit): stray
+  `.superpowers/sdd/.../task-fixwave-report.md` →
+  `docs/superpowers/reports/2026-12-10-gif-compression-task-fixwave-report.md`
+  (verbatim); `git ls-files .superpowers/` vacío; `.superpowers/` añadido
+  a `.gitignore`; política de logs/scratch documentada en
+  `docs/STRUCTURE.md` (ya cubierta por `.gitignore`: `*.log`, `.coverage*`,
+  `data/`, `out/`, `build/`, `dist/`).
+
+Estado: etapas 1–5 completas. Sigue sin cablear CI (solo tras verde local
+sostenido) y sin publicar v2.22.0 (versión 2.22.0, sin tag; OK explícito
+pendiente).
