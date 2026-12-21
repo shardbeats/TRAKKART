@@ -196,3 +196,20 @@ solo tras verde local sostenido.
 Estado: etapas 1–5 completas. Sigue sin cablear CI (solo tras verde local
 sostenido) y sin publicar v2.22.0 (versión 2.22.0, sin tag; OK explícito
 pendiente).
+
+
+## Cierre: gate en CI + bump 2.23.0 (2026-12-21)
+
+- `scripts/gate.py` gana el área `tools/` (targets: `test_bench_smoke`,
+  `test_pipeline` por el import de fuzz, `test_ui_a11y` por el de
+  contraste; test RED→GREEN en `tests/test_repo_scripts.py`;
+  `docs/TEST_MAP.md` actualizado). El job `gate` de
+  `.github/workflows/ci.yml` corre en push/PR el subset afectado por los
+  archivos tocados (fetch-depth 0; diff before..after o base..head),
+  con el guard de `reference_hashes.json` activo. `375a066`.
+- Bump a **2.23.0** por decisión explícita del dueño (el número de
+  trabajo 2.22.0 nunca se publicó): `app.__version__`,
+  `installer/trakkart.iss`, `THIRD-PARTY-NOTICES.md` y el heading de
+  `CHANGELOG.md` renombrados, con bullets de estructura/gate añadidos.
+  Sigue **sin publicar**: sin tag `v2.23.0`, sin builds, sin release —
+  queda a espera de autorización explícita del dueño.
