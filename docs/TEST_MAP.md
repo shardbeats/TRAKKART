@@ -7,7 +7,7 @@ disagree, `gate.py` wins and this file gets fixed in the same commit.
 Rule of thumb: the gate runs the targets for every area touched by the diff,
 plus `flake8 app tests --max-line-length=120`. Docs-only diffs run no pytest.
 The full suite (`pytest tests -m "not slow" -n 4`) is **not** the per-commit
-gate: it hangs near 96% on the dev machine (see `QA.md`).
+gate: it hangs near 96% on the dev machine (see `docs/QA.md`).
 
 | Area (paths) | pytest targets |
 |---|---|

@@ -25,11 +25,11 @@ for the visual system.
   reference dev venv is 3.14. The lock must install on both.
 - **`tests/reference_hashes.json` is byte-identical by default.** Never
   re-bless (`BLESS=1`) without reviewing the diff and a human decision.
-  See `QA.md` section "Reference hashes".
+  See `docs/QA.md` section "Reference hashes".
 - **No schema/preset-key renames** unless tasked. New preset fields are
   additive only; old presets must keep loading with identical bytes.
 - **Version source of truth:** `app/__init__.py` (`__version__`). Bump
-  procedure in `MAINTENANCE.md`.
+  procedure in `docs/MAINTENANCE.md`.
 - **Code and docstrings in English.** Plans/commits may be in Spanish.
 - **Secrets never land in the repo.** Scan diffs before committing
   (keys, tokens, passwords, private keys).
@@ -43,11 +43,11 @@ for the visual system.
 | Per-commit test subset by area | `docs/TEST_MAP.md` |
 | dev / test / CI / prod environments | `docs/ENVIRONMENTS.md` |
 | Security audits (per feature, ASVS-lite) | `docs/SECURITY.md` |
-| Test gate, seams, reference hashes | `QA.md` |
-| Coverage policy (fail_under 80) | `QUALITY_METRICS.md` |
-| Versioning, deps, release builds | `MAINTENANCE.md` |
+| Test gate, seams, reference hashes | `docs/QA.md` |
+| Coverage policy (fail_under 80) | `docs/QUALITY_METRICS.md` |
+| Versioning, deps, release builds | `docs/MAINTENANCE.md` |
 | User manuals (ES/EN) | `MANUAL.md`, `MANUAL_EN.md` |
-| Roadmap | `ROADMAP.md` |
+| Roadmap | `docs/ROADMAP.md` |
 | Third-party licence notices | `THIRD-PARTY-NOTICES.md`, `LICENSING.md` |
 | Design specs & plans (dated) | `docs/superpowers/specs/`, `docs/superpowers/plans/` |
 

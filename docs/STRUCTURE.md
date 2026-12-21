@@ -16,7 +16,7 @@ for code and this file gets fixed in the same commit.
 | `app/*.py` (flat) | Core engines and platform infra, grouped by family prefix. | Flat by decision (`ARCHITECTURE.md` non-goal: no `domain/` migration). |
 | `tests/` | pytest suite (77 test modules) + `reference_hashes.json`. | Per-commit subset selection lives in `docs/TEST_MAP.md`. |
 | `features/` | pytest-bdd scenarios (`.feature` files). QA surface, not app code. | Searched by `tests/test_e2e.py`. |
-| `docs/` | Internal governance: this file, `ARCHITECTURE.md`, `ENVIRONMENTS.md`, `SECURITY.md`, `DEVELOPMENT.md`, `TEST_MAP.md`. | |
+| `docs/` | Internal governance: this file, `ARCHITECTURE.md`, `ENVIRONMENTS.md`, `SECURITY.md`, `DEVELOPMENT.md`, `TEST_MAP.md`, `QA.md`, `MAINTENANCE.md`, `ROADMAP.md`, `QUALITY_METRICS.md`. | `QA.md`/`MAINTENANCE.md`/`ROADMAP.md`/`QUALITY_METRICS.md` moved here in stage 3; root files of those names are redirect stubs. `DESIGN.md`/`PRODUCT.md` stay at root (design tooling reads them there). |
 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | Dated design specs and implementation plans. | Immutable history; append a closing-state section, never rewrite. |
 | `docs/research/`, `docs/perf/` | Measured knowledge and baselines (GO/NO-GO verdicts). | |
 | `docs/animations/` | Reference animation snippets (TSX/Tailwind) used when designing motion. | Not part of the Qt app; do not wire into builds. |

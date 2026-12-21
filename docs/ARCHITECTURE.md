@@ -50,7 +50,7 @@ them unit-testable and byte-pinnable by reference hashes.
    bytes) unless the feature is explicitly not amount-gated.
 4. UI: panel controls in `app/ui/panels/`, bound via
    `app/ui/params_bindings.py`; widget choice (slider vs spin) follows
-   `QA.md`/design rules — discrete/exact values stay spins.
+   `docs/QA.md`/design rules — discrete/exact values stay spins.
 5. Service: anything IO/subprocess/timing-heavy goes to
    `app/services/`, never into a panel or engine.
 6. Tests + manuals: engine pins (`tests/reference_hashes.json` only
@@ -64,7 +64,7 @@ them unit-testable and byte-pinnable by reference hashes.
   layering above already gives the same separation.
 - No web frontend, no Playwright target (desktop Qt app; the
   automated-UI equivalent is pytest-qt offscreen + pytest-bdd —
-  see `QA.md`). If a public website is ever added, it is a separate
+  see `docs/QA.md`). If a public website is ever added, it is a separate
   feature with its own audit (see `docs/SECURITY.md`).
 - No GPU requirement: numba/GPU paths always keep a numpy/Pillow
   fallback with parity tests.
