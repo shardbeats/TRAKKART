@@ -39,6 +39,8 @@ for the visual system.
 | Topic | File |
 |---|---|
 | Layers, composition root, DI-lite | `docs/ARCHITECTURE.md` |
+| Where things live, naming, prohibitions | `docs/STRUCTURE.md` |
+| Per-commit test subset by area | `docs/TEST_MAP.md` |
 | dev / test / CI / prod environments | `docs/ENVIRONMENTS.md` |
 | Security audits (per feature, ASVS-lite) | `docs/SECURITY.md` |
 | Test gate, seams, reference hashes | `QA.md` |
@@ -59,6 +61,10 @@ flake8 app tests --max-line-length=120
 Qt runs offscreen in tests (`QT_QPA_PLATFORM=offscreen`, set by
 `tests/conftest.py`). `-n auto` can OOM on the dev machine (Qt xdist
 workers); `-n 4` is the proven-green local config.
+
+`scripts/gate.py` resolves the affected subset from the diff
+(`docs/TEST_MAP.md`); `scripts/check_secrets.py` and
+`scripts/check_release.py` are pre-commit/pre-release guards.
 
 ## Working agreements
 
