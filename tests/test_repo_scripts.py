@@ -64,6 +64,37 @@ def test_hash_guard_blocks_unblessed():
     assert gate.hash_guard(["app/gif.py"], allow_bless=False) is True
 
 
+check_secrets = _load("check_secrets")
+check_release = _load("check_release")
+
+
+def test_secrets_detect_key_and_assignment():
+    lines = [
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "api_key = 'sk-live-123456'",
+        "token: 'abcdef123456'",
+    ]
+    hits = check_secrets.find_secret_lines(lines)
+    assert [n for n, _label in hits] == [1, 2, 3]
+
+
+def test_secrets_ignore_placeholders():
+    lines = [
+        "api_key = '<your-token>'",
+        "example password=demo",
+        'token = "your-token-here"',
+        "password = 'changeme'",
+    ]
+    assert check_secrets.find_secret_lines(lines) == []
+
+
+def test_release_version_found_and_missing():
+    assert check_release.read_version('__version__ = "2.22.0"') == "2.22.0"
+    changelog = '## [2.22.0] (sin publicar) — x\n## [2.21.1] - y\n'
+    assert check_release.version_in_changelog(changelog, "2.22.0") is True
+    assert check_release.version_in_changelog(changelog, "9.9.9") is False
+
+
 def test_every_mapped_test_file_exists():
     missing = []
     for tokens in gate.TEST_TARGETS.values():
