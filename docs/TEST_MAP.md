@@ -23,6 +23,7 @@ gate: it hangs near 96% on the dev machine (see `docs/QA.md`).
 | rest of `app/ui/` | `tests/test_window.py`, `tests/test_ui_basics.py`, `tests/test_ux.py` |
 | changed `tests/test_X.py` | the file itself |
 | `scripts/` | `tests/test_repo_scripts.py` |
+| `tools/` | `tests/test_bench_smoke.py`, `tests/test_pipeline.py` (fuzz import), `tests/test_ui_a11y.py` (contrast import) |
 | `features/` | `tests/test_e2e.py` |
 | only `.md`/docs | — (no pytest; flake8 still runs) |
 | unknown path | core fallback: `tests/test_smoke_matrix.py`, `tests/test_pipeline.py`, `tests/test_reference_hashes.py` (with a printed notice) |

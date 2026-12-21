@@ -47,6 +47,19 @@ def test_docs_only_has_no_pytest_targets():
     assert warnings == []
 
 
+def test_tools_area_maps_to_importing_tests():
+    assert gate.match_area("tools/bench/bench.py") == "tools"
+    assert gate.match_area("tools/audit/fuzz_presets.py") == "tools"
+    assert gate.match_area("tools/measure/measure_spectrum.py") == "tools"
+    assert gate.match_area("tools/spikes/gpu_spike_preview.py") == "tools"
+    targets, warnings = gate.collect_targets(["tools/bench/bench.py"])
+    assert warnings == []
+    flat = [token for target in targets for token in target]
+    assert "tests/test_bench_smoke.py" in flat
+    assert "tests/test_pipeline.py" in flat
+    assert "tests/test_ui_a11y.py" in flat
+
+
 def test_parse_porcelain_handles_rename_and_quoting():
     text = (
         'M  app/gif.py\n'

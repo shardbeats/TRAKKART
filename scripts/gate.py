@@ -40,6 +40,7 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("services", ("app/services/", "app/headless.py", "app/cli.py", "app/mcp.py")),
     ("export", ("app/exporter.py", "app/export_writers.py", "app/export_prefs.py")),
     ("scripts", ("scripts/",)),
+    ("tools", ("tools/",)),
     ("features", ("features/",)),
     ("ui", ("app/ui/",)),
 )
@@ -66,6 +67,8 @@ TEST_TARGETS: dict[str, list[str]] = {
     "export": ["tests/test_export.py", "tests/test_export_sizes.py",
                "tests/test_resolve_out.py"],
     "scripts": ["tests/test_repo_scripts.py"],
+    "tools": ["tests/test_bench_smoke.py", "tests/test_pipeline.py",
+              "tests/test_ui_a11y.py"],
     "features": ["tests/test_e2e.py"],
     "ui": ["tests/test_window.py", "tests/test_ui_basics.py", "tests/test_ux.py"],
     "core": ["tests/test_smoke_matrix.py", "tests/test_pipeline.py",
