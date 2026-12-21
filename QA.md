@@ -33,6 +33,19 @@ Quick guard:
 .venv\Scripts\python -m pytest tests/test_stability.py::test_debounce_coalesces_renders -q
 ```
 
+### Per-commit subset gate (deterministic)
+
+```
+python scripts/gate.py            # affected subset from the diff + flake8
+python scripts/gate.py --list     # area -> targets table (source of truth)
+```
+
+`scripts/gate.py` resolves the per-commit subset by area (see
+`docs/TEST_MAP.md`); it refuses (exit 2) when `tests/reference_hashes.json`
+is in the diff without `--allow-hash-bless`. Pre-commit/pre-release guards:
+`scripts/check_secrets.py` (added-line secret scan) and
+`scripts/check_release.py` (version vs CHANGELOG/tag).
+
 ## Full suite + coverage
 
 ```

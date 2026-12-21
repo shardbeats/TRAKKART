@@ -134,3 +134,32 @@ def test_release_version_found_and_missing(): ...
 - [ ] **Step 2: Gate final**: `python scripts/gate.py --files app/clip_session.py scripts/gate.py tests/test_repo_scripts.py MANUAL.md` (con `QT_QPA_PLATFORM=offscreen` vía el propio script) verde; `flake8 app tests --max-line-length=120` = 0; `git diff --stat tests/reference_hashes.json` vacío; `import app` sigue en `2.22.0`; sin tag `v2.22.0`.
 - [ ] **Step 3:** Añadir "Estado de cierre" a este plan (hashes T1–T4, comandos de evidencia, recordatorio de etapas 3–5 pendientes de OK).
 - [ ] **Step 4: Commit** — `docs: gate cableado en QA y cierre del plan de estructura (T4)` + push. Sin tag/release.
+
+## Estado de cierre
+
+Etapas 1–2 (T1–T4) completadas en `main`, sin mover ficheros existentes,
+sin cablear CI todavía, sin tag/release.
+
+- T1 (`51a2cca`): `docs/STRUCTURE.md` + `docs/TEST_MAP.md` + enlaces en
+  `AGENTS.md`. Verificación: cada ruta citada existe o es futura declarada
+  (los únicos ausentes eran `scripts/gate.py` y `tests/test_repo_scripts.py`,
+  creados en T2).
+- T2 (`3f596bb`): `scripts/gate.py` TDD RED→GREEN (9 tests en
+  `tests/test_repo_scripts.py` tras T3; 6 en T2). `--list` imprimía la tabla;
+  flake8 de los ficheros nuevos = 0.
+- T3 (`fa9d4d9`): `scripts/check_secrets.py` + `scripts/check_release.py`
+  TDD RED→GREEN. Ruling: el escáner excluye sus propios fixtures
+  (`tests/test_repo_scripts.py`) vía pathspec, porque contienen secretos
+  falsos deliberados; la función pura sigue cubierta por tests. En el repo
+  real: `check_release` → versión 2.22.0 OK, tag `v2.22.0` ausente (esperado);
+  `check_secrets` → limpio.
+- T4 (este commit): `QA.md` remite a `scripts/gate.py`. Gate final:
+  `python scripts/gate.py --files app/clip_session.py scripts/gate.py tests/test_repo_scripts.py MANUAL.md`
+  → exit 0 (`test_clip` 48, `test_clip_session` 8, `test_repo_scripts` 9,
+  flake8 120 = 0). `tests/reference_hashes.json` sin diff; `import app` sigue
+  en `2.22.0`; sin tag `v2.22.0`.
+
+Pendiente (OK explícito del dueño, una por etapa): 3) mover `.md` internos
+de raíz a `docs/` con stubs de redirección; 4) subcarpetas `tools/`; 5)
+política de `.superpowers/` y logs. Cablear CI (`gate.py` en workflows)
+solo tras verde local sostenido.
