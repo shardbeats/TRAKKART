@@ -2,7 +2,7 @@
 
 Parses nothing by eye: every (fg, bg) pair below must exist verbatim in
 `app/ui/theme.qss` (the test enforces it) and meet its WCAG 2.1 minimum.
-Run: `python tools/audit_contrast.py` (exit 1 on any miss).
+Run: `python tools/audit/audit_contrast.py` (exit 1 on any miss).
 """
 
 from __future__ import annotations

@@ -86,7 +86,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_dither.py -q -p no:cachepro
 
 ## Re-arquitectura R0–R4 (dic-2026, cerrada)
 
-Sin cambios de UX ni de píxeles. Dueños tras el cierre: dims → `app/canvas.py::doc_dimensions` (el canvas vivo manda; `Preset.export_size` es propiedad derivada `max(canvas_w, canvas_h)`); export → `app/services/export_service.py::export_full` con firma keyword-only única (`run_export`/`_run_export_sync`/`ExportWorker` en el mismo orden `size, format, quality, …, social, dpi, icc, …`; el tamaño siempre sale del canvas vivo, las prefs nunca guardan tamaño); UI → `MainWindow` fachada fina (184 nombres públicos intactos, cuerpos en `ui/*_controller|flow|assembly` + `ui/panels/`); preview/anim → un solo `to_canvas` + fachada de cachés coherente, redondeos intactos. Puerta de cierre: cero llamadas posicionales a `run_export`/`export_full` (grep), `tests/reference_hashes.json` sin re-bless, suite `not slow` + `tools/fuzz_presets.py --cases 120 --seed 7` + flake8 120, `main==origin/main`.
+Sin cambios de UX ni de píxeles. Dueños tras el cierre: dims → `app/canvas.py::doc_dimensions` (el canvas vivo manda; `Preset.export_size` es propiedad derivada `max(canvas_w, canvas_h)`); export → `app/services/export_service.py::export_full` con firma keyword-only única (`run_export`/`_run_export_sync`/`ExportWorker` en el mismo orden `size, format, quality, …, social, dpi, icc, …`; el tamaño siempre sale del canvas vivo, las prefs nunca guardan tamaño); UI → `MainWindow` fachada fina (184 nombres públicos intactos, cuerpos en `ui/*_controller|flow|assembly` + `ui/panels/`); preview/anim → un solo `to_canvas` + fachada de cachés coherente, redondeos intactos. Puerta de cierre: cero llamadas posicionales a `run_export`/`export_full` (grep), `tests/reference_hashes.json` sin re-bless, suite `not slow` + `tools/audit/fuzz_presets.py --cases 120 --seed 7` + flake8 120, `main==origin/main`.
 
 ## Oleadas split (dic-2026, cerradas)
 
@@ -130,8 +130,8 @@ features/clip.feature     :: 12 scenarios (clip dither deterministic, trim inclu
 
 Total: 81/81. Steps live in `tests/bdd/test_steps_*.py` by domain (scenarios bound per module), shared givens in `tests/bdd/conftest.py`, `ctx` fixture in `tests/conftest.py`.
 Current suite: 1458 tests (1306 fast + 152 slow; `slow` = whole files with `pytestmark = pytest.mark.slow`, excluded with `-m "not slow"` in the fast loop). Test files were consolidated dic-2026 (fusión por área, 0 tests borrados): 46 files = 26 merged areas + 20 standalone (oracles, UI suites, BDD stays separate).
-`tools/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
-If you add a scenario, update the `gherkin` gate in `tools/quality_metrics.py` and this file.
+`tools/bench/bench.py` is manual (not a gate): B&W 960px ~0.01s, color 960px ~0.02s with numba.
+If you add a scenario, update the `gherkin` gate in `tools/audit/quality_metrics.py` and this file.
 
 ## Modulation matrix (v2.21)
 
@@ -673,7 +673,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
 
 ```
 .venv\Scripts\python.exe -m pytest tests/test_ui_a11y.py -q -p no:cacheprovider --no-cov
-.venv\Scripts\python.exe tools/audit_contrast.py
+.venv\Scripts\python.exe tools/audit/audit_contrast.py
 ```
 
 - E1: todo slider/spin/combo/check de la ventana tiene `accessibleName`
@@ -686,7 +686,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
   `focusWidget`; la ventana de tests no se muestra en offscreen).
 - E4: aviso fotosensible en MOTION con phase/hue/both/mix a ≥30fps
   (solo informa, nunca limita).
-- E5: `tools/audit_contrast.py` pinea los 14 pares del tema único
+- E5: `tools/audit/audit_contrast.py` pinea los 14 pares del tema único
   (mínimos 4.5 texto / 3.0 deshabilitado); el test exige que cada
   token exista en `theme.qss`.
 
@@ -717,7 +717,7 @@ C:\venvs\dev\Scripts\python.exe -m pytest tests/test_transitions.py tests/test_m
 
 ## Perf (manual, before release)
 
-- Floyd B&W 3000px < 30s, Floyd color 1080px < 12s (measured in dev with `tools/bench.py` if present).
+- Floyd B&W 3000px < 30s, Floyd color 1080px < 12s (measured in dev with `tools/bench/bench.py` if present).
 - If Floyd color gets close to the limit, raise the preset `pixel_size` before touching the algorithm.
 - Video preview: 6 mix frames at Draft 360p < 1s (draft-first + hue njit + hoist del prefijo); Full-doc render may take seconds on ED presets (background thread, debounced) — expected, not a freeze.
 - GIF exports at canvas size: check the `~MB` plan estimate in the export dialog before writing 12f 3000px+ GIFs.

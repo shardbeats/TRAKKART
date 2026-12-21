@@ -16,7 +16,7 @@ Pre-registered decisions (applied by the operator, never by this tool):
 
 Usage (from the repo root, offline, numpy + Pillow only):
 
-    C:\\venvs\\dev\\Scripts\\python.exe tools/measure_transfer.py > docs/research/dither-e1-transfer.md
+    C:\\venvs\\dev\\Scripts\\python.exe tools/measure/measure_transfer.py > docs/research/dither-e1-transfer.md
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.adjust import Adjust, apply_adjust  # noqa: E402

@@ -1,4 +1,4 @@
-"""Smoke tests for tools/bench.py (F0 harness): cases exist and time in mini."""
+"""Smoke tests for tools/bench/bench.py (F0 harness): cases exist and time in mini."""
 
 import importlib.util
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("bench_tool", ROOT / "tools" / "bench.py")
+_spec = importlib.util.spec_from_file_location("bench_tool", ROOT / "tools" / "bench" / "bench.py")
 bench_tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bench_tool)
 

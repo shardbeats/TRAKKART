@@ -4,7 +4,7 @@ Gates (TRAKK SUITE standard). All must be PASS for release.
 
 | Gate | What it measures | Threshold | Where |
 |---|---|---|---|
-| `pass_rate` | % pytest tests passing | 100% | `tools/quality_metrics.py` |
+| `pass_rate` | % pytest tests passing | 100% | `tools/audit/quality_metrics.py` |
 | `coverage` | branch coverage over `app/` | ≥80% | `.coveragerc` + `coverage json` |
 | `gherkin` | passing `.feature` scenarios | 61/61 | `features/*.feature` via pytest-bdd |
 | `export_smoke` | main image + thumb bundle generated | each PNG >500B | `app/exporter.py` + smoke in metrics |

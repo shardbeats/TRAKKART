@@ -22,7 +22,7 @@ for code and this file gets fixed in the same commit.
 | `docs/animations/` | Reference animation snippets (TSX/Tailwind) used when designing motion. | Not part of the Qt app; do not wire into builds. |
 | `presets/`, `palettes/` (repo root) | **Seed assets shipped with the repo**, copied into the user data dir on startup. | Not user data. See Data dirs below. |
 | `third_party/` | Vendored binaries + build info (gifsicle). Subprocess only. | Never link; GPL-2.0 stays isolated. |
-| `tools/` | Dev utilities: benchmarks, measurements, spikes, contrast audit, icon/screenshot helpers. | Flat today. Subfolders (`bench/`, `measure/`, `audit/`, `spikes/`) are a *future* migration (stage 4, owner approval required) — do not describe them as existing. |
+| `tools/` | Dev utilities in `bench/` (bench, numba parity), `measure/` (`measure_*` research probes), `audit/` (contrast, quality gates, preset fuzz), `spikes/` (GPU spike). Root keeps helpers: `capture_readme_shots.py`, `make_icon.py`, `release_check.bat`. | Each subfolder is a package (`__init__.py`); scripts resolve the repo root as `parents[2]`. Historical docs (CHANGELOG, dated plans/specs) keep the old flat paths on purpose. |
 | `scripts/` | Deterministic repo scripts: `gate.py`, `check_secrets.py`, `check_release.py`. | Stdlib only. |
 | `installer/` | Inno Setup script + signing notes. | |
 | `.github/` | CI workflow + dependabot. | |
@@ -82,7 +82,8 @@ Runtime paths come only from `app/paths.py` (`get_data_dir()`:
 - Never move/rename flat `app/*.py` or `app/ui/` modules into sub-packages
   without an explicit task (`ARCHITECTURE.md` non-goal).
 - Never touch `tests/reference_hashes.json` without a human-reviewed BLESS.
-- Never describe future `tools/` subfolders as existing.
+- Never add a new flat script under `tools/` root for bench/measure/audit/spike
+  work: it goes in the matching subfolder (stage 4 layout).
 - Never add a root-level `.md` for internal governance: new internal docs go
   in `docs/` and get linked from `AGENTS.md` (index policy).
 

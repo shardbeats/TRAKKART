@@ -96,11 +96,7 @@ def _img_preset_fuzz():
 
 
 def test_fuzz_deterministic():
-    import sys
-    from pathlib import Path
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    from fuzz_presets import mutate
+    from tools.audit.fuzz_presets import mutate
 
     p1, m1 = mutate(7, 3)
     p2, m2 = mutate(7, 3)
@@ -108,11 +104,7 @@ def test_fuzz_deterministic():
 
 
 def test_fuzz_mutated_presets_validate_and_render():
-    import sys
-    from pathlib import Path
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    from fuzz_presets import run_case
+    from tools.audit.fuzz_presets import run_case
 
     img = _img_preset_fuzz()
     for seed in (7, 99, 1234):

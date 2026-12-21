@@ -138,7 +138,7 @@ def test_canvas_keyboard_zoom_pan_fit(window):
 
 
 def test_theme_contrast_audit():
-    from tools.audit_contrast import PAIRS, ratio
+    from tools.audit.audit_contrast import PAIRS, ratio
     from pathlib import Path
     qss = Path("app/ui/theme.qss").read_text(encoding="utf-8").lower()
     for fg, bg, use, minimum in PAIRS:

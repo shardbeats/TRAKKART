@@ -131,5 +131,5 @@ Do:
 - Do letterspace labels and titles (1–2px); keep body tight.
 - Do make state changes instant; Qt QSS has no transitions
 Map: app/ui/theme.qss
-Map: tools/audit_contrast.py
+Map: tools/audit/audit_contrast.py
 Full: .impeccable/design-full.md (read a section when you need its detail)

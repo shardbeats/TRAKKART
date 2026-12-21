@@ -7,11 +7,11 @@ Two modes:
   apply_stack (post-dither FX) so optimizations target the hot stage.
 
 Usage:
-    python tools/bench.py                      # renders at 640/1080/3000
-    python tools/bench.py --quick              # renders at 128/256 (smoke)
-    python tools/bench.py --kernel-only        # legacy mode
-    python tools/bench.py --startup            # cold source startup timing
-    python tools/bench.py --json out.json      # machine-readable rows too
+    python tools/bench/bench.py                      # renders at 640/1080/3000
+    python tools/bench/bench.py --quick              # renders at 128/256 (smoke)
+    python tools/bench/bench.py --kernel-only        # legacy mode
+    python tools/bench/bench.py --startup            # cold source startup timing
+    python tools/bench/bench.py --json out.json      # machine-readable rows too
 """
 
 import argparse
@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

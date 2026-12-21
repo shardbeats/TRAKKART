@@ -10,7 +10,7 @@ if errorlevel 1 (
 )
 
 echo [RELEASE] 2/3 fuzz presets...
-C:\venvs\dev\Scripts\python.exe tools/fuzz_presets.py --cases 120 --seed 7
+C:\venvs\dev\Scripts\python.exe tools/audit/fuzz_presets.py --cases 120 --seed 7
 if errorlevel 1 (
     echo [RELEASE] ERROR: puerta fuzz en rojo.
     exit /b 1

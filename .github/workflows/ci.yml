@@ -65,7 +65,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
       - name: Preset fuzzer (seeded crash-freedom sweep, shard 0 only)
         if: matrix.shard == 0
-        run: python tools/fuzz_presets.py --cases 120 --seed 7
+        run: python tools/audit/fuzz_presets.py --cases 120 --seed 7
         env:
           QT_QPA_PLATFORM: offscreen
 
