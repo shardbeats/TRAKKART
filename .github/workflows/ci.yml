@@ -171,7 +171,8 @@ jobs:
     # Also emits the coverage baseline (ratchet to a fail-under floor is
     # a follow-up once the baseline is measured — see the quality plan).
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    timeout-minutes: 90
+    # History: ~3h55m per run (2026-12-21 nightly). 360 = GitHub hosted max.
+    timeout-minutes: 360
     runs-on: windows-latest
     env:
       NUMBA_CACHE_DIR: ${{ github.workspace }}\.numba_cache
