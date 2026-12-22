@@ -298,6 +298,19 @@ def setup_previews(win, root) -> None:
     win._video_bar_widget.setLayout(win._video_bar)
     win._video_bar_widget.setVisible(False)
     res_col.addWidget(win._video_bar_widget)
+    # Clip transport: same slot, same widgets the panel created (moved,
+    # not duplicated). Visible only with footage selected + loaded;
+    # clip_state.sync_clip_bar is the single visibility owner.
+    win._clip_bar = QHBoxLayout()
+    win._clip_bar.setSpacing(8)
+    for _w, _stretch in ((win.btn_clip_play, 0), (win.sld_clip, 1),
+                         (win.lbl_clip_pos, 0)):
+        win._clip_bar.addWidget(_w, _stretch)
+    win.lbl_clip_pos.setMinimumWidth(52)
+    win._clip_bar_widget = QWidget()
+    win._clip_bar_widget.setLayout(win._clip_bar)
+    win._clip_bar_widget.setVisible(False)
+    res_col.addWidget(win._clip_bar_widget)
     win.lbl_res = PreviewCanvas()
     win.lbl_res.setAccessibleName("Result preview")
     win.lbl_res.setAccessibleDescription("Render preview: drag to pan, wheel to zoom, double-click to fit")

@@ -148,6 +148,10 @@ def sync_ui(win) -> None:
     from app.ui import clip_controller as _cc
 
     on = _cc.has_clip(win)
+    try:
+        _cc.sync_clip_bar(win)
+    except Exception:  # noqa: BLE001
+        pass
     n = _cc.session_total(win)
     for attr in ("btn_clip_close", "spn_clip_start", "spn_clip_end",
                  "sld_clip", "btn_clip_play", "btn_clip_in_now",

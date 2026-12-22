@@ -135,6 +135,38 @@ def set_motion_source(win, which: str) -> None:
         _mc.sync_live_hint(win)
     except Exception:  # noqa: BLE001
         pass
+    sync_clip_bar(win)
+
+
+def sync_clip_bar(win) -> None:
+    """Canvas clip transport visibility: clip source + clip loaded.
+
+    Mirror of the still bar (`_video_bar_widget`): exactly one canvas
+    transport at a time. Showing the clip bar hides the still bar;
+    returning to the still restores it iff motion preview is on.
+    """
+    bar = getattr(win, "_clip_bar_widget", None)
+    if bar is None:
+        return
+    try:
+        from app.ui import clip_controller as _cc
+
+        on = motion_source(win) == "clip" and _cc.has_clip(win)
+    except Exception:  # noqa: BLE001
+        on = False
+    try:
+        bar.setVisible(on)
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        still_bar = getattr(win, "_video_bar_widget", None)
+        if still_bar is not None:
+            if on:
+                still_bar.setVisible(False)
+            elif bool(getattr(win, "_video_on", False)):
+                still_bar.setVisible(True)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def trimmed(win) -> list:
@@ -170,5 +202,5 @@ def trimmed(win) -> list:
 
 
 __all__ = ["has_clip", "clip_fps", "_export_fps", "motion_source",
-           "set_motion_source", "trimmed", "_session", "session_total",
-           "trim_range"]
+           "set_motion_source", "sync_clip_bar", "trimmed", "_session",
+           "session_total", "trim_range"]

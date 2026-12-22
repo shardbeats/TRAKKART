@@ -400,24 +400,21 @@ def build_clip_section(win, g: QVBoxLayout) -> None:
     win.lbl_clip_pos.setObjectName("subtitleLabel")
     win.lbl_clip_pos.setAccessibleName("Timeline position")
     win.lbl_clip_pos.setToolTip("Timeline position (frame / total)")
-    trim_row.addWidget(win.lbl_clip_pos, 1)
     g.addLayout(trim_row)
-    play_row = QHBoxLayout()
-    play_row.setSpacing(8)
+    # Transport (play/scrub/position) lives over the canvas, mirroring
+    # the still-motion bar: window_assembly reparents these widgets to
+    # `_clip_bar_widget` in setup_previews (same slot as _video_bar).
     win.btn_clip_play = QPushButton("Play")
     win.btn_clip_play.setToolTip("Play / pause the trimmed range, dithered (no audio in-app)")
     win.btn_clip_play.setAccessibleName("Play or pause clip preview")
     win.btn_clip_play.setEnabled(False)
     win.btn_clip_play.clicked.connect(win._on_clip_playpause)
-    play_row.addWidget(win.btn_clip_play)
     win.sld_clip = QSlider(Qt.Horizontal)
     win.sld_clip.setRange(0, 0)
     win.sld_clip.setEnabled(False)
     win.sld_clip.setToolTip("Scrub the trimmed range, dithered (visual only, no audio)")
     win.sld_clip.setAccessibleName("Clip scrub")
     win.sld_clip.valueChanged.connect(lambda v: win._on_clip_scrub(v))
-    play_row.addWidget(win.sld_clip, 1)
-    g.addLayout(play_row)
     from PySide6.QtWidgets import QWidget as _StripBox
 
     win._clip_strip = _StripBox()

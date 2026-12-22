@@ -30,7 +30,7 @@ from app.ui.clip_recipe import (
 )
 from app.ui.clip_state import (
     _export_fps, _session, clip_fps, has_clip, motion_source,
-    set_motion_source, session_total, trim_range, trimmed,
+    set_motion_source, sync_clip_bar, session_total, trim_range, trimmed,
 )
 from app.ui.clip_strip import (
     STRIP_MAX_THUMBS, build_strip, clear_strip, highlight_strip,
@@ -38,6 +38,7 @@ from app.ui.clip_strip import (
 )
 
 __all__ = ["has_clip", "clip_fps", "motion_source", "set_motion_source",
+           "sync_clip_bar",
            "trimmed", "_session", "session_total", "trim_range",
            "_ensure_window", "_src_frame", "_cache_cap",
            "open_dialog", "open_path", "close_clip",

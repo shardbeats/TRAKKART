@@ -57,6 +57,42 @@ def test_clip_spacing_and_names(window):
     assert window.btn_clip_play.accessibleName() != ""
 
 
+def test_clip_transport_on_canvas(window):
+    # Clip transport lives over the canvas (same slot as the still
+    # motion bar), not inside the MOTION panel: same widgets, moved.
+    from app.ui import clip_controller as cc
+
+    bar = window._clip_bar_widget
+    assert window.btn_clip_play.parent() is bar
+    assert window.sld_clip.parent() is bar
+    assert window.lbl_clip_pos.parent() is bar
+    assert window.btn_clip_play not in window._motion_clip_box.findChildren(
+        type(window.btn_clip_play))
+    assert bar.isHidden()  # no clip yet: bar stays away
+    # Opening a clip selects footage and raises the canvas transport.
+    gif = window.out_dir.parent / "transport.gif"
+    from PIL import Image as Img
+
+    frames = [Img.new("RGB", (48, 48), (i * 40 % 256, 30, 90)) for i in range(4)]
+    frames[0].save(str(gif), save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    assert cc.open_path(window, gif) is True
+    assert not bar.isHidden()
+    assert window._video_bar_widget.isHidden()
+    # Back to the still: canvas transport swaps, never both at once.
+    cc.set_motion_source(window, "still")
+    assert bar.isHidden()
+    cc.close_clip(window)
+    assert bar.isHidden()
+
+
+def test_clip_bar_hidden_when_clip_source_without_clip(window):
+    from app.ui import clip_controller as cc
+
+    cc.set_motion_source(window, "clip")
+    assert window._clip_bar_widget.isHidden()
+
+
 def test_fix_f1_single_mode_label(window):
     from PySide6.QtWidgets import QLabel
 
