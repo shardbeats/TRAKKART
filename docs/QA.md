@@ -10,7 +10,7 @@ Local `.venv` only. The commands below use `.venv`.
 .venv\Scripts\python -m pytest tests -q -p no:cacheprovider --no-cov -m "not slow" -n auto
 ```
 
-`-n auto` (pytest-xdist) is the big lever: ~11x faster locally
+`-n auto` (pytest-xdist `>=3.9.0`, pinned in `requirements-dev.txt`) is the big lever: ~11x faster locally
 (6.4 min → ~35 s). Without it, use `-n 4` or nothing.
 
 ### CI rules (test seams)

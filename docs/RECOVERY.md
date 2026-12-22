@@ -30,6 +30,13 @@ diff without `--allow-hash-bless`. That guard is intentional.
 - Output change intended and audited (diff shows only the expected
   entries) → re-run the gate with `--allow-hash-bless` and say so in
   the commit message.
+- Known false positive: on `push` events the CI gate job diffs
+  `before..after`, so updating a stale branch with `main` produces a
+  merge commit whose diff spans all of `main`'s recent history —
+  including an already-audited bless of this file. The guard then
+  trips even though the PR diff (`base..head`, the `pull_request`
+  run) is clean. Trust the PR-run gate; do not re-bless hashes that
+  are already blessed on `main`.
 
 ## 3. Nightly `full` job hangs or fails intermittently
 
