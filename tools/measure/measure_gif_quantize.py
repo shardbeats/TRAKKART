@@ -12,7 +12,7 @@ budget (3,888,000 px); larger clips deliberately keep the old path.
 
 Usage (repo root, Pillow only)::
 
-    C:\\venvs\\dev\\Scripts\\python.exe tools/measure_gif_quantize.py
+    C:\\venvs\\dev\\Scripts\\python.exe tools/measure/measure_gif_quantize.py
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

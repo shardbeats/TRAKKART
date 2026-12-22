@@ -28,7 +28,7 @@ must land in shared groups, else the metric is broken (exit 1).
 
 Usage (from the repo root, offline, numpy + Pillow only)::
 
-    C:\\venvs\\dev\\Scripts\\python.exe tools/measure_redundancy.py > docs/research/dither-redundancy.md
+    C:\\venvs\\dev\\Scripts\\python.exe tools/measure/measure_redundancy.py > docs/research/dither-redundancy.md
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.dither import METHODS, _srgb_to_linear, apply_method  # noqa: E402
@@ -205,7 +205,7 @@ def main() -> int:
     closest = float(np.min(masked))
     print("# Dither engine redundancy matrix")
     print("")
-    print("Offline measuring tool: `tools/measure_redundancy.py` (numpy + Pillow only).")
+    print("Offline measuring tool: `tools/measure/measure_redundancy.py` (numpy + Pillow only).")
     print("Config: 3 synthetic %dpx images (gradient, ImageDraw text, fixed-seed noise)" % SIZE)
     print("x 2 canonical palettes (BW, SLIME); `pixel_size=1`, `serpentine=False`.")
     print("Distance `d(a,b) = MSE(blur(sigma=%.1f, linear(a)), blur(sigma=%.1f, linear(b)))`" % (SIGMA, SIGMA))

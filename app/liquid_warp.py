@@ -84,39 +84,29 @@ def _noise_smooth(h: int, w: int, cells: int, seed: int,
              + coarse[y0 + 1][:, x0 + 1] * fy * fx)).astype(np.float32)
 
 
-def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
-                progress: float | None, rise: float = 0.0,
-                drift: float = 1.0, twist: float = 1.0,
-                twist_seed: int | None = None) -> np.ndarray:
-    """Domain-warp arr (H×W×3 uint8). 0 px = identity.
+def warp_offsets(h: int, w: int, amount_px: float, scale: float, seed: int,
+                 progress: float | None, rise: float = 0.0,
+                 drift: float = 1.0, twist: float = 1.0,
+                 twist_seed: int | None = None):
+    """(oy, ox, bilinear) displacement in px, or None when identity.
 
-    rise 0-1 adds upward lava drift: dx attenuates, dy amplifies, and the
-    baked field scrolls up one frame per loop (np.roll with wrap:
-    loop-perfect). rise=0 runs the legacy path exactly.
-    rise>0 runs the calm path instead: quintic smooth noise, two speeds
-    (slow low-frequency field rises, fast detail twists gently), tileable
-    lattice so the roll has no seam, bilinear resample. Same envelope and
-    joints as legacy (amp sin, still = peak at frac 0.25).
-    drift 0-1 scales the slow rising flow (1.0 = full); twist 0-1 scales
-    the fast twisting detail (1.0 = full). Both default to 1.0 (current
-    look); 0,0 is identity. Ignored when rise=0.
-    twist_seed is an optional separate seed for the fast detail only (full
-    random keeps the slow flow stable and re-rolls the detail per frame).
-    None (default) = seed, i.e. current look.
+    Single source for the CPU remap below and the GPU warp pass
+    (app.gpu): every field expression lives here so both paths sample
+    the exact same float32 offsets. bilinear=True selects the calm
+    (rise>0) resample; False the legacy nearest remap.
     """
     if not amount_px:
-        return arr
-    h, w = arr.shape[0], arr.shape[1]
+        return None
     rise = clamp(num(rise, 0.0), 0.0, 1.0)
     frac = peak_frac(progress)
     amp = math.sin(2.0 * math.pi * frac)
     if amp == 0.0 or abs(amp) < 1e-9:
-        return arr
+        return None
     if rise > 0.0:
         drift = clamp(num(drift, 1.0), 0.0, 1.0)
         twist = clamp(num(twist, 1.0), 0.0, 1.0)
         if drift == 0.0 and twist == 0.0:
-            return arr  # no shift means no resampling (identity)
+            return None  # no shift means no resampling (identity)
         cells = max(2, int(round(float(scale) * 4.0)))
         # Slow: low frequency masses that rise (tileable so the roll is seamless).
         sdx = _noise_smooth(h, w, max(2, cells // 2), int(seed), tileable_y=True)
@@ -157,14 +147,47 @@ def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
              * (_ss(xn) * _ss(1.0 - xn))).astype(np.float32)
         dx = dx * m
         dy = dy * m
-        return remap_bilinear(arr, dy * float(amount_px) * amp,
-                              dx * float(amount_px) * amp)
+        return dy * float(amount_px) * amp, dx * float(amount_px) * amp, True
     dxa, dya = _warp_field(int(h), int(w), float(scale), int(seed))
     dxb, dyb = _warp_field(int(h), int(w), float(scale), int(seed) ^ FIELD_B_XOR)
     blend = 0.5 - 0.5 * math.cos(2.0 * math.pi * frac)
     dx = dxa + (dxb - dxa) * blend
     dy = dya + (dyb - dya) * blend
+    return dy * amount_px * amp, dx * amount_px * amp, False
+
+
+def liquid_warp(arr: np.ndarray, amount_px: float, scale: float, seed: int,
+                progress: float | None, rise: float = 0.0,
+                drift: float = 1.0, twist: float = 1.0,
+                twist_seed: int | None = None) -> np.ndarray:
+    """Domain-warp arr (H×W×3 uint8). 0 px = identity.
+
+    rise 0-1 adds upward lava drift: dx attenuates, dy amplifies, and the
+    baked field scrolls up one frame per loop (np.roll with wrap:
+    loop-perfect). rise=0 runs the legacy path exactly.
+    rise>0 runs the calm path instead: quintic smooth noise, two speeds
+    (slow low-frequency field rises, fast detail twists gently), tileable
+    lattice so the roll has no seam, bilinear resample. Same envelope and
+    joints as legacy (amp sin, still = peak at frac 0.25).
+    drift 0-1 scales the slow rising flow (1.0 = full); twist 0-1 scales
+    the fast twisting detail (1.0 = full). Both default to 1.0 (current
+    look); 0,0 is identity. Ignored when rise=0.
+    twist_seed is an optional separate seed for the fast detail only (full
+    random keeps the slow flow stable and re-rolls the detail per frame).
+    None (default) = seed, i.e. current look.
+    """
+    if not amount_px:
+        return arr
+    h, w = arr.shape[0], arr.shape[1]
+    got = warp_offsets(int(h), int(w), amount_px, scale, seed, progress,
+                       rise=rise, drift=drift, twist=twist,
+                       twist_seed=twist_seed)
+    if got is None:
+        return arr
+    oy, ox, bilinear = got
+    if bilinear:
+        return remap_bilinear(arr, oy, ox)
     yy, xx = np.mgrid[0:h, 0:w]
-    sy = np.clip(np.round(yy + dy * amount_px * amp), 0, h - 1).astype(int)
-    sx = np.clip(np.round(xx + dx * amount_px * amp), 0, w - 1).astype(int)
+    sy = np.clip(np.round(yy + oy), 0, h - 1).astype(int)
+    sx = np.clip(np.round(xx + ox), 0, w - 1).astype(int)
     return np.ascontiguousarray(arr[sy, sx])

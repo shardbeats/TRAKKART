@@ -20,7 +20,7 @@ and they cannot win.
 
 Usage (from the repo root, offline, numpy + Pillow only):
 
-    C:\\venvs\\dev\\Scripts\\python.exe tools/measure_spectrum.py > docs/research/dither-e2-serpentine.md
+    C:\\venvs\\dev\\Scripts\\python.exe tools/measure/measure_spectrum.py > docs/research/dither-e2-serpentine.md
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.dither import apply_method  # noqa: E402
@@ -165,7 +165,7 @@ def main() -> None:
     A = L.append
     A("# Dither E2 spectral experiment (serpentine anisotropy)")
     A("")
-    A("Offline measuring tool: `tools/measure_spectrum.py` (numpy + Pillow only).")
+    A("Offline measuring tool: `tools/measure/measure_spectrum.py` (numpy + Pillow only).")
     A("Config: flats 1/2 (128), 1/3 (85), 1/8 (32), 1/16 (16), 512x512, BW")
     A("(palette None), `pixel_size=1`, threshold 128; methods")
     A("floyd/atkinson/ostromoukhov/jjn/hilbert/bluenoise/ign x serpentine off/on.")

@@ -153,6 +153,8 @@ class MainWindow(QMainWindow):
         self._mod_source_cfg: dict = dict(self._state._mod_source_cfg)
         # -- clip import (session-only, <=120f, 720p proxy) --
         self._clip_frames: list = list(self._state._clip_frames)
+        self._clip_session = self._state._clip_session
+        self._clip_window_start: int = self._state._clip_window_start
         self._clip_info: dict = dict(self._state._clip_info)
         self._clip_start: int = self._state._clip_start
         self._clip_end: int = self._state._clip_end
@@ -623,10 +625,10 @@ class MainWindow(QMainWindow):
 
         _pc.show(self, orig, res)
 
-    def _start_preview_async(self) -> None:
+    def _start_preview_async(self, **kwargs) -> None:
         from app.ui import preview_controller as _pc
 
-        _pc.start_async(self)
+        _pc.start_async(self, **kwargs)
 
     def _on_preview_done(self, qimg, pil_img, token: int) -> None:
         from app.ui import preview_controller as _pc
@@ -1258,6 +1260,16 @@ class MainWindow(QMainWindow):
 
         _cc.set_range(self)
 
+    def _on_clip_in_now(self) -> None:
+        from app.ui import clip_controller as _cc
+
+        _cc.set_in_at_playhead(self)
+
+    def _on_clip_out_now(self) -> None:
+        from app.ui import clip_controller as _cc
+
+        _cc.set_out_at_playhead(self)
+
     def _on_clip_scrub(self, value: int) -> None:
         from app.ui import clip_controller as _cc
 
@@ -1308,7 +1320,8 @@ class MainWindow(QMainWindow):
     def _run_export(self, *, base: str, out_dir: Path, selection, gif_opts: dict,
                     overwrite: str, size: int, format: str,
                     quality: int, mp4: bool = False,
-                    mp4_size: str = "1080p",
+                    mp4_size: str = "1080p", hw_encode: bool = False,
+                    gpu_export: bool = False,
                     webp: bool = False,
                     apng: bool = False,
                     tiff: bool = False, social: bool = False,
@@ -1324,7 +1337,9 @@ class MainWindow(QMainWindow):
         _ef.run_export(self, base=base, out_dir=out_dir, selection=selection,
                        gif_opts=gif_opts, overwrite=overwrite,
                        size=size, format=format, quality=quality, mp4=mp4,
-                       mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
+                       mp4_size=mp4_size, hw_encode=hw_encode,
+                       gpu_export=gpu_export,
+                       webp=webp, apng=apng, tiff=tiff,
                        social=social, dpi=dpi, icc=icc, sep=sep,
                        sep_trap=sep_trap, sp404=bool(sp404), _sync=_sync,
                        gif_compress=gif_compress, gif_target_mb=gif_target_mb,

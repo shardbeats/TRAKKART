@@ -104,6 +104,30 @@ def test_serpentine_ui_roundtrip(window, isolated_presets, monkeypatch):
     assert not window.chk_serpentine.isEnabled()
 
 
+def test_none_method_disables_dither_widgets(window):
+    # N4: with method="none" the dither-shaped controls go inert/disabled.
+    window.cmb_method.setCurrentText("bayer8")
+    for w in (window.cmb_pal_preset, window.spn_pal_depth,
+              window.sld_thr, window.spn_pixel):
+        assert w.isEnabled()
+    window.cmb_method.setCurrentText("none")
+    for w in (window.cmb_pal_preset, window.spn_pal_depth,
+              window.sld_thr, window.spn_pixel):
+        assert not w.isEnabled()
+    window.cmb_method.setCurrentText("bayer8")
+    for w in (window.cmb_pal_preset, window.spn_pal_depth,
+              window.sld_thr, window.spn_pixel):
+        assert w.isEnabled()
+
+
+def test_randomize_never_picks_none(window):
+    # N4: seed 37 would pick "none" from the full visible list; the random
+    # pool excludes it so FX-only mode never appears by surprise.
+    window.spn_chaos_seed.setValue(37)
+    window.randomize()
+    assert window.cmb_method.currentText() != "none"
+
+
 def test_rosette_lpi_ui_roundtrip(window, isolated_presets, monkeypatch):
     from PySide6.QtWidgets import QInputDialog
 

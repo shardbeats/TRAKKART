@@ -201,6 +201,7 @@ def gif_frames(
     img_b: Image.Image | list | None = None,
     fps: int | None = None,
     envelopes=None,
+    gpu_export: bool = False,
 ) -> list[Image.Image]:
     """Build frames from the still image using pipeline render() + post anim.
 
@@ -216,6 +217,9 @@ def gif_frames(
     joint-hold; uniform fps playback); transition frames ignore it.
     `envelopes` (session-only, never in presets) modulates motion_amount,
     drift_amount and grain over t=i/n; empty/None renders byte-identical.
+    `gpu_export` (G8 opt-in, default off) renders plain-mode frames via
+    the GPU full chain where supported, CPU per frame otherwise;
+    dissolve/morph stay on CPU either way.
     """
     if mode not in GIF_MODES:
         mode = "both"
@@ -253,7 +257,7 @@ def gif_frames(
     _check_gif_budget(n, small.width, small.height)
     out = list(iter_plain_frames(
         img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
-        _small=small))
+        _small=small, gpu_export=bool(gpu_export)))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -264,6 +268,73 @@ def gif_frames(
     return out
 
 
+def iter_gif_frames(
+    img: Image.Image,
+    preset,
+    frames: int = 6,
+    mode: str = "both",
+    max_side: int | None = None,
+    pingpong: bool | None = None,
+    img_b: Image.Image | list | None = None,
+    fps: int | None = None,
+    envelopes=None,
+):
+    """Stream `gif_frames` pixels without materializing the list (F2b).
+
+    Same pixels as `gif_frames(..., pingpong=False)` for the same inputs.
+    The GIF budget (frame cap + RAM pre-check at fitted dims) is enforced
+    before the first frame is yielded, so an over-budget request fails
+    before allocating anything. Ping-pong needs the reversed list, so it
+    raises ValueError here: callers that accept a stream must opt out
+    (the MP4 long-clip precedent); list callers keep `gif_frames`.
+    """
+    if mode not in GIF_MODES:
+        mode = "both"
+    pp = bool(getattr(preset, "gif_pingpong", False)) if pingpong is None else bool(pingpong)
+    if mode == "dissolve":
+        if pp:
+            raise ValueError(
+                "pingpong streaming needs the whole frame list in RAM: "
+                "use gif_frames for the list path or pingpong=False")
+        yield from iter_dissolve_frames(img, preset, frames=frames,
+                                        max_side=max_side, fps=fps,
+                                        cap=MAX_TOTAL_FRAMES)
+        return
+    if mode == "morph":
+        if pp:
+            raise ValueError(
+                "pingpong streaming needs the whole frame list in RAM: "
+                "use gif_frames for the list path or pingpong=False")
+        if img_b is None:
+            yield from iter_dissolve_frames(img, preset, frames=frames,
+                                            max_side=max_side, fps=fps,
+                                            cap=MAX_TOTAL_FRAMES)
+        else:
+            yield from iter_morph_frames(img, img_b, preset, frames=frames,
+                                         max_side=max_side, fps=fps,
+                                         cap=MAX_TOTAL_FRAMES)
+        return
+    if pp:
+        raise ValueError(
+            "pingpong streaming needs the whole frame list in RAM: "
+            "use gif_frames for the list path or pingpong=False")
+    try:
+        n_req = int(frames)
+    except (TypeError, ValueError):
+        n_req = GIF_MIN_FRAMES
+    if n_req > GIF_LIST_MAX:
+        raise ValueError(
+            f"GIF needs {n_req}f (list max {GIF_LIST_MAX}): shorten Length "
+            f"or shrink canvas — FPS stays")
+    n = max(GIF_MIN_FRAMES, min(GIF_LIST_MAX, n_req))
+    side = int(getattr(preset, "gif_size", GIF_MAX_SIDE) if max_side is None else max_side)
+    small = _canvas_a(img, preset, side)
+    _check_gif_budget(n, small.width, small.height)
+    yield from iter_plain_frames(
+        img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
+        _small=small)
+
+
 def mod_threshold(base: float, step: float, amount: float, i: int, n: int) -> float:
     """Frame `i` of a `mod` clip: total `step` travel across n frames, clamped."""
     span = max(1, int(n) - 1)
@@ -271,10 +342,60 @@ def mod_threshold(base: float, step: float, amount: float, i: int, n: int) -> fl
     return min(255.0, max(0.0, float(base) + delta))
 
 
+#: Fields masked out of the per-export base key when the drift block can
+#: never run (`render_base` guards on pattern != "off" and amount > 0).
+_DRIFT_FIELDS = frozenset(
+    ("drift_pattern", "drift_amount", "drift_progress", "drift_seed",
+     "drift_loops", "drift_position"))
+#: Fields masked when no liquid block can run (each `apply_liquids` block
+#: guards on its amount > 0, water_oil on the method). Their amounts stay
+#: in the key, so toggling a liquid still busts the cache.
+_LIQUID_INERT_FIELDS = frozenset(
+    ("liquid_progress", "liquid_env", "goo_seed", "caustic_seed",
+     "morpho_seed", "ink_seed", "warp_seed", "twist_seed", "mix_seed"))
+
+
+def _anim_base_key(spec) -> tuple:
+    """Single-export stage-cache key (F2c), mirroring render_service.
+
+    `base_key_fields` values via repr, with inert drift/liquid fields
+    masked constant: when those blocks cannot run, per-frame progress or
+    random seeds must not bust (or falsely share) the base.
+    """
+    from app.pipeline import base_key_fields
+
+    def _pos(name: str) -> bool:
+        try:
+            return float(getattr(spec, name, 0.0) or 0.0) > 0
+        except (TypeError, ValueError):
+            return False
+
+    drift_off = (str(getattr(spec, "drift_pattern", "off") or "off") == "off"
+                 or not _pos("drift_amount"))
+    liquids_off = (not _pos("pre_goo") and not _pos("pre_caustic")
+                   and not _pos("pre_warp") and not _pos("pre_morpho")
+                   and not _pos("pre_ink")
+                   and str(getattr(spec, "liquid_method", "water") or "water") != "water_oil")
+    vals = []
+    for f in base_key_fields(spec):
+        if drift_off and f in _DRIFT_FIELDS:
+            vals.append("<drift-off>")
+            continue
+        if liquids_off and f in _LIQUID_INERT_FIELDS:
+            vals.append("<liquid-off>")
+            continue
+        try:
+            vals.append(repr(getattr(spec, f, None)))
+        except Exception:  # noqa: BLE001
+            vals.append("<?>")
+    return tuple(vals)
+
+
 def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
                       envelopes=None, hold_cap: int | None = None,
-                      _small: Image.Image | None = None):
+                      _small: Image.Image | None = None,
+                      gpu_export: bool = False):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -284,6 +405,10 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     one is built, never the other way around.
     `_small` reuses an already-fitted canvas (gif_frames shares its own
     so `_canvas_a` runs once per export, not twice).
+    `gpu_export` (G8 opt-in, default off = CPU bytes) tries the GPU
+    full chain per frame (`render_full_kwargs` on the fitted canvas)
+    and falls back to the CPU base+stack path on any miss/failure;
+    the per-frame glitch/crt/grain/dust post steps stay CPU either way.
     """
     from app.ordered_maps import march_offset
     from app.render_params import normalize_scanlines, normalize_slice_bands
@@ -309,7 +434,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     except Exception:  # noqa: BLE001
         _env, _env_on = {}, False
     from app.modulation import apply_values_to_kwargs, base_from_kwargs, normalize_mod, resolve_modulation
-    from app.pipeline import render
+    from app.pipeline import RenderSpec, apply_stack, render_base
     from app.render_params import preset_to_render_kwargs
 
     base_kwargs = preset_to_render_kwargs(preset, mod_t=None)
@@ -403,6 +528,22 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
     from app.fx import apply_grain as _grain_fn
     from app.texture import dust as _dust_fn
     _sheen_grids = {}
+    # F2c single-entry stage cache: frames whose base-key matches reuse
+    # the rendered base (apply_stack never mutates it, same contract as
+    # the preview stage cache in services/render_service.py).
+    _base_cache: dict = {"key": None, "base": None}
+    # G8 opt-in GPU frame render (resolved once; per-frame gate below).
+    _gpu_supports = _gpu_render_full = None
+    _gpu_ok = False
+    if gpu_export:
+        try:
+            from app import gpu as _gpu_mod
+
+            _gpu_ok = bool(_gpu_mod.available())
+            _gpu_supports = _gpu_mod.supports
+            _gpu_render_full = _gpu_mod.render_full_kwargs
+        except Exception:  # noqa: BLE001
+            _gpu_ok = False
 
     def _sheen(frame: Image.Image, progress: float, amount: float, loops: float) -> Image.Image:
         """sheen_sweep con la grilla `d` precomputada una vez por dims."""
@@ -480,7 +621,22 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                 (want_hue and k == "pre_hue")}
         if vals:
             kwargs = apply_values_to_kwargs(kwargs, vals)
-        frame = render(small, **kwargs)
+        spec = RenderSpec(**kwargs)
+        frame = None
+        if _gpu_ok:
+            try:
+                if _gpu_supports(kwargs):
+                    frame = _gpu_render_full(small, kwargs)
+            except Exception:  # noqa: BLE001
+                frame = None
+        if frame is None:
+            _key = _anim_base_key(spec)
+            if _key == _base_cache["key"]:
+                frame = apply_stack(_base_cache["base"], spec)
+            else:
+                _base_cache["base"] = render_base(small, spec)
+                _base_cache["key"] = _key
+                frame = apply_stack(_base_cache["base"], spec)
         ang = 2.0 * math.pi * i / n
         progress = float(i) / float(n)
         if want_sheen and amt > 0:

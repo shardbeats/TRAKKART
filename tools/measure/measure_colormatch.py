@@ -16,7 +16,7 @@ Else record the negative result and change no product code.
 
 Usage (from the repo root, offline, numpy + Pillow only):
 
-    C:\\venvs\\dev\\Scripts\\python.exe tools/measure_colormatch.py > docs/research/dither-e3-colormatch.md
+    C:\\venvs\\dev\\Scripts\\python.exe tools/measure/measure_colormatch.py > docs/research/dither-e3-colormatch.md
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.ordered_maps import threshold_bias  # noqa: E402
@@ -213,7 +213,7 @@ def main() -> None:
     A = L.append
     A("# Dither E3 color-match experiment (match space)")
     A("")
-    A("Offline measuring tool: `tools/measure_colormatch.py` (numpy + Pillow only).")
+    A("Offline measuring tool: `tools/measure/measure_colormatch.py` (numpy + Pillow only).")
     A(f"Config: synthetic Oklch sweep {SWEEP_W}x{SWEEP_H} (L {L_TOP}->{L_BOT} vertical, "
       f"hue horizontal, C~={SWEEP_C}), ordered bayer8 bias (threshold 128), "
       f"palettes VAPOR/EMBER, match in sRGB vs linear vs Oklab (per-channel) "

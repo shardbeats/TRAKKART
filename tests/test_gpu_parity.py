@@ -70,6 +70,7 @@ def test_supports_gate_needs_no_gl():
     assert gpu.supports(_kwargs("bayer8", color_blend=50.0)) is False
     assert gpu.supports(_kwargs("hilbert")) is False
     assert gpu.supports(_kwargs("ascii")) is False
+    assert gpu.supports(_kwargs("none")) is False  # N3: passthrough stays CPU
     assert gpu.supports(_kwargs("bayer8", grain=10.0)) is True
     assert gpu.supports(_kwargs("bayer8", pre_blur=2.0)) is True
     assert gpu.supports(_kwargs("bayer8", drift_pattern="snow", drift_amount=30.0)) is True
@@ -183,6 +184,179 @@ def test_full_matches_cpu_within_1lsb():
     _check_full(img, _kwargs("halftone", palette="VAPOR", posterize=0))
     _check_full(img, _kwargs("cmyk"))
     _check_full(img, _kwargs("edges", palette="SLIME", posterize=0))
+
+
+def test_supports_post_gate_needs_no_gl():
+    # F4 all-or-nothing: active candidates pass; any active non-candidate
+    # (incl. resize/pattern/RNG effects) keeps the whole tail on CPU.
+    assert gpu.supports_post(_kwargs("bayer8")) is True  # legacy neutral
+    assert gpu.supports_post(_kwargs("bayer8", vignette=30.0)) is True
+    assert gpu.supports_post(_kwargs("bayer8", scanlines=4, grille=3,
+                                     letterbox=10, fade=20.0,
+                                     split_tone=40.0)) is True
+    assert gpu.supports_post(_kwargs(
+        "bayer8",
+        gradient_stops=[(0.0, "#000000"), (100.0, "#F2F0E8")])) is True
+    assert gpu.supports_post(_kwargs("bayer8", grain=10.0)) is False
+    assert gpu.supports_post(_kwargs("bayer8", border=5)) is True
+    assert gpu.supports_post(_kwargs("bayer8", border=0)) is True  # neutral
+    assert gpu.supports_post(_kwargs("bayer8", halftone=6)) is True
+    assert gpu.supports_post(_kwargs("bayer8", wave=5)) is True
+    assert gpu.supports_post(_kwargs("bayer8", glitch_chroma=3)) is True
+    assert gpu.supports_post(_kwargs("bayer8", glitch_slice_bands=6)) is True
+    assert gpu.supports_post(_kwargs("bayer8", paste_mode="paper",
+                                     paste_opacity=50.0)) is True
+    assert gpu.supports_post(_kwargs("bayer8", wave=5, grain=10.0)) is False
+    assert gpu.supports_post(_kwargs("bayer8", vignette=30.0, dust=5.0)) is False
+    many = [(float(i * 11), "#101010") for i in range(10)]
+    assert gpu.supports_post(_kwargs("bayer8", gradient_stops=many)) is False
+
+
+def test_post_candidates_match_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", vignette=55.0))
+    _check(img, _kwargs("bayer8", scanlines=3))
+    _check(img, _kwargs("bayer8", grille=2))
+    _check(img, _kwargs("bayer8", grille=3))
+    _check(img, _kwargs("bayer8", letterbox=18))
+    _check(img, _kwargs("bayer8", fade=35.0))
+    _check(img, _kwargs("bayer8", split_tone=60.0))
+    _check(img, _kwargs("bayer8", gradient_stops=[
+        (0.0, "#000000"), (45.0, "#7A1F00"), (100.0, "#FFE9C4")]))
+    _check(img, _kwargs("bayer8", replace_color="#123456"))
+
+
+def test_post_candidates_stacked_and_full():
+    _needs_gl()
+    img = _images()["photo"]
+    stacked = dict(vignette=40.0, scanlines=4, grille=3, letterbox=12,
+                   fade=25.0, split_tone=50.0, replace_color="#123456")
+    _check(img, _kwargs("bayer8", palette="SLIME", **stacked))
+    _check(img, _kwargs("bluenoise", palette="BW", posterize=0, **stacked))
+    # Reordered stack (same params, different order) still GPU + parity.
+    reordered = [{"id": fid, "enabled": True} for fid in
+                 ("letterbox", "fade", "vignette", "scanlines")]
+    _check(img, _kwargs("bayer8", fx_stack=reordered, vignette=40.0,
+                        scanlines=4, letterbox=12, fade=25.0))
+    _check_full(_big(), _kwargs("bayer8", palette="SLIME", posterize=0,
+                                **stacked))
+
+
+def test_post_g1_candidates_match_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", glitch_chroma=4))
+    _check(img, _kwargs("bayer8", glitch_chroma=-3))
+    _check(img, _kwargs("bayer8", glitch_slice_bands=7, glitch_slice_max=18))
+    _check(img, _kwargs("bayer8", wave=9))
+    _check(img, _kwargs("bayer8", halftone=5))
+    _check(img, _kwargs("bayer8", halftone=8, halftone_shape="lines"))
+    _check(img, _kwargs("bayer8", paste_mode="paper", paste_opacity=60.0))
+    _check(img, _kwargs("bayer8", paste_mode="riso", paste_opacity=45.0,
+                        paste_blend="multiply"))
+    _check(img, _kwargs("bayer8", paste_mode="fiber", paste_opacity=70.0,
+                        paste_blend="screen"))
+
+
+def test_post_g1_stacked_and_reordered():
+    _needs_gl()
+    img = _images()["photo"]
+    stacked = dict(glitch_chroma=3, glitch_slice_bands=5, wave=6, halftone=4,
+                   paste_mode="paper", paste_opacity=40.0, vignette=35.0,
+                   scanlines=3)
+    _check(img, _kwargs("bayer8", palette="SLIME", **stacked))
+    # Stack ids map onto params; reordered custom stack must still parity.
+    ids = {"wave": "wave", "vignette": "vignette", "slice": "slice",
+           "halftone": "halftone", "chroma": "chroma", "pasteup": "pasteup",
+           "scanlines": "scanlines"}
+    reordered = [{"id": ids[k], "enabled": True} for k in
+                 ("pasteup", "scanlines", "chroma", "halftone", "slice",
+                  "vignette", "wave")]
+    _check(img, _kwargs("bayer8", fx_stack=reordered, **stacked))
+
+
+def test_post_g3_border_expands_canvas():
+    _needs_gl()
+    img = _images()["photo"]
+    cases = [
+        _kwargs("bayer8", border=6),
+        _kwargs("bayer8", border=4, border_color="#FF0000"),
+        _kwargs("bayer8", border=5, letterbox=10),      # bar % of NEW height
+        _kwargs("bayer8", border=5, vignette=40.0),     # center of NEW canvas
+        # Border mid-stack: scanlines before AND after the growth.
+        _kwargs("bayer8", border=3, scanlines=4,
+                fx_stack=[{"id": "scanlines", "enabled": True},
+                          {"id": "border", "enabled": True},
+                          {"id": "scanlines", "enabled": True}]),
+        # Effects after border use expanded dims (paste texture, wave len).
+        _kwargs("bayer8", border=4, paste_mode="paper", paste_opacity=50.0,
+                wave=5),
+    ]
+    for kw in cases:
+        assert gpu.supports_post(kw) is True
+        _check(img, kw)
+
+
+def test_proxy_tail_uses_compensated_params():
+    # Regression: the GPU proxy tail ran on the ORIGINAL (document-px) spec
+    # while the base ran on compensated kwargs, so border/scanlines rendered
+    # at document thickness on the 640px proxy (border 12 -> +24px instead
+    # of the compensated +6px) and disagreed with the CPU proxy.
+    _needs_gl()
+    from app.presets import Preset
+    from app.render_params import preset_to_render_kwargs
+    from app.services.render_service import render_preview_small
+
+    img = Image.fromarray(np.full((1800, 2400, 3), 128, np.uint8))
+    preset = Preset(name="t", method="bayer8", palette="BW", pixel_size=1,
+                    border=12, border_color="#FF0000", scanlines=3)
+    kw = preset_to_render_kwargs(preset)
+    got = gpu.render_proxy_kwargs(img, kw, max_side=640)
+    ref = render_preview_small(img, preset, max_side=640)
+    assert got.size == ref.size
+    ga = np.asarray(got).astype(int)
+    ra = np.asarray(ref).astype(int)
+    assert np.abs(ga - ra).max() <= 1
+
+
+def test_supports_warp_gate_needs_no_gl():
+    # G4: warp as the SOLE active liquid on a GPU dither method.
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0)) is True
+    assert gpu.supports(_kwargs("bayer8", pre_warp=10.0)) is True
+    assert gpu.supports_warp(_kwargs("bayer8")) is False  # no warp to run
+    assert gpu.supports_warp(_kwargs("floyd", pre_warp=10.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_goo=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_caustic=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_morpho=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     pre_ink=5.0)) is False
+    assert gpu.supports_warp(_kwargs("bayer8", pre_warp=10.0,
+                                     liquid_method="water_oil")) is False
+    assert gpu.supports(_kwargs("bayer8", pre_warp=10.0,
+                                pre_goo=5.0)) is False
+
+
+def test_warp_g4_matches_cpu():
+    _needs_gl()
+    img = _images()["photo"]
+    _check(img, _kwargs("bayer8", pre_warp=14.0))               # legacy nearest
+    _check(img, _kwargs("bayer8", pre_warp=14.0,
+                        pre_warp_rise=0.7))                     # calm bilinear
+    _check(img, _kwargs("bayer8", pre_warp=10.0, pre_warp_scale=3.5,
+                        warp_seed=0x1234))
+    kw = _kwargs("bayer8", pre_warp=12.0)
+    kw["liquid_progress"] = 0.3
+    _check(img, kw)
+    kw2 = _kwargs("bayer8", pre_warp=12.0, pre_warp_rise=0.5)
+    kw2["liquid_progress"] = 0.3
+    _check(img, kw2)
+    # Warp composes with the CPU pre chain and the GPU post tail.
+    _check(img, _kwargs("bayer8", pre_warp=9.0, pre_hue=20.0,
+                        vignette=30.0))
 
 
 def test_full_or_cpu_backend_and_fallback(monkeypatch):

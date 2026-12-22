@@ -130,9 +130,12 @@ def clear_preview_caches() -> None:
         pass
     else:
         try:
-            _gpu.clear_lut_cache()
+            _gpu.clear_gpu_caches()
         except Exception:  # noqa: BLE001
-            pass
+            try:
+                _gpu.clear_lut_cache()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def _downscale_cache_key(img: Image.Image, max_side: int) -> tuple:
@@ -308,11 +311,12 @@ RADIUS_KEYS = tuple(k for k, v in SCALE_POLICY.items()
                     if v == "scaled" and k != "pixel_size")
 
 #: Engine floors (document px): below these scanlines (< 2) and halftone
-#: (< 3) are silent no-ops, so a small preview factor would make effects
-#: visible in the document vanish. Clamped only when the ORIGINAL value was
-#: > 0 (off stays off); params whose engine accepts sub-1 values (pre_blur,
-#: pre_warp, ...) are deliberately not in this table.
-PREVIEW_FLOORS: dict[str, int] = {"scanlines": 2, "halftone": 3}
+#: (< 3) are silent no-ops, and border rounds to 0 (a frame that vanishes
+#: in the proxy but exists in the document), so a small preview factor
+#: would make effects visible in the document vanish. Clamped only when
+#: the ORIGINAL value was > 0 (off stays off); params whose engine accepts
+#: sub-1 values (pre_blur, pre_warp, ...) are deliberately not in this table.
+PREVIEW_FLOORS: dict[str, int] = {"scanlines": 2, "halftone": 3, "border": 1}
 
 
 def compensate_preview_params(kwargs: dict, f: float) -> dict:
@@ -355,6 +359,37 @@ def downscale_for_preview(img: Image.Image, max_side: int = PREVIEW_LONG_SIDE) -
     else:
         small = img.resize(size, Image.BICUBIC)
     return _DOWNSCALE_CACHE.put(key, (small, f))
+
+
+DRAFT_LONG_SIDE = 480
+_DRAFT_INK_CAPS = {"ink_dye_side": 256, "ink_vel_side": 96, "ink_pressure": 12}
+_DRAFT_INK_DEFAULTS = {"ink_dye_side": 512, "ink_vel_side": 128, "ink_pressure": 24}
+
+
+def draft_preview_params(kwargs: dict, max_side: int) -> tuple[dict, int]:
+    """Interaction-draft tier (H2): pure copy capped for a mid-gesture proxy.
+
+    Side capped at 480px; with Ink active (`pre_ink > 0`) the solver grids
+    are capped too (dye<=256, vel<=96, pressure<=12). User values below a
+    cap are kept (never raised); non-Ink params pass through untouched.
+    Preview-only: exports never call this.
+    """
+    out = dict(kwargs)
+    try:
+        side = min(int(max_side or PREVIEW_LONG_SIDE), DRAFT_LONG_SIDE)
+    except (TypeError, ValueError):
+        side = DRAFT_LONG_SIDE
+    try:
+        ink_on = float(out.get("pre_ink", 0.0) or 0.0) > 0
+    except (TypeError, ValueError):
+        ink_on = False
+    if ink_on:
+        for key, cap in _DRAFT_INK_CAPS.items():
+            try:
+                out[key] = min(int(out.get(key, _DRAFT_INK_DEFAULTS[key])), cap)
+            except (TypeError, ValueError):
+                out[key] = cap
+    return out, max(1, side)
 
 
 def render_preview_small(img: Image.Image, preset: Preset,
@@ -450,8 +485,10 @@ __all__ = [
     "_downscale_cache_key",
     "clear_stage_cache",
     "clear_preview_caches",
+    "DRAFT_LONG_SIDE",
     "compensate_preview_params",
     "content_key",
+    "draft_preview_params",
     "downscale_for_preview",
     "fit_preview_target",
     "full_render_dims",

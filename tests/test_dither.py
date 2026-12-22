@@ -52,10 +52,30 @@ def test_floyd_bw_only_two_colors():
 def test_apply_method_dispatch():
     from app.dither import METHODS
 
-    assert len(METHODS) == 41  # 21 ordered/motif + 13 ED + hilbert + stencil + riso + warp_lines + 3 special
+    assert len(METHODS) == 42  # 41 engines + "none" passthrough (N1, FX-only mode)
     for m in METHODS:
         out = apply_method(_img(), method=m, palette=None)
         assert out.size == (64, 64)
+
+
+def test_none_method_is_adjusted_passthrough():
+    # N1: "none" skips palette/pixelation entirely (FX-only mode); only the
+    # adjust layer applies, everything dither-shaped stays inert.
+    from app.adjust import Adjust, apply_adjust
+    from app.dither import apply_method
+    from app.palettes import get_palette
+
+    img = _img()
+    adjust = Adjust(brightness=1.2)
+    expected = apply_adjust(img.convert("RGB"), adjust)
+    out = apply_method(img, method="none", palette=get_palette("SLIME"),
+                       pixel_size=8, adjust=adjust)
+    assert out.size == img.size
+    assert list(out.get_flattened_data()) == list(expected.get_flattened_data())
+    # Palette/pixel_size/threshold inert: same bytes with other values.
+    other = apply_method(img, method="none", palette=None, pixel_size=1,
+                         threshold=12.0, adjust=adjust)
+    assert list(other.get_flattened_data()) == list(out.get_flattened_data())
 
 
 def test_engine_roster_frozen_r14():
@@ -71,7 +91,7 @@ def test_engine_roster_frozen_r14():
         "bayer8", "blocks", "bluenoise", "burkes", "checker", "cluster",
         "cmyk", "columns", "cross", "diag", "dizzy", "edges", "filterlite",
         "floyd", "grid", "halftone", "hilbert", "ign", "jjn", "lines",
-        "motif", "ostromoukhov", "pattern", "riso", "scan_bayer", "shiaufan", "sierra", "sierra3",
+        "motif", "none", "ostromoukhov", "pattern", "riso", "scan_bayer", "shiaufan", "sierra", "sierra3",
         "sierralite", "stencil", "stevenson", "stucki", "warp_lines", "wave_map", "white_noise",
     ]
 
@@ -251,8 +271,8 @@ def test_visible_methods_hides_aliases():
     from app.dither import METHOD_ALIASES, METHODS, VISIBLE_METHODS
 
     assert METHOD_ALIASES == {"shiaufan": "stucki", "sierra": "sierralite", "diag": "pattern"}
-    assert len(METHODS) == 41
-    assert len(VISIBLE_METHODS) == 38
+    assert len(METHODS) == 42
+    assert len(VISIBLE_METHODS) == 39
     assert set(VISIBLE_METHODS) == set(METHODS) - set(METHOD_ALIASES)
     assert list(VISIBLE_METHODS) == [m for m in METHODS if m not in METHOD_ALIASES]
 
@@ -572,16 +592,16 @@ def test_tile_matrix_non_multiple():
     assert t.shape == (6, 10)
 
 
-# ---- from tests/test_motors_grid.py: Motors grid: 38 thumbnails dialog, chunk fill, fill_all, click-applies, opener...
+# ---- from tests/test_motors_grid.py: Motors grid: one thumbnail per visible method, chunk fill, fill_all, click-applies, opener...
 
 
-def test_motors_grid_builds_38_cells(window):
+def test_motors_grid_builds_visible_cells(window):
     from app.ui.motors_dialog import MotorsDialog
     from tests.conftest import close_dialog
 
     dlg = MotorsDialog(window)
     try:
-        assert len(dlg._cells) == 38
+        assert len(dlg._cells) == 39
         assert set(dlg._cells.keys()) == set(VISIBLE_METHODS)
         assert list(dlg._pending) == list(VISIBLE_METHODS)
     finally:

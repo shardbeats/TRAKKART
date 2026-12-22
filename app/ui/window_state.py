@@ -77,6 +77,8 @@ class WindowState:
     _mod_scrub: float = 0.0
     _mod_source_cfg: dict = field(default_factory=dict)
     _clip_frames: list = field(default_factory=list)
+    _clip_session: object = None
+    _clip_window_start: int = 0
     _clip_info: dict = field(default_factory=dict)
     _clip_start: int = 0
     _clip_end: int = -1

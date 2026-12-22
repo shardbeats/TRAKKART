@@ -201,4 +201,220 @@ DITHER_330 = (
     .replace("__GRID__", ", ".join(f"{v}.0" for v in GRID_4X4))
 )
 
-__all__ = ["DITHER_330", "VERT_330"]
+POSTFX_330 = """
+#version 330
+uniform sampler2D u_image;
+uniform sampler2D u_gmap;
+uniform sampler2D u_offsets;
+uniform sampler2D u_paste;
+uniform float u_w, u_h;
+uniform float u_brandOn;
+uniform vec3 u_brand;
+uniform float u_vig, u_fade, u_split;
+uniform float u_srcFlip, u_sw, u_sh;
+uniform int u_scanEvery, u_grille, u_bar, u_ng;
+uniform int u_o0, u_o1, u_o2, u_o3, u_o4, u_o5, u_o6;
+uniform int u_on;
+uniform int u_chromaDx, u_halftoneCell, u_halftoneLines, u_blend;
+uniform float u_pasteOpacity;
+uniform vec2 u_off;
+uniform vec3 u_borderColor;
+in vec2 v_uv;
+out vec4 f_color;
+float lum01(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// Sample the pass source at top-origin pixel coords. Uploaded textures
+// are top-first (v=0 top); FBO textures are bottom-first (flip V).
+vec3 sampleAt(vec2 p) {
+    vec2 uv = vec2((p.x + 0.5) / u_sw, (p.y + 0.5) / u_sh);
+    if (u_srcFlip > 0.5) uv.y = 1.0 - uv.y;
+    return texture(u_image, uv).rgb;
+}
+float rowOffset(vec2 q) {
+    return texture(u_offsets, vec2((q.y + 0.5) / u_h, 0.5)).r;
+}
+vec3 applyId(int id, vec3 col, vec2 q) {
+    if (id == 0) {
+        // vignette (fx.apply_vignette, float32 numpy math)
+        vec2 dxy = vec2((q.x - u_w * 0.5) / (u_w * 0.5),
+                        (q.y - u_h * 0.5) / (u_h * 0.5));
+        float d = clamp(sqrt(dxy.x * dxy.x + dxy.y * dxy.y) / sqrt(2.0), 0.0, 1.0);
+        return col * (1.0 - d * d * u_vig);
+    } else if (id == 1) {
+        // scanlines (every row-darkened, *= 1-0.4)
+        if (u_scanEvery >= 2 && int(mod(q.y, float(u_scanEvery))) == u_scanEvery - 1)
+            return col * 0.6;
+        return col;
+    } else if (id == 2) {
+        // grille (glitch.rgb_grille)
+        int ph = int(mod(q.x, float(max(u_grille, 1))));
+        if (u_grille == 2) {
+            return ph == 0 ? vec3(col.r, col.g * 0.55, col.b * 0.55)
+                           : vec3(col.r * 0.55, col.g, col.b * 0.55);
+        } else if (u_grille == 3) {
+            return vec3(col.r * (ph == 0 ? 1.0 : 0.45),
+                        col.g * (ph == 1 ? 1.0 : 0.45),
+                        col.b * (ph == 2 ? 1.0 : 0.45));
+        }
+        return col;
+    } else if (id == 3) {
+        // letterbox bars (precomputed pixel height on CPU)
+        if (u_bar > 0 && (q.y < float(u_bar) || q.y >= u_h - float(u_bar)))
+            return vec3(0.0);
+        return col;
+    } else if (id == 4) {
+        // fade (grade.fade): lift shadows
+        float lum = lum01(col);
+        float lift = u_fade * 64.0 * pow(1.0 - lum, 2.0) / 255.0;
+        return col + vec3(lift);
+    } else if (id == 5) {
+        // split_tone (grade.split_tone)
+        float lum = lum01(col);
+        vec3 warm = vec3(255.0, 170.0, 90.0) / 255.0 * lum;
+        vec3 cool = vec3(70.0, 100.0, 255.0) / 255.0 * (1.0 - lum);
+        vec3 graded = col * 0.5 + (warm + cool) * 0.25;
+        return col * (1.0 - u_split) + graded * u_split;
+    } else if (id == 6) {
+        // gradient_map (grade.gradient_stops): piecewise-linear LUT texture
+        float lum = clamp(lum01(col), 0.0, 1.0) * 100.0;
+        vec4 first = texture(u_gmap, vec2(0.5 / 8.0, 0.5));
+        if (u_ng < 2) return col;
+        if (lum <= first.a * 100.0) return first.rgb;
+        vec3 prev = first.rgb;
+        float prevPos = first.a * 100.0;
+        for (int i = 1; i < 8; i++) {
+            if (i >= u_ng) break;
+            vec4 s = texture(u_gmap, vec2((float(i) + 0.5) / 8.0, 0.5));
+            float p = s.a * 100.0;
+            if (lum <= p) {
+                float den = p - prevPos;
+                float t = den > 0.0001 ? (lum - prevPos) / den : 0.0;
+                return mix(prev, s.rgb, t);
+            }
+            prev = s.rgb;
+            prevPos = p;
+        }
+        return prev;
+    } else if (id == 7) {
+        // slice (glitch.slice_shift): per-band row roll baked as LUT.
+        // np.roll(arr, off, axis=1): out[x] = arr[x - off] (wrap).
+        float off = rowOffset(q);
+        return sampleAt(vec2(mod(q.x - off, u_w), q.y));
+    } else if (id == 8) {
+        // wave (glitch.wave): per-row roll baked as LUT.
+        float off = rowOffset(q);
+        return sampleAt(vec2(mod(q.x - off, u_w), q.y));
+    } else if (id == 9) {
+        // chroma (glitch.chromatic_aberration, dy=0 in dispatch):
+        // R rolls dx right, B rolls dx left (wrap).
+        float dx = float(u_chromaDx);
+        vec3 shifted;
+        shifted.r = sampleAt(vec2(mod(q.x - dx, u_w), q.y)).r;
+        shifted.g = col.g;
+        shifted.b = sampleAt(vec2(mod(q.x + dx, u_w), q.y)).b;
+        return shifted;
+    } else if (id == 10) {
+        // halftone (texture.halftone): dots radial / lines by column.
+        float lum = lum01(col);
+        float c = float(max(u_halftoneCell, 1));
+        float mask;
+        if (u_halftoneLines > 0) {
+            float phase = mod(q.x, c) / c;
+            mask = phase < lum ? 1.0 : 0.0;
+        } else {
+            vec2 d = vec2(mod(q.x, c) / c - 0.5, mod(q.y, c) / c - 0.5);
+            float r = sqrt(d.x * d.x + d.y * d.y) * sqrt(2.0);
+            mask = r < lum * 1.05 ? 1.0 : 0.0;
+        }
+        return mask > 0.5 ? col : vec3(0.0);
+    } else if (id == 11) {
+        // pasteup (pasteup.apply_paste): baked procedural texture blend.
+        float t = texture(u_paste, vec2((q.x + 0.5) / u_w,
+                                        (q.y + 0.5) / u_h)).r;
+        vec3 mixed;
+        if (u_blend == 1) {
+            mixed = col * t;
+        } else if (u_blend == 2) {
+            mixed = 1.0 - (1.0 - col) * (1.0 - t);
+        } else {
+            vec3 lo = 2.0 * col * t;
+            vec3 hi = 1.0 - 2.0 * (1.0 - col) * (1.0 - t);
+            mixed = mix(hi, lo, vec3(lessThanEqual(col, vec3(0.5))));
+        }
+        return mix(col, mixed, u_pasteOpacity);
+    } else if (id == 12) {
+        // border (texture.border): canvas already expanded by (b, b);
+        // outside the source rect the frame color fills.
+        vec2 p = q - u_off;
+        if (p.x < 0.0 || p.y < 0.0 || p.x >= u_sw || p.y >= u_sh)
+            return u_borderColor;
+        return sampleAt(p);
+    }
+    return col;
+}
+void main() {
+    vec2 q = vec2(floor(gl_FragCoord.x), floor(u_h - gl_FragCoord.y));
+    vec3 col = sampleAt(q);
+    if (u_brandOn > 0.5) {
+        vec3 c255 = round(col * 255.0);
+        if (min(c255.r, min(c255.g, c255.b)) >= 250.0) col = u_brand;
+    }
+    // CPU truncates to uint8 after every effect (astype); mirror that
+    // per stage instead of carrying full float through the chain.
+    if (u_on > 0) col = floor(clamp(applyId(u_o0, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 1) col = floor(clamp(applyId(u_o1, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 2) col = floor(clamp(applyId(u_o2, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 3) col = floor(clamp(applyId(u_o3, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 4) col = floor(clamp(applyId(u_o4, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 5) col = floor(clamp(applyId(u_o5, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    if (u_on > 6) col = floor(clamp(applyId(u_o6, col, q), 0.0, 1.0) * 255.0) / 255.0;
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+"""
+
+WARP_330 = """
+#version 330
+uniform sampler2D u_image;
+uniform sampler2D u_offsets;
+uniform float u_w, u_h;
+uniform int u_bilinear;
+in vec2 v_uv;
+out vec4 f_color;
+// Sample the uploaded (top-first) image at top-origin pixel coords.
+vec3 sampleAt(vec2 p) {
+    return texture(u_image, (p + 0.5) / vec2(u_w, u_h)).rgb;
+}
+// Round half to even, exact tie handling (mirrors numpy round).
+float bankers(float x) {
+    float f = floor(x);
+    float d = x - f;
+    if (d < 0.5) return f;
+    if (d > 0.5) return f + 1.0;
+    return mod(f, 2.0) < 0.5 ? f : f + 1.0;
+}
+void main() {
+    vec2 q = vec2(floor(gl_FragCoord.x), floor(u_h - gl_FragCoord.y));
+    vec2 off = texture(u_offsets, (q + 0.5) / vec2(u_w, u_h)).rg;
+    vec2 s = q + off;
+    vec3 col;
+    if (u_bilinear > 0) {
+        // app.accelerate._remap_kernel: clamp to [0, dim-1.001], then
+        // blend the 4 taps; CPU truncates to uint8 (floor here).
+        vec2 c = clamp(s, vec2(0.0), vec2(u_w, u_h) - 1.001);
+        vec2 i0 = floor(c);
+        vec2 i1 = min(i0 + 1.0, vec2(u_w, u_h) - 1.0);
+        vec2 f = c - i0;
+        col = sampleAt(i0) * (1.0 - f.y) * (1.0 - f.x)
+            + sampleAt(vec2(i1.x, i0.y)) * (1.0 - f.y) * f.x
+            + sampleAt(vec2(i0.x, i1.y)) * f.y * (1.0 - f.x)
+            + sampleAt(i1) * f.y * f.x;
+    } else {
+        // Legacy liquid_warp: round half-even, edge clamp, nearest tap.
+        vec2 i0 = clamp(vec2(bankers(s.x), bankers(s.y)), vec2(0.0),
+                        vec2(u_w, u_h) - 1.0);
+        col = sampleAt(i0);
+    }
+    f_color = vec4(floor(clamp(col, 0.0, 1.0) * 255.0) / 255.0, 1.0);
+}
+"""
+
+__all__ = ["DITHER_330", "POSTFX_330", "VERT_330", "WARP_330"]

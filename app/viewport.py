@@ -61,8 +61,14 @@ def is_heavy_preset(preset) -> bool:
         denoise = int(getattr(preset, "pre_denoise", 0) or 0)
         smooth = float(getattr(preset, "pre_smooth", 0.0) or 0.0)
     except (TypeError, ValueError):
-        return False
-    return blur > 0 or denoise > 0 or smooth > 0
+        blur = denoise = smooth = 0.0
+    try:
+        ink = float(getattr(preset, "pre_ink", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        ink = 0.0
+    # Ink joins the heavy set (H2): its solver bake (~0.7s) must never run
+    # synchronously on the GUI thread; worker + draft tier handle it.
+    return blur > 0 or denoise > 0 or smooth > 0 or ink > 0
 
 
 def mode_label(mode: str | None) -> str:

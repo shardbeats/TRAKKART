@@ -51,7 +51,8 @@ class PreviewWorker(WorkerBase):
 
     def __init__(self, src: Image.Image, params: dict, token: int, parent=None,
                  *, full: bool = False, target: tuple[int, int] | None = None,
-                 max_side: int = PREVIEW_LONG_SIDE, silent: bool = False) -> None:
+                 max_side: int = PREVIEW_LONG_SIDE, silent: bool = False,
+                 draft: bool = False) -> None:
         super().__init__(parent)
         self.src = src
         self.params = dict(params)
@@ -60,20 +61,29 @@ class PreviewWorker(WorkerBase):
         self.target = target
         self.max_side = int(max_side)
         self.silent = bool(silent)
+        self.draft = bool(draft)
 
     def work(self) -> None:
         from app.ui.qt_image import pil_to_qimage_cached
 
+        params = dict(self.params)
+        max_side = self.max_side
+        if self.draft and not self.full:
+            # H2 interaction tier: capped side/grids; the idle refine that
+            # follows lands the full-quality document render.
+            from app.services.render_service import draft_preview_params
+
+            params, max_side = draft_preview_params(params, max_side)
         try:
             if self.full:
                 from app import gpu as _gpu
 
                 try:
-                    out = _gpu.render_full_kwargs(self.src, dict(self.params))
+                    out = _gpu.render_full_kwargs(self.src, dict(params))
                 except Exception:  # noqa: BLE001
                     from app.pipeline import render as _render
 
-                    out = _render(self.src, **self.params)
+                    out = _render(self.src, **params)
                 from app.services.render_service import fit_preview_target
 
                 out = fit_preview_target(out, self.target)
@@ -81,7 +91,7 @@ class PreviewWorker(WorkerBase):
                 from app import gpu as _gpu
 
                 out, _backend = _gpu.render_kwargs_or_cpu(
-                    self.src, dict(self.params), max_side=self.max_side)
+                    self.src, dict(params), max_side=max_side)
         except Exception:  # noqa: BLE001
             from app.pipeline import render as _render
             from app.services.render_service import (
@@ -89,8 +99,8 @@ class PreviewWorker(WorkerBase):
                 downscale_for_preview,
             )
 
-            small, f = downscale_for_preview(self.src, max_side=self.max_side)
-            p = compensate_preview_params(dict(self.params), f)
+            small, f = downscale_for_preview(self.src, max_side=max_side)
+            p = compensate_preview_params(dict(params), f)
             out = _render(small, **p)
         rgb = out.convert("RGB")
         self.finished_ok.emit(pil_to_qimage_cached(rgb), rgb.copy(), self.token)

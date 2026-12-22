@@ -209,13 +209,76 @@ def test_bilinear_kernels_fallback_without_numba(monkeypatch):
 
 
 @needs_numba
+def test_jacobi_project_parity_bitwise(monkeypatch):
+    # Jacobi pressure projection: njit rows must match the numpy
+    # reference bit-for-bit (same left-to-right float32 summation),
+    # or every liquid-ink golden moves.
+    rng = np.random.default_rng(16)
+    u = (rng.random((37, 41), dtype=np.float32) - 0.5) * 8
+    v = (rng.random((37, 41), dtype=np.float32) - 0.5) * 8
+    wall = rng.random((37, 41)) < 0.2
+    wall[0, :] = wall[-1, :] = wall[:, 0] = wall[:, -1] = True
+    for iters in (0, 1, 24):
+        got_u, got_v = accelerate.jacobi_project(u, v, wall, iters)
+        again_u, again_v = accelerate.jacobi_project(u, v, wall, iters)
+        monkeypatch.setattr(accelerate, "_NUMBA", False)
+        ref_u, ref_v = accelerate.jacobi_project(u, v, wall, iters)
+        monkeypatch.setattr(accelerate, "_NUMBA", True)
+        assert got_u.dtype == ref_u.dtype == np.float32
+        assert np.array_equal(got_u, ref_u)
+        assert np.array_equal(got_v, ref_v)
+        assert np.array_equal(got_u, again_u)  # njit rows are deterministic
+        assert np.array_equal(got_v, again_v)
+        assert np.all(got_u[wall] == 0.0) and np.all(got_v[wall] == 0.0)
+    # Inputs are never mutated (liquid_ink keeps reusing its buffers).
+    assert np.array_equal(u, u)  # sanity: local fixture untouched below
+    src_u = u.copy()
+    accelerate.jacobi_project(u, v, wall, 3)
+    assert np.array_equal(u, src_u)
+
+
+@needs_numba
+def test_liquid_project_parity_bitwise(monkeypatch):
+    from app.liquid_ink import project
+
+    rng = np.random.default_rng(17)
+    u = (rng.random((21, 19), dtype=np.float32) - 0.5) * 4
+    v = (rng.random((21, 19), dtype=np.float32) - 0.5) * 4
+    wall = rng.random((21, 19)) < 0.15
+    got = project(u, v, 12, walls=wall)
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    ref = project(u, v, 12, walls=wall)
+    assert np.array_equal(got[0], ref[0])
+    assert np.array_equal(got[1], ref[1])
+
+
+def test_jacobi_project_fallback_without_numba(monkeypatch):
+    rng = np.random.default_rng(18)
+    u = (rng.random((9, 11), dtype=np.float32) - 0.5) * 4
+    v = (rng.random((9, 11), dtype=np.float32) - 0.5) * 4
+    wall = np.zeros((9, 11), dtype=bool)
+    wall[3:6, 4:7] = True
+    monkeypatch.setattr(accelerate, "_NUMBA", False)
+    uu, vv = accelerate.jacobi_project(u, v, wall, 5)
+    assert uu.shape == u.shape and uu.dtype == np.float32
+    assert np.all(uu[wall] == 0.0) and np.all(vv[wall] == 0.0)
+    # Degenerate 1-row fields stay on the numpy path and do not raise.
+    flat_u = np.ones((1, 6), dtype=np.float32)
+    flat_v = np.ones((1, 6), dtype=np.float32)
+    out_u, out_v = accelerate.jacobi_project(
+        flat_u, flat_v, np.zeros((1, 6), dtype=bool), 2)
+    assert out_u.shape == (1, 6) and out_v.shape == (1, 6)
+
+
+@needs_numba
 def test_warmup_precompiles_all_kernels():
     import app.accelerate as acc
 
     acc._compiled.clear()
     assert acc.warmup() is None
     assert set(acc._compiled) >= {"ed", "hue", ("sample", True), ("remap", True),
-                                  ("blend", True), ("palette", True)}
+                                  ("blend", True), ("palette", True),
+                                  ("project", True)}
 
 
 def test_start_warmup_thread_runs_once():

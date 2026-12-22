@@ -1,7 +1,11 @@
 # SRS — GPU post-FX tail (4b, PROPOSAL, not approved)
 
-Status: draft for owner approval. No code changes until accepted.
+Status: APPROVED and implemented dic-2026 (owner GO, plan F4).
 Rule from ROADMAP §10: explicit plan approval before any implementation.
+Implemented subset v1: brand + vignette/scanlines/grille/letterbox/
+fade/split_tone/gradient_map (≤8 stops); border/halftone/slice/wave/
+chroma/pasteup stay CPU (resize/pattern/roll geometry). Parity gate
+green in tests/test_gpu_parity.py; spike in docs/perf/BASELINE.md.
 
 ## 1. Goal + pipeline
 

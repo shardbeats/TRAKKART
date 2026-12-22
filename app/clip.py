@@ -51,6 +51,12 @@ from app.clip_read import (
     _read_mp4, clip_duration, clip_full_length, import_clip,
     iter_source_frames, trim_clip,
 )
+from app.clip_session import (
+    CLIP_PROXY_CRF, CLIP_PROXY_MAX_BYTES, CLIP_PROXY_PRESET,
+    CLIP_WINDOW_FRAMES, ClipProxyError, ClipSession, build_proxy,
+    iter_session_frames, open_clip_session, prune_clip_proxies,
+    proxy_cache_path, session_frame, session_frames_at, session_window,
+)
 
 __all__ = ["CLIP_MAX_FRAMES", "CLIP_PROXY_SIDE", "CLIP_SOURCE_SIDE",
            "CLIP_QUALITY_Q", "CLIP_QUALITY_FACTOR", "CLIP_EXTS",
@@ -65,6 +71,11 @@ __all__ = ["CLIP_MAX_FRAMES", "CLIP_PROXY_SIDE", "CLIP_SOURCE_SIDE",
            "iter_dither_trim_source",
            "write_clip_mp4_long",
            "MIN_CLIP_FPS", "MAX_CLIP_FPS",
+           "CLIP_PROXY_CRF", "CLIP_PROXY_PRESET", "CLIP_PROXY_MAX_BYTES",
+           "CLIP_WINDOW_FRAMES", "ClipProxyError", "ClipSession",
+           "open_clip_session", "build_proxy", "proxy_cache_path",
+           "prune_clip_proxies", "session_window", "session_frame",
+           "session_frames_at", "iter_session_frames",
            "_require_clip_io", "_proxy_dims", "_fit_proxy",
            "_clamp_fps", "_anim_info", "_read_anim_frames",
            "_read_anim_pil", "_probe_meta", "_read_mp4",

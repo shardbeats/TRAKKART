@@ -16,6 +16,21 @@ from app.ui.export_flow_done import (
 )
 
 
+def _slowdown_note(preset, size) -> str:
+    """No-numba ED warning for the done-notes/status (F1b), '' if N/A."""
+    try:
+        from app.kernels import ed_slowdown_warning
+
+        msg = ed_slowdown_warning(getattr(preset, "method", ""), size)
+    except Exception:  # noqa: BLE001 - warning must never block export
+        return ""
+    if msg:
+        import logging
+
+        logging.getLogger("trakkart").warning(msg)
+    return msg or ""
+
+
 def _wants_stills(selection, mp4: bool, webp: bool,
                   apng: bool,
                   tiff: bool, social: bool, sep: bool, sp404: bool) -> bool:
@@ -38,7 +53,8 @@ def _wants_stills(selection, mp4: bool, webp: bool,
 def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
                      overwrite: str, size: int, format: str,
                      quality: int, mp4: bool = False,
-                     mp4_size: str = "1080p",
+                     mp4_size: str = "1080p", hw_encode: bool = False,
+                     gpu_export: bool = False,
                      webp: bool = False,
                      apng: bool = False,
                      tiff: bool = False, social: bool = False,
@@ -65,6 +81,9 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
     go = dict(gif_opts) if isinstance(gif_opts, dict) else {"frames": gif_opts}
     mode_go = str(go.get("mode", "both"))
     notes: list[str] = []  # compression notes: dialog text + one status line
+    slow = _slowdown_note(preset, size)
+    if slow:
+        notes.append(slow)
     clip_names = _run_clip_exports(win, base, out_dir, clip, preset, notify=notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
         # Clip-only export (no still open): still bundle skipped.
@@ -89,6 +108,8 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
             gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
             size=int(size), format=str(format), quality=int(quality),
             mp4=bool(mp4),
+            hw_encode=bool(hw_encode or go.get("hw_encode", False)),
+            gpu_export=bool(gpu_export or go.get("gpu_export", False)),
             mp4_fps=int(go.get("fps", 8)),
             mp4_size=str(go.get("mp4_size", mp4_size)),
             webp=bool(webp),
@@ -151,7 +172,8 @@ def _on_export_progress(win, stage: str, done: int, total: int) -> None:
 def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
                overwrite: str, size: int, format: str,
                quality: int, mp4: bool = False,
-               mp4_size: str = "1080p",
+               mp4_size: str = "1080p", hw_encode: bool = False,
+               gpu_export: bool = False,
                webp: bool = False,
                apng: bool = False,
                tiff: bool = False, social: bool = False,
@@ -182,7 +204,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         _run_export_sync(win, base=base, out_dir=out_dir, selection=selection,
                          gif_opts=gif_opts, overwrite=overwrite,
                          size=size, format=format, quality=quality, mp4=mp4,
-                         mp4_size=mp4_size, webp=webp, apng=apng, tiff=tiff,
+                         mp4_size=mp4_size, hw_encode=hw_encode,
+                         gpu_export=gpu_export,
+                         webp=webp, apng=apng, tiff=tiff,
                          social=social, dpi=dpi, icc=icc, sep=sep,
                          sep_trap=sep_trap, sp404=sp404,
                          gif_compress=gif_compress, gif_target_mb=gif_target_mb,
@@ -209,6 +233,9 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     # Clip files render synchronously first (same pass as the dialog plan);
     # stills follow on the worker (or not at all when clip-only).
     clip_notes: list[str] = []
+    slow = _slowdown_note(preset, size)
+    if slow:
+        clip_notes.append(slow)
     clip_names = _run_clip_exports(win, base, out_dir, clip, preset,
                                    notify=clip_notes)
     if not _wants_stills(selection, mp4, webp, apng, tiff, social, sep, sp404):
@@ -247,6 +274,8 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
         gif_compress=str(gif_compress), gif_target_mb=gif_target_mb,
         size=int(size), format=str(format), quality=int(quality),
         mp4=bool(mp4), mp4_fps=int(go.get("fps", 8)),
+        hw_encode=bool(hw_encode or go.get("hw_encode", False)),
+        gpu_export=bool(gpu_export or go.get("gpu_export", False)),
         mp4_size=str(go.get("mp4_size", mp4_size)),
         webp=bool(webp), apng=bool(apng), tiff=bool(tiff), dpi=int(dpi or 300),
         icc=bool(icc), social=bool(social),
@@ -262,7 +291,8 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     worker.progress.connect(
         lambda stage, done, total: _on_export_progress(win, stage, done, total))
     win._export_worker = worker
-    win._status("Exporting in background...")
+    win._status(f"{slow} Exporting in background..." if slow
+                else "Exporting in background...")
     try:
         worker.start()
     except VideoBackendMissing as e:

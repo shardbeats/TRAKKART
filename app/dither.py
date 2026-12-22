@@ -246,6 +246,7 @@ METHODS = (
     "ostromoukhov", "dizzy", "stencil", "riso", "warp_lines",
     "hilbert",
     "cmyk", "ascii", "edges",
+    "none",  # N1: FX-only passthrough (no palette, no pixelation)
 )
 
 # Literal-duplicate engines: identical COEFFS tables render byte-identical
@@ -356,6 +357,10 @@ def apply_method(
     detail: float = 0.0,
     screen_angle: float | None = None,
 ) -> Image.Image:
+    if method == "none":
+        # FX-only passthrough (N1): no palette, no pixelation; only the
+        # adjust layer applies. Dither-shaped params stay inert by design.
+        return apply_adjust(img.convert("RGB"), adjust)
     if linear_light and (method in ED_METHODS or method in ORDERED_MAPS or method in ("hilbert", "stencil", "warp_lines")):
         # Opt-in wrapper: linearize image + palette + threshold, existing
         # engine with the same args, de-linearize the output.

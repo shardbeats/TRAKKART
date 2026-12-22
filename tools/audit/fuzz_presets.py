@@ -9,7 +9,7 @@ preset. A crash prints the seed + mutated fields as repro JSON and
 exits 1. Renders are capped at 128px (the dither/FX params under test
 are resolution-independent; size paths have their own pins).
 
-Usage: `python tools/fuzz_presets.py --cases 120 --seed 7`
+Usage: `python tools/audit/fuzz_presets.py --cases 120 --seed 7`
 CI runs a short pass in the fast job; nightly can raise --cases.
 """
 
@@ -22,7 +22,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

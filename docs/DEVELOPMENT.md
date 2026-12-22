@@ -105,7 +105,7 @@ app/ui/widgets.py        :: ValueSlider with reset on double-click
 app/ui/workers.py        :: BatchWorker QThread
 app/ui/preview_worker.py :: PreviewWorker + VideoWorker (tokens, drops stale renders)
 features/*.feature       :: 61 Gherkin acceptance scenarios (pytest-bdd)
-tools/quality_metrics.py :: 5 quality gates -> data/quality_report.json
+tools/audit/quality_metrics.py :: 5 quality gates -> data/quality_report.json
 ```
 
 ## Vocabulary (preset / recipe / .trakk / MOTION)

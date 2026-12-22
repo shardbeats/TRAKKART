@@ -285,18 +285,18 @@ def test_fx_pack_roundtrip(window, isolated_presets, monkeypatch):
     window.sld_duo_mid.setValue(60)
     window.spn_poster.setValue(1)  # invalid -> 2 in current_params
     window.sld_glow.setValue(40)  # no radius without intensity
-    window.spn_glowrad.setValue(12)
+    window.sld_glowrad.setValue(12)
     window.sld_split.setValue(30)
     window.sld_fade.setValue(10)
-    window.spn_glowthr.setValue(200)
+    window.sld_glowthr.setValue(200)
     window.spn_halftone.setValue(2)  # invalid -> 3
     window.cmb_halftone.setCurrentText("lines")
     window.sld_dust.setValue(20)
-    window.spn_border.setValue(8)
+    window.sld_border.setValue(8)
     window.set_border_color("#ff0000")
     window.spn_letterbox.setValue(10)
-    window.spn_pixelsort.setValue(100)
-    window.spn_wave.setValue(5)
+    window.sld_pixelsort.setValue(100)
+    window.sld_wave.setValue(5)
     window.sld_mosh.setValue(25)
     window.spn_grille.setValue(1)  # invalid -> 2
     window.set_border_color("nope")  # invalid: kept
@@ -317,7 +317,7 @@ def test_fx_pack_roundtrip(window, isolated_presets, monkeypatch):
     window._apply_preset("WithFX2")
     assert window.sld_split.value() == 30
     assert window.spn_poster.value() == 2
-    assert window.spn_wave.value() == 5
+    assert window.sld_wave.value() == 5
     assert window.duotone_light == "#AABBCC"
     assert window.lbl_duo.text() != "(off)"
 
@@ -329,6 +329,23 @@ def test_debounce_schedules(window):
     assert window._preview_timer.isActive()
     window.refresh()  # direct call still works
     assert window.result is not None
+
+
+def test_debounce_restarts_on_new_change(window, monkeypatch):
+    """H4: a second change while armed re-arms with the new interval.
+
+    Before H4 the isActive guard kept the first deadline (and interval):
+    mid-drag renders fired halfway through the gesture.
+    """
+    monkeypatch.delenv("TRAKKART_REDUCED_MOTION", raising=False)
+    window._preview_timer.setInterval(60_000)
+    window._preview_timer.start()
+    assert window._preview_timer.interval() == 60_000
+    window._last_interaction_t = 0.0
+    window._schedule_refresh()
+    assert window._preview_timer.interval() == 350  # new interval applied
+    assert 0 < window._preview_timer.remainingTime() <= 350  # restarted
+    assert window._last_interaction_t > 0  # H2 draft window hook
 
 
 def test_randomize_runs(window):

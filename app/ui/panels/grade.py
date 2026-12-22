@@ -20,6 +20,7 @@ from app.ui.panels.widgets import (
     SPIN_W,
     hlab,
     labeled_slider,
+    mini_slider,
     roll_seed,
     seed_row,
     spin_row,
@@ -113,10 +114,8 @@ def build_grade_section(win, g: QVBoxLayout) -> None:
     g.addLayout(grad_row)
     win.gradient_stops = []
     win.sld_glow, _ = labeled_slider(win, g, "Glow:", 0, 100, 0, "Glow intensity", unit="%")
-    win.spn_glowrad = spin_row(g, "Glow radius:", 0, 50, 8, "Blur radius 0-50")
-    win.spn_glowrad.valueChanged.connect(lambda _: win._schedule_refresh())
-    win.spn_glowthr = spin_row(g, "Glow threshold:", 0, 255, 0, "0 = everything glows; high = only brights")
-    win.spn_glowthr.valueChanged.connect(lambda _: win._schedule_refresh())
+    win.sld_glowrad, _ = labeled_slider(win, g, "Glow radius:", 0, 50, 8, "Blur radius 0-50")
+    win.sld_glowthr, _ = labeled_slider(win, g, "Glow threshold:", 0, 255, 0, "0 = everything glows; high = only brights")
 
 
 def build_texture_section(win, g: QVBoxLayout) -> None:
@@ -177,13 +176,10 @@ def build_texture_section(win, g: QVBoxLayout) -> None:
     border_row = QHBoxLayout()
     border_row.setSpacing(ROW_SPACING)
     border_row.addWidget(QLabel("Border"))
-    win.spn_border = QSpinBox()
-    win.spn_border.setRange(0, 64)
-    win.spn_border.setValue(0)
-    win.spn_border.setFixedWidth(SPIN_W)
-    win.spn_border.setToolTip("Solid border 0-64px, 0=off")
-    win.spn_border.valueChanged.connect(lambda _: win._schedule_refresh())
-    border_row.addWidget(win.spn_border)
+    win.sld_border, _border_val = mini_slider(
+        win, 0, 64, 0, "Solid border 0-64px, 0=off", label="Border")
+    border_row.addWidget(win.sld_border, 1)
+    border_row.addWidget(_border_val)
     win.btn_border_color = QPushButton("Color...")
     win.btn_border_color.setToolTip("Border color")
     win.btn_border_color.clicked.connect(win.pick_border_color)
@@ -191,7 +187,6 @@ def build_texture_section(win, g: QVBoxLayout) -> None:
     win.lbl_border = QLabel("#000000")
     win.lbl_border.setMinimumWidth(SPIN_W)
     border_row.addWidget(win.lbl_border)
-    border_row.addStretch()
     g.addLayout(border_row)
     win.border_color = "#000000"
     win.spn_letterbox = spin_row(g, "Letterbox:", 0, 25, 0, "Cinema bars % each side, 0=off")
@@ -203,18 +198,11 @@ def build_glitch_section(win, g: QVBoxLayout) -> None:
     win.sld_chroma, _ = labeled_slider(win, g, "Chroma:", 0, 20, 0, "Chromatic aberration 0-20px")
     win.spn_slice = spin_row(g, "Slices:", 0, 16, 0, "Slice bands 0=off (valid: 0,2,3,4,6,8,12,16)")
     win.spn_slice.valueChanged.connect(lambda _: win._schedule_refresh())
-    win.spn_pixelsort = spin_row(g, "Sort:", 0, 255, 0, "Pixel sort threshold 0=off")
-    win.spn_pixelsort.valueChanged.connect(lambda _: win._schedule_refresh())
-    win.spn_wave = spin_row(g, "Wave:", 0, 30, 0, "Sine displacement 0-30px, 0=off")
-    win.spn_wave.valueChanged.connect(lambda _: win._schedule_refresh())
+    win.sld_wave, _ = labeled_slider(win, g, "Wave:", 0, 30, 0, "Sine displacement 0-30px, 0=off")
     seed_row(g, win, "spn_slice_seed", "btn_slice_dice", "Slice seed:", 0x6A17,
              "Slice offsets 0-999999 (same seed = same cuts)",
              "Re-roll the slice offsets",
              lambda: roll_seed(win, "spn_slice_seed", "Slice"))
-    seed_row(g, win, "spn_pixelsort_seed", "btn_pixelsort_dice", "Sort seed:", 0x9150,
-             "Pixel-sort pattern 0-999999 (same seed = same streaks)",
-             "Re-roll the pixel-sort pattern",
-             lambda: roll_seed(win, "spn_pixelsort_seed", "Sort"))
     seed_row(g, win, "spn_wave_seed", "btn_wave_dice", "Wave seed:", 0x9A9E,
              "Wave phase 0-999999 (same seed = same wobble)",
              "Re-roll the wave phase",

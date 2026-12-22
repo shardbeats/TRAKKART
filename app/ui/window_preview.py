@@ -39,9 +39,17 @@ def schedule_refresh(win) -> None:
             interval = max(interval, 700)
     except Exception:  # noqa: BLE001
         pass
-    if not win._preview_timer.isActive():
-        win._preview_timer.setInterval(interval)
-        win._preview_timer.start()
+    try:
+        import time
+
+        win._last_interaction_t = time.monotonic()  # H2 draft window
+    except Exception:  # noqa: BLE001
+        pass
+    # Restart on every change (H4): start() re-arms a running single-shot
+    # timer, so a drag renders once when the gesture settles — not halfway
+    # through, under the first change's deadline/interval.
+    win._preview_timer.setInterval(interval)
+    win._preview_timer.start()
 
 
 def on_preview_resized(win) -> None:

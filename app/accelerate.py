@@ -403,6 +403,148 @@ def _remap_kernel(arr, oy, ox):
     return out
 
 
+def _bilinear_window(i_in: int, i_out: int):
+    """Pillow mode-F bilinear windows: (first tap, normalized weights) per dst.
+
+    Triangle kernel with support widened by the downscale factor, weights
+    from `(x + 0.5 - center) * (1/fs)` (reciprocal multiply, not division —
+    that is what Pillow's float path does, and it matters at 1 ulp).
+    """
+    scale = i_in / i_out
+    fs = scale if scale > 1.0 else 1.0
+    recip = 1.0 / fs
+    rows = []
+    for dst in range(i_out):
+        center = (dst + 0.5) * scale
+        xmin = int(center - fs + 0.5)
+        if xmin < 0:
+            xmin = 0
+        xmax = int(center + fs + 0.5)
+        if xmax > i_in:
+            xmax = i_in
+        ws = []
+        ww = 0.0
+        for x in range(xmin, xmax):
+            t = (x + 0.5 - center) * recip
+            if t < 0:
+                t = -t
+            w = 1.0 - t
+            if w < 0.0:
+                w = 0.0
+            ws.append(w)
+            ww += w
+        if ww != 0.0:
+            ws = [w / ww for w in ws]
+        rows.append((xmin, ws))
+    return rows
+
+
+def _resize_h_numpy(f, ow: int):
+    """Horizontal bilinear pass (numpy reference of ``_resize_h_kernel``)."""
+    ih, iw = f.shape
+    out = np.empty((ih, ow), dtype=np.float32)
+    for j, (xmin, ws) in enumerate(_bilinear_window(iw, ow)):
+        acc = np.zeros(ih, dtype=np.float64)
+        for k, w in enumerate(ws):
+            acc += f[:, xmin + k].astype(np.float64) * np.float64(w)
+        out[:, j] = acc.astype(np.float32)
+    return out
+
+
+def _resize_v_numpy(f, oh: int):
+    """Vertical bilinear pass (numpy reference of ``_resize_v_kernel``)."""
+    ih, iw = f.shape
+    out = np.empty((oh, iw), dtype=np.float32)
+    for i, (ymin, ws) in enumerate(_bilinear_window(ih, oh)):
+        acc = np.zeros(iw, dtype=np.float64)
+        for k, w in enumerate(ws):
+            acc += f[ymin + k, :].astype(np.float64) * np.float64(w)
+        out[i, :] = acc.astype(np.float32)
+    return out
+
+
+def _resize_h_kernel(f, ow: int):
+    """njit body of ``_resize_h_numpy`` (float64 accumulation, no fastmath)."""
+    ih = f.shape[0]
+    iw = f.shape[1]
+    out = np.empty((ih, ow), dtype=np.float32)
+    scale = iw / ow
+    fs = scale if scale > 1.0 else 1.0
+    recip = 1.0 / fs
+    for j in prange(ow):
+        center = (j + 0.5) * scale
+        xmin = int(center - fs + 0.5)
+        if xmin < 0:
+            xmin = 0
+        xmax = int(center + fs + 0.5)
+        if xmax > iw:
+            xmax = iw
+        ww = 0.0
+        for x in range(xmin, xmax):
+            t = (x + 0.5 - center) * recip
+            if t < 0:
+                t = -t
+            w = 1.0 - t
+            if w < 0.0:
+                w = 0.0
+            ww += w
+        for i in range(ih):
+            acc = 0.0
+            for x in range(xmin, xmax):
+                t = (x + 0.5 - center) * recip
+                if t < 0:
+                    t = -t
+                w = 1.0 - t
+                if w < 0.0:
+                    w = 0.0
+                if ww != 0.0:
+                    w = w / ww
+                acc += np.float64(f[i, x]) * w
+            out[i, j] = np.float32(acc)
+    return out
+
+
+def _resize_v_kernel(f, oh: int):
+    """njit body of ``_resize_v_numpy`` (float64 accumulation, no fastmath)."""
+    ih = f.shape[0]
+    iw = f.shape[1]
+    out = np.empty((oh, iw), dtype=np.float32)
+    scale = ih / oh
+    fs = scale if scale > 1.0 else 1.0
+    recip = 1.0 / fs
+    for i in prange(oh):
+        center = (i + 0.5) * scale
+        ymin = int(center - fs + 0.5)
+        if ymin < 0:
+            ymin = 0
+        ymax = int(center + fs + 0.5)
+        if ymax > ih:
+            ymax = ih
+        ww = 0.0
+        for y in range(ymin, ymax):
+            t = (y + 0.5 - center) * recip
+            if t < 0:
+                t = -t
+            w = 1.0 - t
+            if w < 0.0:
+                w = 0.0
+            ww += w
+        for j in range(iw):
+            acc = 0.0
+            for y in range(ymin, ymax):
+                t = (y + 0.5 - center) * recip
+                if t < 0:
+                    t = -t
+                w = 1.0 - t
+                if w < 0.0:
+                    w = 0.0
+                if ww != 0.0:
+                    w = w / ww
+                acc += np.float64(f[y, j]) * w
+            out[i, j] = np.float32(acc)
+    return out
+
+
 def _blend_ink_numpy(base, alpha, ink_rgb):
     """Ink pigment over the photo, numpy reference (uint8 out).
 
@@ -477,11 +619,128 @@ def _nearest_palette_kernel(flat, pal):
     return out
 
 
+def _project_numpy(u, v, wall, n):
+    """Jacobi pressure projection, numpy reference (liquid_ink.project).
+
+    Divergence-free velocity with Neumann walls: wall cells and the
+    outer border read p_neighbor = p_center, and velocity is zeroed
+    inside walls before and after the solve. The kernel below
+    reproduces this arithmetic bit-for-bit (left-to-right float32 sum).
+    """
+    uu = np.asarray(u, dtype=np.float32).copy()
+    vv = np.asarray(v, dtype=np.float32).copy()
+    wall = np.asarray(wall, dtype=bool)
+    uu[wall] = 0.0
+    vv[wall] = 0.0
+    up = np.pad(uu, 1, mode="edge")
+    vp = np.pad(vv, 1, mode="edge")
+    div = ((up[1:-1, 2:] - up[1:-1, :-2]) + (vp[2:, 1:-1] - vp[:-2, 1:-1])) * 0.5
+    div = div.astype(np.float32)
+    div[wall] = 0.0
+    p = np.zeros(uu.shape, dtype=np.float32)
+    wm = np.pad(wall, 1, mode="constant", constant_values=True)
+    wL = wm[1:-1, :-2]
+    wR = wm[1:-1, 2:]
+    wU = wm[:-2, 1:-1]
+    wD = wm[2:, 1:-1]
+    for _ in range(n):
+        pp = np.pad(p, 1, mode="edge")
+        pL = np.where(wL, p, pp[1:-1, :-2])
+        pR = np.where(wR, p, pp[1:-1, 2:])
+        pU = np.where(wU, p, pp[:-2, 1:-1])
+        pD = np.where(wD, p, pp[2:, 1:-1])
+        p = ((pL + pR + pU + pD - div) * 0.25).astype(np.float32)
+    pp = np.pad(p, 1, mode="edge")
+    pL = np.where(wL, p, pp[1:-1, :-2])
+    pR = np.where(wR, p, pp[1:-1, 2:])
+    pU = np.where(wU, p, pp[:-2, 1:-1])
+    pD = np.where(wD, p, pp[2:, 1:-1])
+    uu = (uu - (pR - pL) * 0.5).astype(np.float32)
+    vv = (vv - (pD - pU) * 0.5).astype(np.float32)
+    uu[wall] = 0.0
+    vv[wall] = 0.0
+    return uu, vv
+
+
+def _project_kernel(uu, vv, wall, n):
+    """njit body of ``_project_numpy``: Jacobi sweeps, double-buffered.
+
+    Each sweep reads only the previous pressure field and writes
+    disjoint rows (``parallel`` over rows); iterations stay sequential,
+    so the result is deterministic. Every operation is rounded to
+    float32 in the same left-to-right order as the numpy reference:
+    ``(((pL+pR)+pU)+pD-div)*0.25``. NO fastmath (reassociation would
+    change bits). ``uu``/``vv`` are wrapper-owned copies and are
+    zeroed in walls in place before the solve, as the reference does.
+    """
+    h = uu.shape[0]
+    w = uu.shape[1]
+    half = np.float32(0.5)
+    quarter = np.float32(0.25)
+    for y in range(h):
+        for x in range(w):
+            if wall[y, x]:
+                uu[y, x] = np.float32(0.0)
+                vv[y, x] = np.float32(0.0)
+    div = np.empty((h, w), dtype=np.float32)
+    for y in prange(h):
+        for x in range(w):
+            uL = uu[y, x - 1] if x > 0 else uu[y, x]
+            uR = uu[y, x + 1] if x < w - 1 else uu[y, x]
+            vU = vv[y - 1, x] if y > 0 else vv[y, x]
+            vD = vv[y + 1, x] if y < h - 1 else vv[y, x]
+            du = np.float32(uR - uL)
+            dv = np.float32(vD - vU)
+            d = np.float32(np.float32(du + dv) * half) if not wall[y, x] \
+                else np.float32(0.0)
+            div[y, x] = d
+    p = np.zeros((h, w), dtype=np.float32)
+    p_next = np.empty((h, w), dtype=np.float32)
+    for _ in range(n):
+        for y in prange(h):
+            for x in range(w):
+                pc = p[y, x]
+                pL = pc if (x == 0 or wall[y, x - 1]) else p[y, x - 1]
+                pR = pc if (x == w - 1 or wall[y, x + 1]) else p[y, x + 1]
+                pU = pc if (y == 0 or wall[y - 1, x]) else p[y - 1, x]
+                pD = pc if (y == h - 1 or wall[y + 1, x]) else p[y + 1, x]
+                s = np.float32(pL + pR)
+                s = np.float32(s + pU)
+                s = np.float32(s + pD)
+                s = np.float32(s - div[y, x])
+                p_next[y, x] = np.float32(s * quarter)
+        tmp = p
+        p = p_next
+        p_next = tmp
+    out_u = np.empty((h, w), dtype=np.float32)
+    out_v = np.empty((h, w), dtype=np.float32)
+    for y in prange(h):
+        for x in range(w):
+            pc = p[y, x]
+            pL = pc if (x == 0 or wall[y, x - 1]) else p[y, x - 1]
+            pR = pc if (x == w - 1 or wall[y, x + 1]) else p[y, x + 1]
+            pU = pc if (y == 0 or wall[y - 1, x]) else p[y - 1, x]
+            pD = pc if (y == h - 1 or wall[y + 1, x]) else p[y + 1, x]
+            if wall[y, x]:
+                out_u[y, x] = np.float32(0.0)
+                out_v[y, x] = np.float32(0.0)
+            else:
+                out_u[y, x] = np.float32(
+                    uu[y, x] - np.float32(np.float32(pR - pL) * half))
+                out_v[y, x] = np.float32(
+                    vv[y, x] - np.float32(np.float32(pD - pU) * half))
+    return out_u, out_v
+
+
 _IMPLS = {"ed": _ed_core_impl, "hue": _hue_impl, "blend": _blend_ink_kernel,
           "palette": _nearest_palette_kernel,
-          "sample": _sample_kernel, "remap": _remap_kernel}
+          "sample": _sample_kernel, "remap": _remap_kernel,
+          "project": _project_kernel,
+          "resize_h": _resize_h_kernel, "resize_v": _resize_v_kernel}
 _NUMPY_IMPLS = {"blend": _blend_ink_numpy, "palette": _nearest_palette_numpy,
-                "sample": _sample_numpy, "remap": _remap_numpy}
+                "sample": _sample_numpy, "remap": _remap_numpy,
+                "project": _project_numpy,
+                "resize_h": _resize_h_numpy, "resize_v": _resize_v_numpy}
 
 # Empty-palette sentinel selecting the B&W threshold path in _ed_core_impl.
 # Single njit signature needs a 2D float32 pal on every call (numba cannot
@@ -612,6 +871,46 @@ def blend_ink(base, alpha, ink_rgb):
     return _dispatch("blend", (b, a, ink), parallel=True)
 
 
+def jacobi_project(u, v, wall, n):
+    """Jacobi pressure projection (numba when present, else numpy).
+
+    Bit-identical to the numpy reference either way (liquid ink
+    goldens are pinned): the kernel only removes the per-iteration
+    padded temporaries. Degenerate shapes (<2 in a dimension, shape
+    mismatch) stay on the numpy path. Inputs are never mutated.
+    """
+    uu = np.ascontiguousarray(u, dtype=np.float32).copy()
+    vv = np.ascontiguousarray(v, dtype=np.float32).copy()
+    wll = np.ascontiguousarray(wall, dtype=bool)
+    iters = int(n)
+    if (uu.ndim != 2 or vv.shape != uu.shape or wll.shape != uu.shape
+            or uu.shape[0] < 2 or uu.shape[1] < 2):
+        return _project_numpy(uu, vv, wll, iters)
+    return _dispatch("project", (uu, vv, wll, iters), parallel=True)
+
+
+def resize_float_bilinear(field, w: int, h: int):
+    """Bilinear-resize a 2D float field to ``(h, w)``, bit-identical to PIL.
+
+    Replicates Pillow's mode-F separable resize (float64 accumulation,
+    float32 between passes; vertical-first only when the width strictly
+    upscales while the height strictly downscales), so Ink goldens are
+    untouched. 2-4x faster than the PIL call on the velocity->dye resize.
+    """
+    f = np.ascontiguousarray(field, dtype=np.float32)
+    ih, iw = f.shape
+    ow, oh = int(w), int(h)
+    if has_numba():
+        if ow > iw and oh < ih:
+            tmp = _dispatch("resize_v", (f, oh), parallel=True)
+            return _dispatch("resize_h", (tmp, ow), parallel=True)
+        tmp = _dispatch("resize_h", (f, ow), parallel=True)
+        return _dispatch("resize_v", (tmp, oh), parallel=True)
+    if ow > iw and oh < ih:
+        return _resize_h_numpy(_resize_v_numpy(f, oh), ow)
+    return _resize_v_numpy(_resize_h_numpy(f, ow), oh)
+
+
 _warmup_started: bool = False
 
 
@@ -637,6 +936,9 @@ def warmup() -> None:
         remap_rgb(src, gy * 0.5, gx * 0.5)
         blend_ink(src, gy, np.full((32, 32, 3), 0.25, dtype=np.float32))
         nearest_palette(src, pal)
+        jacobi_project(gy * 0.25, gx * 0.25,
+                       np.zeros((32, 32), dtype=bool), 2)
+        resize_float_bilinear(np.full((16, 16), 0.5, dtype=np.float32), 32, 32)
     except Exception:  # noqa: BLE001
         pass
     return None
@@ -658,8 +960,9 @@ def start_warmup_thread():
 
 
 __all__ = ["bilinear_sample", "blend_ink", "coeffs_to_arrays", "ed_bw", "ed_color",
-           "ensure_numba_cache_dir", "has_numba", "hue", "nearest_palette",
-           "remap_rgb", "start_warmup_thread", "warmup"]
+           "ensure_numba_cache_dir", "has_numba", "hue", "jacobi_project",
+           "nearest_palette", "remap_rgb", "resize_float_bilinear",
+           "start_warmup_thread", "warmup"]
 
 
 def ensure_numba_cache_dir(data_dir: Path | str | None = None) -> Path:

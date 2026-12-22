@@ -94,6 +94,31 @@ _DIZZY_BW_AMP = 24.0
 _DIZZY_RGB_AMP = 8.0
 
 
+def ed_slowdown_warning(method, size_px, numba_available=None):
+    """User-facing warning when ED will crawl without numba (F1b).
+
+    Measured (F0 baseline): color ED at 960px takes 15-32s on numpy
+    vs 0.07-0.08s with numba (~200-400x). Returns None when numba is
+    present, the method is not error diffusion, or the long side is
+    at/below the 480px preview threshold.
+    """
+    if numba_available is None:
+        numba_available = has_numba()
+    if numba_available:
+        return None
+    if str(method or "").lower() not in ED_METHODS:
+        return None
+    try:
+        size = int(size_px)
+    except (TypeError, ValueError):
+        return None
+    if size <= 480:
+        return None
+    return ("numba is not available: error diffusion at this size will "
+            "be very slow (minutes on the numpy fallback). "
+            "Export continues; you can cancel it.")
+
+
 def _backend(name: str) -> str:
     if name not in BACKENDS:
         return "auto"

@@ -3,12 +3,76 @@
 from __future__ import annotations
 
 
+def _ensure_window(win, idx: int) -> int:
+    """Load the aligned window holding absolute `idx`; return its start.
+
+    No session: the legacy RAM list is the whole clip (start 0).
+    With a disk session, `_clip_frames` holds only this 120f window.
+    """
+    from app.ui import clip_controller as _cc
+
+    sess = _cc._session(win)
+    if sess is None:
+        return 0
+    total = _cc.session_total(win)
+    if total < 1:
+        return 0
+    from app.clip_session import CLIP_WINDOW_FRAMES
+
+    i = max(0, min(total - 1, int(idx)))
+    start = (i // CLIP_WINDOW_FRAMES) * CLIP_WINDOW_FRAMES
+    cur = int(getattr(win, "_clip_window_start", 0) or 0)
+    frames = list(getattr(win, "_clip_frames", []) or [])
+    if start == cur and frames and cur <= i < cur + len(frames):
+        return cur
+    try:
+        from app.clip_session import session_window
+
+        win._clip_frames = list(session_window(sess, start, CLIP_WINDOW_FRAMES))
+        win._clip_window_start = start
+        return start
+    except Exception:  # noqa: BLE001
+        return cur
+
+
+def _src_frame(win, idx: int):
+    """Source frame at absolute `idx` (window-translated), or None."""
+    from app.ui import clip_controller as _cc
+
+    total = _cc.session_total(win)
+    if total < 1:
+        return None
+    i = max(0, min(total - 1, int(idx)))
+    start = _cc._ensure_window(win, i)
+    frames = list(getattr(win, "_clip_frames", []) or [])
+    local = i - start
+    if 0 <= local < len(frames):
+        return frames[local]
+    sess = _cc._session(win)
+    if sess is not None:
+        try:
+            from app.clip_session import session_frame
+
+            return session_frame(sess, i)
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _cache_cap(win) -> int:
+    from app.ui import clip_controller as _cc
+
+    if _cc._session(win) is not None:
+        return 120
+    return len(getattr(win, "_clip_frames", []) or []) + 1
+
+
 def scrub(win, idx: int) -> None:
     from app.ui import clip_controller as _cc
 
     if not _cc.has_clip(win):
         return
-    n = len(win._clip_frames)
+    n = _cc.session_total(win)
     try:
         s = max(0, min(n - 1, int(win.spn_clip_start.value())))
         e = max(0, min(n - 1, int(win.spn_clip_end.value())))
@@ -27,11 +91,10 @@ def show_frame(win, idx: int) -> None:
     """
     from app.ui import clip_controller as _cc
 
-    frames = getattr(win, "_clip_frames", []) or []
-    if not frames:
+    if not _cc.has_clip(win):
         return
-    i = max(0, min(len(frames) - 1, int(idx)))
-    n = len(frames)
+    n = _cc.session_total(win)
+    i = max(0, min(n - 1, int(idx)))
     try:
         if int(win.sld_clip.value()) != i:
             win.sld_clip.blockSignals(True)
@@ -40,9 +103,10 @@ def show_frame(win, idx: int) -> None:
     except Exception:  # noqa: BLE001
         pass
     try:
-        src = frames[i]
-        win.lbl_res_title.setText(
-            f"MOTION · {src.width}×{src.height} · f{i + 1}/{n} (clip)")
+        src = _cc._src_frame(win, i)
+        if src is not None:
+            win.lbl_res_title.setText(
+                f"MOTION · {src.width}×{src.height} · f{i + 1}/{n} (clip)")
         win.lbl_clip_pos.setText(f"{i + 1}/{n}")
     except Exception:  # noqa: BLE001
         pass
@@ -56,9 +120,11 @@ def _paint_clip_frame(win, image, idx: int) -> None:
         from app.ui.preview_canvas import PREVIEW_MAX_SIDE
         from app.ui.qt_image import pil_to_pixmap
 
+        from app.ui import clip_controller as _cc
+
         win.lbl_res.set_wipe_mode(False)
         win.lbl_res.setPixmap(pil_to_pixmap(image, max_side=PREVIEW_MAX_SIDE))
-        n = len(getattr(win, "_clip_frames", []) or [])
+        n = _cc.session_total(win)
         win.lbl_res_title.setText(
             f"MOTION · {image.width}×{image.height} · f{idx + 1}/{max(1, n)} (clip)")
     except Exception:  # noqa: BLE001
@@ -83,10 +149,9 @@ def request_clip_frame(win, idx: int) -> str:
     """
     from app.ui import clip_controller as _cc
 
-    frames = list(getattr(win, "_clip_frames", []) or [])
-    if not frames:
+    if not _cc.has_clip(win):
         return "empty"
-    i = max(0, min(len(frames) - 1, int(idx)))
+    i = max(0, min(_cc.session_total(win) - 1, int(idx)))
     try:
         key = _cc._recipe_key(win)
     except Exception:  # noqa: BLE001
@@ -114,10 +179,10 @@ def _launch_clip_frame(win, idx: int, key) -> str:
     from app.ui.preview_worker import ClipFrameWorker
     from app.ui import thread_safe as _ts
 
-    frames = list(getattr(win, "_clip_frames", []) or [])
-    if not frames:
+    if not _cc.has_clip(win):
         return "empty"
-    i = max(0, min(len(frames) - 1, int(idx)))
+    total = _cc.session_total(win)
+    i = max(0, min(total - 1, int(idx)))
     try:
         preset = win.current_params()
     except Exception:  # noqa: BLE001
@@ -127,12 +192,12 @@ def _launch_clip_frame(win, idx: int, key) -> str:
     except Exception:  # noqa: BLE001
         env = {}
     try:
-        src = frames[i].copy()
+        src = _cc._src_frame(win, i).copy()
     except Exception:  # noqa: BLE001
         return "empty"
     _ts.retire(getattr(win, "_clip_worker", None))
     win._clip_token = int(getattr(win, "_clip_token", 0) or 0) + 1
-    worker = ClipFrameWorker(src, preset, i, len(frames), key,
+    worker = ClipFrameWorker(src, preset, i, total, key,
                              win._clip_token, envelopes=env, parent=win)
     win._clip_worker = worker
     try:
@@ -171,7 +236,7 @@ def _on_clip_frame_done(win, image, idx: int, key, token: int) -> None:
             cache = {}
             win._clip_dither_cache = cache
         cache[int(idx)] = (key, image)
-        if len(cache) > max(8, len(getattr(win, "_clip_frames", []) or []) + 1):
+        if len(cache) > max(8, _cc._cache_cap(win)):
             cache.pop(next(iter(cache)))
     except Exception:  # noqa: BLE001
         pass
@@ -254,7 +319,7 @@ def next_frame(win) -> None:
     if not _cc.has_clip(win):
         _cc.stop(win)
         return
-    n = len(win._clip_frames)
+    n = _cc.session_total(win)
     try:
         s = max(0, min(n - 1, int(win._clip_start)))
         e = max(0, min(n - 1, int(win._clip_end)))
@@ -316,4 +381,5 @@ def _busy(win, on: bool, msg: str = "") -> None:
 __all__ = ["scrub", "show_frame", "_paint_clip_frame", "_worker_running",
            "request_clip_frame", "_launch_clip_frame", "_wanted_index",
            "_on_clip_frame_done", "_on_clip_frame_error", "playpause",
-           "next_frame", "stop", "_busy"]
+           "next_frame", "stop", "_busy", "_ensure_window", "_src_frame",
+           "_cache_cap"]

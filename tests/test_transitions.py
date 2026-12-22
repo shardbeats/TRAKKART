@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 
+import numpy as np
 from PIL import Image
 
 
@@ -60,6 +61,14 @@ def test_pixelsort_identity_and_sorts():
     assert out.size == (32, 32)
     assert _flat_glitch(out) != _flat_glitch(_img_glitch())
     assert _flat_glitch(pixel_sort(_img_glitch(), threshold=128)) == _flat_glitch(out)
+
+
+def test_pixelsort_move_byte_identical():
+    from app.glitch import pixel_sort as legacy
+    from app.mosh import pixel_sort as moved
+    out_moved = moved(_img_glitch(), threshold=200)
+    assert _flat_glitch(out_moved) == _flat_glitch(legacy(_img_glitch(), threshold=200))
+    assert _flat_glitch(moved(_img_glitch(), threshold=200, seed=7)) != _flat_glitch(moved(_img_glitch(), threshold=200))
 
 
 def test_wave_identity_and_moves():
@@ -219,6 +228,37 @@ def test_gif_animates_per_mode_deterministically():
     b = gif_frames(_img_mosh(64, 48), p, frames=3, mode="mix")
     assert len(a) == 3
     assert [_flat_mosh(f) for f in a] == [_flat_mosh(f) for f in b]
+
+
+def test_new_modes_identity_and_determinism():
+    from app.mosh import MOSH_MODES, apply_mosh
+    for mode in ("vsort", "drip", "prism"):
+        assert mode in MOSH_MODES
+        assert apply_mosh(_img_mosh(), mode=mode, amount=0) is not None
+        a = apply_mosh(_img_mosh(), mode=mode, amount=60)
+        assert _flat_mosh(a) == _flat_mosh(apply_mosh(_img_mosh(), mode=mode, amount=60))
+        assert _flat_mosh(a) != _flat_mosh(_img_mosh())
+
+
+def test_vsort_is_columnar():
+    from app.mosh import apply_mosh
+    img = Image.fromarray((np.arange(64 * 48).reshape(48, 64) % 256).astype(np.uint8), mode="L").convert("RGB")
+    assert _flat_mosh(apply_mosh(img, mode="vsort", amount=80)) != _flat_mosh(apply_mosh(img, mode="smear", amount=80))
+
+
+def test_prism_moves_grayscale_blocks():
+    from app.mosh import apply_mosh
+    gray = Image.new("RGB", (64, 48), (120, 120, 120))
+    assert _flat_mosh(apply_mosh(gray, mode="prism", amount=80)) != _flat_mosh(gray)
+
+
+def test_new_modes_small_canvas_safe():
+    from app.mosh import apply_mosh
+    tiny = _img_mosh(32, 32)
+    for mode in ("vsort", "drip", "prism"):
+        assert apply_mosh(tiny, mode=mode, amount=100, size=200).size == (32, 32)
+    big = _img_mosh(540, 960)
+    assert apply_mosh(big, mode="vsort", amount=100).size == (540, 960)
 
 
 # ---- from tests/test_xfade.py: Pins for v2.x #7: cross-dissolve frame interpolation (numpy-only). ----

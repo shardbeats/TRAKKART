@@ -86,7 +86,7 @@ No new shortcuts, dialogs or prefs.
   cmyk + edges, BW + palette, drift set, post-FX tail, no-GL fallback).
 - FR-5: `QT_QPA_PLATFORM=offscreen` full suite green with and without
   `moderngl` installed (fallback covered both ways).
-- FR-6: spike report in `tools/gpu_spike_preview.py` header (fps table
+- FR-6: spike report in `tools/spikes/gpu_spike_preview.py` header (fps table
   vs numpy, GPU model); no gate assert, decision input only.
 - FR-7: export byte-identity holds (exports never touch the GPU path).
 - FR-8: `requirements.txt` diff + exe size note reviewed before merge.

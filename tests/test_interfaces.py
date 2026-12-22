@@ -25,16 +25,16 @@ def _img(path, w=96, h=64):
     return path
 
 
-def test_cli_single_ok_and_skipped(tmp_path, capsys):
+def test_cli_single_ok_and_skipped(tmp_path, capfd):
     from app.cli import run_cli
 
     src = _img(tmp_path / "cover.png")
     out = tmp_path / "o"
     assert run_cli(["--preset", "SLIME_FS", "--in", str(src), "--out", str(out)]) == 0
     assert (out / "cover.png").exists() and (out / "cover_metadata.json").exists()
-    capsys.readouterr()
+    capfd.readouterr()
     assert run_cli(["--preset", "SLIME_FS", "--in", str(src), "--out", str(out)]) == 0
-    assert "skipped" in capsys.readouterr().out
+    assert "skipped" in capfd.readouterr().out
 
 
 def test_cli_folder_and_errors(tmp_path, capsys):
@@ -56,11 +56,11 @@ def test_cli_folder_and_errors(tmp_path, capsys):
     assert run_cli(["--preset", "SLIME_FS", "--in", str(src)]) == 2
 
 
-def test_cli_list_presets(capsys):
+def test_cli_list_presets(capfd):
     from app.cli import run_cli
 
     assert run_cli(["--list-presets"]) == 0
-    assert "SLIME_FS" in capsys.readouterr().out
+    assert "SLIME_FS" in capfd.readouterr().out
 
 
 def test_cli_dispatch_without_qt():

@@ -23,7 +23,7 @@ def _clip_info_for_dialog(win) -> dict | None:
         return None
     try:
         info = dict(getattr(win, "_clip_info", {}) or {})
-        n = len(getattr(win, "_clip_frames", []) or [])
+        n = _cc.session_total(win)
         s = max(0, min(n - 1, int(win._clip_start)))
         e = max(0, min(n - 1, int(win._clip_end)))
         fps = _cc.clip_fps(win)
@@ -109,6 +109,8 @@ def export(win, quick: bool = False) -> None:
         init_gopts = _gif_opts_from_preset(preset)
         if prefs.out_dir and prefs_match:
             init_gopts["mp4_size"] = getattr(prefs, "mp4_size", "1080p")
+            init_gopts["hw_encode"] = bool(getattr(prefs, "hw_encode", False))
+            init_gopts["gpu_export"] = bool(getattr(prefs, "gpu_export", False))
             init_gopts["gif_compress"] = getattr(prefs, "gif_compress", "balanced")
             init_gopts["gif_target_mb"] = getattr(prefs, "gif_target_mb", 10)
             for key in ("mp4", "webp", "apng", "tiff", "social", "sep", "sep_trap", "sp404"):
@@ -183,6 +185,8 @@ def export(win, quick: bool = False) -> None:
                 sep_trap=bool(gopts.get("sep_trap", False)),
                 sp404=bool(gopts.get("sp404", False)),
                 mp4=bool(gopts.get("mp4", False)),
+                hw_encode=bool(gopts.get("hw_encode", False)),
+                gpu_export=bool(gopts.get("gpu_export", False)),
                 gif_frames=int(gopts["frames"]), gif_mode=str(gopts["mode"]),
                 gif_fps=int(gopts["fps"]), gif_size=int(gopts["size"]),
                 gif_pingpong=bool(gopts["pingpong"]),

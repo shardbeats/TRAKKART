@@ -3,12 +3,55 @@
 from __future__ import annotations
 
 
+def _session(win):
+    return getattr(win, "_clip_session", None)
+
+
 def has_clip(win) -> bool:
+    sess = _session(win)
+    if sess is not None:
+        return int(getattr(sess, "total_frames", 0) or 0) > 0
     return bool(getattr(win, "_clip_frames", []))
+
+
+def session_total(win) -> int:
+    """Absolute frame total: disk-session length, else legacy RAM count."""
+    sess = _session(win)
+    if sess is not None:
+        return max(0, int(getattr(sess, "total_frames", 0) or 0))
+    return len(getattr(win, "_clip_frames", []) or [])
+
+
+def trim_range(win) -> tuple[int, int, int]:
+    """Absolute (start, end_inclusive, count) trim; (0, -1, 0) if empty."""
+    total = session_total(win)
+    if total < 1:
+        return (0, -1, 0)
+    try:
+        s = int(getattr(win, "spn_clip_start", None).value())
+    except Exception:  # noqa: BLE001
+        s = int(getattr(win, "_clip_start", 0) or 0)
+    try:
+        e = int(getattr(win, "spn_clip_end", None).value())
+    except Exception:  # noqa: BLE001
+        e = int(getattr(win, "_clip_end", -1) or -1)
+    s = max(0, min(total - 1, s))
+    e = max(0, min(total - 1, e))
+    if s > e:
+        e = s
+    return (s, e, e - s + 1)
 
 
 def clip_fps(win) -> int:
     """Playback/export fps: session clip rate, clamped 2–60."""
+    sess = _session(win)
+    if sess is not None:
+        try:
+            from app.clip import _clamp_fps
+
+            return _clamp_fps(getattr(sess, "fps", 24))
+        except Exception:  # noqa: BLE001
+            return 24
     try:
         from app.clip import _clamp_fps
 
@@ -95,6 +138,19 @@ def set_motion_source(win, which: str) -> None:
 
 
 def trimmed(win) -> list:
+    sess = _session(win)
+    if sess is not None:
+        # Absolute space: materialize the trim from the disk proxy.
+        # (P4 routes session export streaming; this stays correct.)
+        try:
+            from app.clip_session import iter_session_frames
+
+            s, e, count = trim_range(win)
+            if count < 1:
+                return []
+            return list(iter_session_frames(sess, s, e))
+        except Exception:  # noqa: BLE001
+            return []
     frames = list(getattr(win, "_clip_frames", []) or [])
     if not frames:
         return []
@@ -114,4 +170,5 @@ def trimmed(win) -> list:
 
 
 __all__ = ["has_clip", "clip_fps", "_export_fps", "motion_source",
-           "set_motion_source", "trimmed"]
+           "set_motion_source", "trimmed", "_session", "session_total",
+           "trim_range"]

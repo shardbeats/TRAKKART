@@ -34,10 +34,10 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 | Panel | What it does |
 |---|---|
 | IMAGE | open, rotate, flip, invert, visual crop, CANVAS size ("SP-404 128×64" button for the Roland OLED canvas), framing: cover / contain / stretch / blur / mirror (mirror wraps edges outward for print bleed) |
-| DITHER | preset, method (incl. `ostromoukhov` variable-coefficient ED for clean midtones + `dizzy` IGN blue-noise-like threshold; `ign` is raw IGN (diagonal structure, not true blue-noise — that is `bluenoise`)), serpentine (ED scan alternates per row, less streaks), linear light (ED/ordered/hilbert dither in linear light via exact sRGB EOTF, truer midtones; OFF = classic look, byte-identical), rosette + LPI (CMYK print: screen assignment + ruling at export DPI), pixel, motif, ascii (charset, columns 20-300, gamma, color mono/source/palette, ink/bg, invert, dither; pixel_size ignored), riso (multi-ink overprint with misregistered screens; needs ≥2 inks, else BW fallback), warp_lines (horizontal lines bent by local tone; amp 0-2, pitch follows pixel) |
+| DITHER | preset, method (incl. `ostromoukhov` variable-coefficient ED for clean midtones + `dizzy` IGN blue-noise-like threshold; `ign` is raw IGN (diagonal structure, not true blue-noise — that is `bluenoise`)), serpentine (ED scan alternates per row, less streaks), linear light (ED/ordered/hilbert dither in linear light via exact sRGB EOTF, truer midtones; OFF = classic look, byte-identical), rosette + LPI (CMYK print: screen assignment + ruling at export DPI), pixel, motif, ascii (charset, columns 20-300, gamma, color mono/source/palette, ink/bg, invert, dither; pixel_size ignored), riso (multi-ink overprint with misregistered screens; needs ≥2 inks, else BW fallback), warp_lines (horizontal lines bent by local tone; amp 0-2, pitch follows pixel), `none` (no dithering: FX-only passthrough —liquids/pre/grade/stack still apply; palette, depth, pixel and threshold go inert) |
 | COLOR | adjustments, duotone/brand, custom strip, palette library, daltonism preview (View menu), WCAG contrast hints, Lospec offline import |
 | FX | pre/grade/texture/glitch + reorderable effect stack (incl. multi-stop gradient map) |
-| DATAMOSH | 10 mosh flavors (incl. codec-style bleed/hold/tear) + amount + size + seed |
+| DATAMOSH | 13 mosh flavors (incl. codec-style bleed/hold/tear + vsort/drip/prism) + amount + size + seed |
 | MORPH | particle chain (Add/Remove/Up/Down) + per-leg Repeat ×1-8 + "Loop (last → first)" for a seamless loop. Dissolve controls: Field, Stagger, Ease, Dots, Travel, Path, Match (smooth/hilbert/radial/morton), Dots shape (square/round), Tint (fades as dots disperse), Trail, Amount, Speed, Wind, Seed, Hold, Shade |
 | LIQUID | pre-dither liquid deformation (0 = off each, goo -> caustic -> warp: warp deforms last so its geometry stays on top): Warp (domain-warp px + Scale 0.5-8× + Seed + Rise 0-1 calm two-speed lava (slow rising flow + twisting detail, tileable anti-tearing, 8% edge fade; Rise=0 intact) + Drift/Twist 0-1 (rise force / tangle, tamed per image) + Full-random opt-in (fresh detail per frame, stable slow flow; still = peak, loop joints rest at 0) + Goo (metaball lift 0-1 + Blobs 1-24 + Merge threshold + Seed + Full-random opt-in) + Caustic (water filaments 0-1 + Scale + Seed + Full-random opt-in; multiplicative so blacks stay black) + Method Water (legacy chain; Water+Oil/Motor recipes parked 2026-11-30, no selector — see parked note) + Motion timeline (Flow Sine/Linear/Ping-pong, Speed 1-4× integer = burst count, Hold 0-3s MORPH-style: 0 = OFF (continuous liquid, no joints); >0 clean-image pauses at each joint to appreciate the original; still = peak, loop-perfect) |
 | MOTION | one line, one source: Animate still (procedural) XOR Clip footage (imported, dithered) + Details (FPS/Length/proxy/modulation matrix) + ⚠ Rebuild when the preview is stale + photosensitivity note under Mode when phase/hue/both/mix run at ≥30fps (informs only, never limits) + Length 0.5–60s (GIF list ≤900f, MP4 streams; FPS never lowered) |
@@ -47,9 +47,33 @@ product); an **animation** (GIF/MP4) is a loop built from stills. The
 huge canvases use Still. "SP-404 OLED preview" shows the still as the
 128×64 1-bit device image (display-only; DITHER threshold tunes it).
 
+### Liquid ink recipes (no code changes)
+
+Each splat inherits the photo's color at its origin — ink never
+introduces outside colors, it only darkens and blends your own.
+`Ink` = global opacity (0 switches everything off, drag included),
+`Density` = alpha curve (veils ↔ masses), `Deform` = how much the flow
+drags the photo (0 = pigment only). All with the LIQUID panel sliders:
+
+- **Clear fluid (mixing only):** `Ink` 0.05–0.15 + low `Density` +
+  `Deform` 0.7–1.0. Barely visible pigment, but the swirl blends the
+  image's own pixels together. Great over portraits.
+- **Readable photo ink (the default look):** `Ink` 0.3–0.6 +
+  `Density` 0.5 + `Deform` 0.5. Blotches in your own palette that stay
+  legible.
+- **Heavy ink / dense masses:** `Ink` 0.7–1.0 + `Density` 0.7–1.0 +
+  `Splats` 12–24. For dark backgrounds and aggressive covers.
+- **Glass veil:** `Ink` 0.1–0.25 + `Density` 0–0.2 + high `Detail` +
+  large `Scale`. A fine haze that unifies the image.
+- **Filaments / fine swirl:** `Swirl` 1.5–2.5 + high `Vorticity` +
+  moderate `Flow` + wide `Spread`. Long tendrils that survive the flow.
+- **Vary with `Seed`:** same setup, another Seed = another
+  composition. If things get muddy, lower `Density` before `Ink` — it
+  keeps the motion with less stain.
+
 ## Datamosh, segments and export hygiene (v1.7)
 
-- **Datamosh:** 10 flavors share one control row. Seven are classic pixel
+- **Datamosh:** 13 flavors share one control row. Seven are classic pixel
   damage (`blocks`, `smear`, `ghost`, `rows`, `chroma`, `crush`,
   `speckle`); three are codec-flavored: `bleed` (directional echo),
   `hold` (frozen P-frame bands) and `tear` (macroblock band rolls).
@@ -57,6 +81,16 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   same result, so exports replay); Size scales the feature. They animate
   in video modes and stack in FX STACK like the classic ones, and old presets
   keep rendering identically.
+  Three new modes (Pixel Sort now lives on the DATAMOSH page, same
+  controls and preset keys, byte-identical render):
+  `vsort` (vertical pixel-sort: sorts columns instead of rows, long
+  vertical streaks), `drip` (coherent vertical drag, columns drip
+  downward) and `prism` (few big displaced blocks with R/B split in
+  opposite directions + saturation gain).
+  **Reference look:** TWO sequential renders — pass 1 with `vsort`,
+  pass 2 with `prism` over the result (never `vsort` → `prism` in one
+  pass: a single mosh mode per render). Single-pass alternative:
+  `pixelsort` (FX-stack slot) + one mosh mode such as `prism`.
 - **Repeat per leg (MORPH):** each playlist row has a Repeat ×1-8 spin.
   Replaying a leg does not re-pick images; Length and the loop readout
   count repeats. Repeat is session-only (like Crop X/Y/Zoom): saving a
@@ -65,8 +99,19 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   the preview was generated, the MOTION bar shows a ⚠ badge. Click
   Rebuild to refresh it. Exports always re-render fresh, so a stale
   preview can never produce a stale MP4.
-- **Encoder:** MP4 always uses software H.264 (`libx264`, bundled).
-  No hardware options, no probing: one encoder that works everywhere.
+- **Encoder:** MP4 uses bundled software H.264 (`libx264`) by default
+  (deterministic bytes). Opt-in: the "Hardware MP4 encode" checkbox in
+  the export dialog (MOTION): when the bundled ffmpeg has a usable HW
+  encoder (NVENC/QSV/AMF, probed with a real frame at export time) it is
+  used; otherwise it falls back to `libx264` and the result note says
+  so. Unchecked, output is identical to before.
+- **GPU export (opt-in, G8):** the "GPU export (still/animation)"
+  checkbox in the export dialog, next to HW encode. When on, the still
+  and plain animation frames render through the GPU chain at document
+  size when the recipe is supported; any failure falls back to CPU per
+  still/frame and the result note says so (pixels may differ slightly
+  from the CPU render; dissolve/morph stay on CPU). Unchecked, bytes
+  are identical to before.
 - **Modulation matrix (preset, v2.21.0):** MOTION → Details →
   Modulation matrix: 6 sources (2 LFOs sine/triangle/saw/square with
   loops 1-8, phase and bipolar; 2 point envelopes loop/one-shot;
@@ -132,15 +177,24 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
 ## Clip import (v2.0)
 
 - **Input:** MOTION → Open clip (MP4-family: `.mp4/.mov/.mkv/.avi/.m4v/.webm`
-  plus GIF/WebP animation, ≤120 frames, 720p proxy, session-only —
-  never saved into presets, batch stays stills-only). Dropping a
+  plus GIF/WebP animation). Video opens as a disk-proxy session
+  (720p proxy cached on disk, preview only): RAM holds a 120f window
+  around the playhead, so scrub and trim address the whole source
+  beyond 120 frames; GIF/WebP keep a virtual in-memory session (no
+  transcode). Session-only — never saved into presets, batch stays
+  stills-only. Dropping a
   footage file onto the window opens it as a clip (still WebP still
   opens as an image). Without the video backend the dialog explains
-  the install instead of failing. **Start at (s)** sets the in-point:
-  MP4-family seeks with a fast input `-ss`, GIF/WebP skip frames; past
-  the end fails with a clean message. The info line shows `from Xs`
-  plus the source length.
-- **Watch:** Trim spins pick the inclusive `[start, end]` range; ▶ Play
+  the install instead of failing. **Start at (s)** is legacy-only
+  (disabled while a disk session is active — a session always starts
+  at 0 and you trim in place): MP4-family seeks with a fast input
+  `-ss`, GIF/WebP skip frames; past the end fails with a clean
+  message. If proxy generation fails, import falls back to the legacy
+  in-RAM path (≤120f, 720p proxy) with the usual `capped at 120f` note.
+- **Watch:** Trim spins pick the inclusive `[start, end]` range in
+  absolute source frames (timecode labels show `frame · seconds` at
+  the clip fps, and **In ← / Out ←** set a point at the playhead);
+  ▶ Play
   loops it dithered through the live preset (seed = base + frame index,
   so grain/dust flicker per frame — that is the look), or drag the
   slider to scrub frame by frame. Preview renders in a worker thread:
@@ -168,9 +222,12 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   export); still outputs stay off in that case. The plan shows the
   track against the clip (`silence after the track ends`, `cut at the
   clip end`, `silent MP4` when the file is missing). No audio trimming/
-  fades in-app.
-- **Full length MP4 (streaming):** the 120f import is only the preview
-  window — tick **Full length MP4** and the export renders the whole
+  fades in-app. Trim ceilings: GIF/ZIP trims over 900f are refused
+  before rendering; MP4 trims cap at 3600f with a note. Session export
+  streams from the disk proxy (Source tier re-decodes the original
+  file, byte-identical to the previous trim-source path).
+- **Full length MP4 (streaming):** the 120f RAM window is only the
+  preview slice of the session — tick **Full length MP4** and the export renders the whole
   clip from Start at (s) to the source end (capped at 3600f / 60s),
   decoded in 120f windows so RAM stays flat. Same pixels as a full-RAM
   render (global seeds + matrix; legacy session envelopes still apply
@@ -195,7 +252,10 @@ huge canvases use Still. "SP-404 OLED preview" shows the still as the
   pixels, same ratio; the cache keys the recipe so no stale frame
   survives). A vertical phone clip into a 1:1 canvas crops sides, like
   any still would.
-- **Hygiene:** a long source shows "capped at 120f"; File → New
+- **Hygiene:** with a disk session the info line shows the full
+  source length and trim (no 120f cap); only the legacy fallback
+  shows "capped at 120f". Proxy files stay cached between sessions
+  (oldest pruned over the size cap); File → New
   project (or Close) drops the session clip and its preview cache.
   Exports never overwrite: a second export lands as `base_2`.
   Quick export repeats still bundles only (clip is dialog-only,

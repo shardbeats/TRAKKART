@@ -142,7 +142,7 @@ def build_mosh_section(win, g: QVBoxLayout) -> None:
     win.cmb_mosh_mode = QComboBox()
     tight(win.cmb_mosh_mode, 10)
     win.cmb_mosh_mode.addItems(list(MOSH_MODES))
-    win.cmb_mosh_mode.setToolTip("Datamosh flavor: blocks/smear/ghost/rows/chroma/crush/speckle/bleed/hold/tear")
+    win.cmb_mosh_mode.setToolTip("Datamosh flavor: blocks/smear/ghost/rows/chroma/crush/speckle/bleed/hold/tear/vsort/drip/prism")
     win.cmb_mosh_mode.currentTextChanged.connect(lambda _: win._schedule_refresh())
     mode_row.addWidget(win.cmb_mosh_mode, 1)
     g.addLayout(mode_row)
@@ -153,6 +153,12 @@ def build_mosh_section(win, g: QVBoxLayout) -> None:
              "Seed variation 0-999999: re-rolls the damage",
              "Re-roll the damage pattern",
              lambda: roll_seed(win, "spn_mosh_seed", "Datamosh"))
+    hlab(g, "Pixel Sort:")
+    win.sld_pixelsort, _ = labeled_slider(win, g, "Sort:", 0, 255, 0, "Pixel sort threshold 0=off")
+    seed_row(g, win, "spn_pixelsort_seed", "btn_pixelsort_dice", "Sort seed:", 0x9150,
+             "Pixel-sort pattern 0-999999 (same seed = same streaks)",
+             "Re-roll the pixel-sort pattern",
+             lambda: roll_seed(win, "spn_pixelsort_seed", "Sort"))
 
 
 def build_drift_section(win, g: QVBoxLayout) -> None:
