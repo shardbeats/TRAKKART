@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: |
             requirements.lock.txt
             requirements-dev.txt
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .numba_cache
           key: numba-${{ runner.os }}-${{ hashFiles('requirements.lock.txt') }}
@@ -185,7 +185,7 @@ jobs:
           cache-dependency-path: |
             requirements.lock.txt
             requirements-dev.txt
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .numba_cache
           key: numba-${{ runner.os }}-${{ hashFiles('requirements.lock.txt') }}
