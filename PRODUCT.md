@@ -40,7 +40,7 @@ running offline on the user's machine.
 ## Operating Context
 
 - 64-bit Windows 10/11, no internet, no Python install, no accounts.
-- Core workflow: open image → pick one of 38 dithering methods →
+- Core workflow: open image → pick one of 42 methods (41 engines + `none`) →
   shape palette (SOURCE/depth/dice/locks) → optional MOTION →
   export the bundle from one dialog (or repeat it with Quick export).
 - Release rituals are first-class: social pack (YT + 9:16 + 1:1),
@@ -52,7 +52,8 @@ running offline on the user's machine.
 
 ## Capabilities and Constraints
 
-- 38 deterministic dithering engines (ED/ordered/Bayer/rosette/
+- 41 deterministic dithering engines plus the `none` passthrough
+  (ED/ordered/Bayer/rosette/
   ascii/motif/CRT/dissolve/morph/liquids…); same seed = same pixels.
 - Outputs: stills (JPG/PNG/WebP), 1080p thumb, SVG (+black vector),
   GIF/WebP/APNG/MP4 (software H.264, bundled), print TIFF,

@@ -41,10 +41,11 @@ def _img_engines3(size=64):
     return im
 
 
-def test_method_count_41():
+def test_method_count_42():
     from app.dither import METHODS
 
-    assert len(METHODS) == 41
+    # 41 engines + "none" passthrough (N1); keep in sync with test_dither.py.
+    assert len(METHODS) == 42
     for m in ("bayer32", "lines", "columns", "diag", "grid",
               "white_noise", "blocks", "scan_bayer", "wave_map", "motif",
               "cmyk", "ascii", "edges", "stencil", "riso", "warp_lines",
