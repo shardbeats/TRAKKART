@@ -17,6 +17,7 @@ def test_render_cases_cover_required_families():
         assert name in cases, name
 
 
+
 def test_synthetic_image_is_deterministic_and_fast_to_build():
     a = bench_tool.synthetic_image(32)
     b = bench_tool.synthetic_image(32)
@@ -38,3 +39,18 @@ def test_bench_kernel_alias_still_available():
     pal = bench_tool.get_palette("SLIME")
     secs = bench_tool.bench_kernel(48, "floyd", pal, "numpy")
     assert secs >= 0
+
+
+def test_interaction_cases_cover_required_scenarios():
+    cases = bench_tool.interaction_cases()
+    for name in ("still_bw", "heavy_ink_fx", "motion_dissolve", "motion_mix"):
+        assert name in cases, name
+
+
+def test_interaction_helpers_return_finite_numbers():
+    cases = bench_tool.interaction_cases()
+    img = bench_tool.synthetic_image(96)
+    r = bench_tool.time_preview(img, cases["still_bw"], side=64)
+    assert r["preview_s"] >= 0
+    m = bench_tool.time_motion(img, cases["motion_mix"], frames=2, mode="both", side=64)
+    assert m["motion_s"] >= 0 and m["frames"] == 2

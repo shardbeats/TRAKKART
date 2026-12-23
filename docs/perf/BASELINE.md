@@ -249,3 +249,51 @@ PySide6-Essentials install; pre-existing, unrelated to F0). Repaired
 2026-12-17 with a forced reinstall of PySide6-Essentials/Addons 6.12.1
 aligned to the lock; Qt loads again. The repo `.venv` has version drift
 vs the lock and is not the reference environment.
+
+## Interaction baseline (2026-12-22)
+
+Measured on Windows 11, Ryzen 16 threads, RTX 3060, `C:\venvs\dev`
+(Python 3.14.8, numba 0.68.1, numpy 2.4.6, Pillow 13.0.0). Source:
+`ComfyUI_01214.png` 1024² and an upscaled 3000² copy; preview caches
+cleared, numba precompiled. Indicative single-shot values, not gates.
+Refresh with `python tools/bench/bench.py --interaction --json out.json`.
+
+### Still preview and heavy render (source 3000²)
+
+Heavy variant = `pre_ink=0.10 + grain=20 + vignette=35`.
+
+| Case | Time |
+|---|---:|
+| Plain preview 640px | 0.046 s |
+| Heavy preview 480px | 0.447 s |
+| Heavy preview 640px | 0.640 s |
+| Heavy preview 1080px | 0.796 s |
+| Heavy preview 1600px | 1.031 s |
+| Full still 3000², heavy | 2.103 s |
+
+Profile of the heavy 3000² still (2.404 s): Liquid Ink 1.349 s
+(`_bake` 0.618 s, 60 `_step` 0.553 s, PIL/RGB resizes ~0.61 s); FX stack
+0.919 s (`apply_vignette` 0.599 s, `apply_grain` 0.290 s).
+At 640px: plain 0.047 s, FX-only 0.062 s, Ink-only 0.316 s, both 0.353 s.
+
+### Motion (source 3000² unless noted)
+
+| Case | Time |
+|---|---:|
+| `SPOTIFY_916` preset dissolve 64 trans (154 frames) @360px | 0.087–0.111 s |
+| `SPOTIFY_916` dissolve @1024–1200px | 0.26–0.34 s |
+| `SPOTIFY_916` forced mix/both 64f heavy @360px | 8.0–12.1 s |
+| `SPOTIFY_916` forced mix/both 64f heavy @1024px | 30.8–38.4 s |
+| `SPOTIFY_916` forced mix 150f heavy @360px | 24.8–29.0 s |
+| `DISTRO_3000` both 6f heavy @1080px | 3.48 s |
+| `DISTRO_3000` both 6f heavy @3000px Full doc | 12.11 s |
+| `DISTRO_3000` both 6f no effects @3000px | 2.40 s |
+| `DISTRO_3000` both 40f heavy @360/720/1080/1200px | 7.37 / 19.47 / 26.04 / 27.62 s |
+| Draft candidate 4f @320px + Ink caps, heavy | 0.404 s (`DISTRO_3000`), 0.182 s (`SPOTIFY_916` mix) |
+
+### Video
+
+154 frames @360px: GIF 0.099 s; MP4 libx264 0.281 s; MP4 with HW probe
+0.665 s. Filmstrip 10 thumbs on a 15.5 s proxy: 1.745 s with
+`session_frames_at` (10 FFmpeg processes) vs 0.173 s reading one 10-frame
+window in a single FFmpeg (~10x).
