@@ -297,3 +297,21 @@ At 640px: plain 0.047 s, FX-only 0.062 s, Ink-only 0.316 s, both 0.353 s.
 0.665 s. Filmstrip 10 thumbs on a 15.5 s proxy: 1.745 s with
 `session_frames_at` (10 FFmpeg processes) vs 0.173 s reading one 10-frame
 window in a single FFmpeg (~10x).
+
+### Parallel frame render evaluation (2026-12-22)
+
+Spike on 12 heavy frames (bayer8 BW + `pre_ink=0.10` + `grain=20` +
+`vignette=35`, 640² source, source `ComfyUI_01214.png`, reference
+machine/environment):
+
+| Mode | Samples (s) | Median (s) |
+|---|---:|---:|
+| Serial `render_spec` | 1.794, 1.225 | 1.510 |
+| `ThreadPoolExecutor(max_workers=4)` | 0.531, 0.541 | 0.536 |
+
+Per-frame `tobytes()` parity: **True** (all 12 frames byte-identical).
+Speedup: **2.81x** (meets the ≥20% GO gate). **Verdict: GO** for a bounded
+parallel frame-render follow-up (ordered results, bounded in-flight queue);
+not wired into product code in this plan. Memory was not pinned beyond
+observing both modes on this 12-frame set; the follow-up must keep the
+existing O(window) caps.
