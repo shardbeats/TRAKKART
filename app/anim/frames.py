@@ -202,6 +202,7 @@ def gif_frames(
     fps: int | None = None,
     envelopes=None,
     gpu_export: bool = False,
+    cancel=None,
 ) -> list[Image.Image]:
     """Build frames from the still image using pipeline render() + post anim.
 
@@ -220,7 +221,11 @@ def gif_frames(
     `gpu_export` (G8 opt-in, default off) renders plain-mode frames via
     the GPU full chain where supported, CPU per frame otherwise;
     dissolve/morph stay on CPU either way.
+    `cancel` is an optional callable checked between frames; a truthy
+    result aborts the render and returns the partial list (preview only).
     """
+    if cancel is not None and cancel():
+        return []
     if mode not in GIF_MODES:
         mode = "both"
     if mode == "dissolve":
@@ -257,7 +262,7 @@ def gif_frames(
     _check_gif_budget(n, small.width, small.height)
     out = list(iter_plain_frames(
         img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
-        _small=small, gpu_export=bool(gpu_export)))
+        _small=small, gpu_export=bool(gpu_export), cancel=cancel))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -395,7 +400,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
                       envelopes=None, hold_cap: int | None = None,
                       _small: Image.Image | None = None,
-                      gpu_export: bool = False):
+                      gpu_export: bool = False, cancel=None):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -734,6 +739,8 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                 per[ij] = base
     else:
         base, rem = 0, 0
+    if cancel is not None and cancel():
+        return
     first = _one(0)
     if hold_total > 0:
         for _ in range(base + rem):
@@ -743,6 +750,8 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
             yield first
     yield first
     for i in range(1, n):
+        if cancel is not None and cancel():
+            return
         frame = _one(i)
         if i in per:
             for _ in range(per[i]):

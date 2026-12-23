@@ -11,6 +11,12 @@ from __future__ import annotations
 
 def _reset_common(win) -> None:
     try:
+        from app.ui import video_controller as _vc
+
+        _vc.cancel(win)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         win.crop_fx = 50.0
         win.crop_fy = 50.0
         win.crop_zoom = 1.0

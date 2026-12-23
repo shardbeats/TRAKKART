@@ -458,6 +458,8 @@ def test_draft_paints_first_then_refine(window, monkeypatch):
     from app.ui import video_controller as vc
     from app.ui.preview_worker import VideoWorker as RealWorker
 
+    window._video_on = True
+    window._video_is_draft = False
     window.cmb_video_proxy.setCurrentText("HD 1080p")
     window.cmb_video_frames.setCurrentText("8")
     s = vc.spec(window)
@@ -504,7 +506,10 @@ def test_draft_paints_first_then_refine(window, monkeypatch):
     vc.on_done(window, got["frames"], got["token"])
     assert window._video_is_draft is True  # tras pintar el draft
     assert "draft" in window.lbl_res_title.text()
-    # El refine se lanza detrás con token nuevo y spec completa al proxy.
+    # El refine espera al timer de reposo (no se lanza en el acto).
+    assert len(created) == 1
+    assert window._video_refine_timer.isActive()
+    vc.on_refine_timeout(window)
     assert len(created) == 2
     (r_args, r_kw) = created[1]
     assert int(r_kw.get("draft_frames", 0)) == 0

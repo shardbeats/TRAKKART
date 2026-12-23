@@ -21,6 +21,28 @@ PROXY_SIDES = {"Draft 360p": 360, "Draft 720p": 720, "HD 1080p": 1080}
 # Export ALWAYS renders the full document, whatever the preview uses.
 DRAFT_FRAMES = 4
 DRAFT_SIDE = 320
+REFINE_IDLE_MS = 500
+
+
+def _request_cancel_worker(worker) -> None:
+    if worker is None:
+        return
+    try:
+        fn = getattr(worker, "request_cancel", None) or getattr(
+            worker, "requestInterruption", None)
+        if callable(fn):
+            fn()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _stop_refine_timer(win) -> None:
+    try:
+        timer = getattr(win, "_video_refine_timer", None)
+        if timer is not None:
+            timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _needs_draft(s) -> bool:
@@ -175,6 +197,7 @@ def toggle(win) -> None:
             pass
     else:
         win._video_timer.stop()
+        cancel(win)
     try:
         win.chk_video_pingpong.setEnabled(win._video_on)
     except Exception:  # noqa: BLE001
@@ -414,24 +437,65 @@ def scrub(win, v: int) -> None:
     show_frame(win)
 
 
-def start_async(win) -> None:
+def schedule_refine(win) -> None:
+    """Arm the idle full-preview refine after a draft painted."""
+    if not bool(getattr(win, "_video_on", False)):
+        return
+    if getattr(win, "src", None) is None:
+        return
+    timer = getattr(win, "_video_refine_timer", None)
+    if timer is None:
+        return
+    try:
+        timer.start(REFINE_IDLE_MS)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def on_refine_timeout(win) -> None:
+    """Idle timeout: render the full requested proxy spec (no draft tier)."""
+    from app.ui.thread_safe import is_running
+
+    if not bool(getattr(win, "_video_on", False)):
+        return
+    if getattr(win, "src", None) is None:
+        return
+    if is_running(getattr(win, "_video_worker", None)):
+        return
+    if bool(getattr(win, "_video_pending", False)):
+        return
+    start_async(win, refine=True)
+
+
+def start_async(win, *, refine: bool = False) -> None:
     from app.ui.preview_worker import VideoWorker
 
     if win.src is None:
         return
     if win._video_worker is not None and win._video_worker.isRunning():
-        return  # one in flight is enough; debounce will retry
+        # Cancel the stale render immediately and remember the latest edit;
+        # when the worker finishes, on_worker_finished drains this pending.
+        _request_cancel_worker(win._video_worker)
+        win._video_pending = True
+        win._video_token += 1
+        try:
+            win._video_fingerprint_req = preview_fingerprint(win)
+        except Exception:  # noqa: BLE001
+            win._video_fingerprint_req = ""
+        return
     s = spec(win)
+    win._video_pending = False
     win._video_token += 1
     win._video_timer.stop()
+    _stop_refine_timer(win)
     try:
         win._video_fingerprint_req = preview_fingerprint(win)
     except Exception:  # noqa: BLE001
         win._video_fingerprint_req = ""
-    if _needs_draft(s) and not bool(getattr(win, "_video_is_draft", False)):
-        draft = DRAFT_FRAMES  # stage 1: full spec, worker renders 6f @360px
+    if _needs_draft(s) and not refine:
+        draft = DRAFT_FRAMES
         win._status(f"Rendering video draft {DRAFT_FRAMES}f @{DRAFT_SIDE}px…")
-    else:  # single render: spec is already the draft (<=6f or proxy 360)
+    else:
         draft = 0
         win._status(f"Rendering video {s['frames']}f {s['mode']} @{s['size']}px…")
     win._video_worker = VideoWorker(
@@ -444,7 +508,56 @@ def start_async(win) -> None:
     )
     win._video_worker.finished_ok.connect(win._on_video_done)
     win._video_worker.finished_err.connect(win._on_video_error)
+    try:
+        win._video_worker.finished.connect(
+            lambda _w=win._video_worker: on_worker_finished(win, _w))
+    except Exception:  # noqa: BLE001
+        pass
     win._video_worker.start()
+
+
+def on_worker_finished(win, worker=None) -> None:
+    """Release a finished worker and drain the latest pending request."""
+    from app.ui.thread_safe import drop
+
+    if worker is None:
+        worker = getattr(win, "_video_worker", None)
+    if worker is None:
+        return
+    was_current = getattr(win, "_video_worker", None) is worker
+    if was_current:
+        win._video_worker = None
+    # QThread.finished fires while isRunning() may still be true; drop()
+    # (idempotent deleteLater + orphan removal) is the safe release here.
+    drop(worker)
+    if was_current and bool(getattr(win, "_video_pending", False)):
+        win._video_pending = False
+        if bool(getattr(win, "_video_on", False)) and getattr(win, "src", None) is not None:
+            start_async(win)
+
+
+def cancel(win) -> None:
+    """Drop an in-flight Motion render and any pending request.
+
+    Bumps the token (late results are discarded), asks the worker to stop
+    cooperatively and retires it safely (never destroys a live QThread).
+    A live worker stays referenced until its finished signal cleans it.
+    """
+    from app.ui.thread_safe import is_running, retire
+
+    try:
+        win._video_token = int(getattr(win, "_video_token", 0) or 0) + 1
+        win._video_pending = False
+        win._video_is_draft = False
+        _stop_refine_timer(win)
+        w = getattr(win, "_video_worker", None)
+        if w is not None:
+            _request_cancel_worker(w)
+            if not is_running(w):
+                win._video_worker = None
+                retire(w)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def on_done(win, frames: list, token: int) -> None:
@@ -474,15 +587,16 @@ def on_done(win, frames: list, token: int) -> None:
         is_draft = int(getattr(w, "draft_frames", 0) or 0) > 0
     except Exception:  # noqa: BLE001
         is_draft = False
-    if is_draft:  # stage 1 painted: badge on, refine behind with a new token
+    if is_draft:  # stage 1 painted: badge on, refine only after idle settle
         win._video_is_draft = bool(win._video_frames)
         show_frame(win)
         if win._video_playing and len(win._video_frames) > 1:
             win._video_timer.start()
-        win._status(f"Video draft: {len(win._video_frames)}f @{DRAFT_SIDE}px — refining…")
-        start_async(win)
+        win._status(f"Video draft: {len(win._video_frames)}f @{DRAFT_SIDE}px — refining on idle…")
+        schedule_refine(win)
         return
     win._video_is_draft = False
+    _stop_refine_timer(win)
     show_frame(win)
     if win._video_playing and len(win._video_frames) > 1:
         win._video_timer.start()
@@ -498,6 +612,8 @@ def on_error(win, msg: str, token: int) -> None:
     w = win._video_worker
     win._video_worker = None
     retire(w)  # never drop a live QThread (hard crash)
+    win._video_is_draft = False
+    _stop_refine_timer(win)
     win._status(f"Video error: {msg}")
 
 

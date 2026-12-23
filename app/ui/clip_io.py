@@ -22,7 +22,9 @@ def open_path(win, path) -> bool:
 
     from app.clip import VideoBackendMissing, import_clip
     from app.ui import clip_controller as _cc
+    from app.ui import video_controller as _vc
 
+    _vc.cancel(win)
     try:
         start_s = max(0.0, float(win.spn_clip_start_s.value()))
     except Exception:  # noqa: BLE001
@@ -111,7 +113,9 @@ def open_path(win, path) -> bool:
 
 def close_clip(win) -> None:
     from app.ui import clip_controller as _cc
+    from app.ui import video_controller as _vc
 
+    _vc.cancel(win)
     _cc.stop(win)
     _cc.clear_strip(win)
     win._clip_session = None  # proxy files stay cached on disk

@@ -84,6 +84,12 @@ def watch_start(win, src, dst, preset_name: str) -> bool:
     except Exception as e:  # noqa: BLE001
         win._status(f"Watch: bad preset {preset_name}: {e}")
         return False
+    try:
+        from app.ui import video_controller as _vc
+
+        _vc.cancel(win)
+    except Exception:  # noqa: BLE001
+        pass
     watch_stop(win, quiet=True)
     from PySide6.QtCore import QFileSystemWatcher, QTimer
 

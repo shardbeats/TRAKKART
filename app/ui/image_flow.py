@@ -296,6 +296,12 @@ def load_pil(win, img) -> None:
         return
     # Pasted/dropped/downloaded pixels get their own base (load_path
     # overwrites with the file stem right after for real files).
+    try:
+        from app.ui import video_controller as _vc
+
+        _vc.cancel(win)
+    except Exception:  # noqa: BLE001
+        pass
     win.src_name = datetime.now().strftime("pasted_%Y%m%d_%H%M%S")
     win.history.clear()
     win.history.push(img)
@@ -344,6 +350,12 @@ def open_crop_editor(win) -> None:
         win._status("Crop unchanged")
         return
     if dlg.turns:
+        try:
+            from app.ui import video_controller as _vc
+
+            _vc.cancel(win)
+        except Exception:  # noqa: BLE001
+            pass
         win.history.push(win.src)
         win.src = dlg.image
     from app.canvas import ratio_label

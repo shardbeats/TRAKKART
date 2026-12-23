@@ -90,6 +90,12 @@ def run_batch(win, src, dst, jobs: int | None = None, preset=None,
 
     BatchWorker = _worker_cls()
 
+    try:
+        from app.ui import video_controller as _vc
+
+        _vc.cancel(win)
+    except Exception:  # noqa: BLE001
+        pass
     if win._batch_worker is not None and win._batch_worker.isRunning():
         return
     try:

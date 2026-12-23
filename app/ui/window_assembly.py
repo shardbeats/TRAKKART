@@ -480,6 +480,10 @@ def close_event(win, event) -> None:
     except Exception:  # noqa: BLE001
         pass
     try:
+        win._video_refine_timer.stop()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         win._clip_timer.stop()
     except Exception:  # noqa: BLE001
         pass
@@ -508,6 +512,7 @@ def close_event(win, event) -> None:
         _ts = None
     win._preview_pending = False
     win._preview_is_proxy = False
+    win._video_pending = False
     win._refine_worker = None
     for worker in workers:
         if worker is None:

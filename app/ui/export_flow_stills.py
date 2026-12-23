@@ -72,9 +72,11 @@ def _run_export_sync(win, *, base: str, out_dir, selection, gif_opts: dict,
 
     from app.services.export_service import export_full
     from app.ui import export_flow as _ef
+    from app.ui import video_controller as _vc
     from app.ui.export_flow_done import skipped_note
     from app.video_io import VideoBackendMissing
 
+    _vc.cancel(win)
     preset = win.current_params()
     if bool(getattr(selection, "black_vector", False)):
         preset = replace(preset, vector_black=True)
@@ -198,8 +200,10 @@ def run_export(win, *, base: str, out_dir, selection, gif_opts: dict,
     from PySide6.QtWidgets import QMessageBox
 
     from app.ui import export_flow as _ef
+    from app.ui import video_controller as _vc
     from app.video_io import VideoBackendMissing
 
+    _vc.cancel(win)
     if bool(_sync) or bool(getattr(win, "_export_sync", False)):
         _run_export_sync(win, base=base, out_dir=out_dir, selection=selection,
                          gif_opts=gif_opts, overwrite=overwrite,

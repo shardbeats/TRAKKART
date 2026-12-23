@@ -67,6 +67,7 @@ class WindowState:
     _video_idx: int = 0
     _video_playing: bool = True
     _video_token: int = 0
+    _video_pending: bool = False
     _video_fingerprint: str = ""
     _video_fingerprint_req: str = ""
     _video_is_draft: bool = False

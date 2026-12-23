@@ -138,6 +138,7 @@ class MainWindow(QMainWindow):
         self._video_playing: bool = self._state._video_playing
         self._video_worker = None
         self._video_token: int = self._state._video_token
+        self._video_pending: bool = self._state._video_pending
         self._video_fingerprint: str = self._state._video_fingerprint
         self._video_fingerprint_req: str = self._state._video_fingerprint_req
         self._video_is_draft: bool = self._state._video_is_draft
@@ -201,6 +202,12 @@ class MainWindow(QMainWindow):
         self._video_timer = QTimer(self)
         self._video_timer.timeout.connect(self._next_video_frame)
         self._video_timer.setInterval(125)  # 8fps default
+        from app.ui.video_controller import REFINE_IDLE_MS as _VIDEO_REFINE_IDLE_MS
+
+        self._video_refine_timer = QTimer(self)
+        self._video_refine_timer.setSingleShot(True)
+        self._video_refine_timer.setInterval(_VIDEO_REFINE_IDLE_MS)
+        self._video_refine_timer.timeout.connect(self._on_video_refine_timeout)
         self._clip_timer = QTimer(self)
         self._clip_timer.timeout.connect(self._next_clip_frame)
         self._clip_timer.setInterval(125)  # retimed to the clip fps on play
@@ -552,6 +559,11 @@ class MainWindow(QMainWindow):
         from app.ui import window_video as _wv
 
         _wv.on_video_error(self, msg, token)
+
+    def _on_video_refine_timeout(self) -> None:
+        from app.ui import video_controller as _vc
+
+        _vc.on_refine_timeout(self)
 
     # -- hold-to-compare (single canvas; behavior in compare_controller) --
     def _compare_pressed(self) -> None:

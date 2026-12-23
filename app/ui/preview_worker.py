@@ -5,6 +5,8 @@ Only the LATEST token is applied; stale renders are discarded.
 
 from __future__ import annotations
 
+import threading
+
 from PIL import Image
 from PySide6.QtCore import Signal
 
@@ -146,11 +148,22 @@ class VideoWorker(WorkerBase):
         self.envelopes = dict(envelopes or {})
         self.draft_frames = 0 if draft_frames is None else max(0, int(draft_frames))
         self.draft_side = 320 if draft_side is None else max(1, int(draft_side))
+        self._cancel_event = threading.Event()
+
+    def request_cancel(self) -> None:
+        """Cooperative cancellation (checked between frames in gif_frames)."""
+        self._cancel_event.set()
+        self.requestInterruption()
+
+    def _cancelled(self) -> bool:
+        return bool(self._cancel_event.is_set() or self.isInterruptionRequested())
 
     def work(self) -> None:
         from app.gif import gif_frames as _gif_frames
         from app.services.render_service import apply_draft_ink_caps
 
+        if self._cancelled():
+            return
         n, side = int(self.frames), int(self.video_size)
         preset = self.preset
         if self.draft_frames > 0 and (n > self.draft_frames or side > self.draft_side):
@@ -161,7 +174,10 @@ class VideoWorker(WorkerBase):
             max_side=side, pingpong=self.pingpong,
             img_b=self.morph_src, fps=self.fps,
             envelopes=self.envelopes,
+            cancel=self._cancelled,
         )
+        if self._cancelled():
+            return
         self.finished_ok.emit(out, self.token)
 
     def _report_error(self, exc: Exception) -> None:
