@@ -171,6 +171,31 @@ def _pasteup(s: "RenderSpec", img: Image.Image) -> Image.Image:
     return img
 
 
+#: RenderSpec fields read by each stack effect (preview prefix-cache keys).
+FX_PARAM_FIELDS: dict[str, tuple[str, ...]] = {
+    "split_tone": ("split_tone",),
+    "fade": ("fade",),
+    "gradient_map": ("gradient_stops",),
+    "glow": ("glow_radius", "glow_intensity", "glow_threshold"),
+    "grain": ("grain", "grain_seed", "grain_shadows"),
+    "halftone": ("halftone", "halftone_shape"),
+    "dust": ("dust", "dust_seed"),
+    "vignette": ("vignette",),
+    "scanlines": ("scanlines",),
+    "grille": ("grille",),
+    "border": ("border", "border_color"),
+    "letterbox": ("letterbox",),
+    "chroma": ("glitch_chroma",),
+    "slice": ("glitch_slice_bands", "glitch_slice_max", "glitch_slice_seed"),
+    "pixelsort": ("pixelsort", "pixelsort_seed"),
+    "wave": ("wave", "wave_seed"),
+    "mosh": ("mosh", "mosh_mode", "mosh_seed", "mosh_size"),
+    "jpeg": ("jpeg",),
+    "post_blur": ("post_blur",),
+    "post_sharpen": ("post_sharpen",),
+    "pasteup": ("paste_mode", "paste_opacity", "paste_blend", "paste_seed"),
+}
+
 APPLY: dict[str, object] = {
     "split_tone": _split_tone,
     "fade": _fade,
@@ -204,4 +229,4 @@ def apply_fx(spec: "RenderSpec", img: Image.Image, fid: str) -> Image.Image:
     return fn(spec, img)
 
 
-__all__ = ["APPLY", "apply_fx"]
+__all__ = ["APPLY", "FX_PARAM_FIELDS", "apply_fx"]

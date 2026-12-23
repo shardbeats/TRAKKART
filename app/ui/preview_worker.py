@@ -160,7 +160,10 @@ class VideoWorker(WorkerBase):
 
     def work(self) -> None:
         from app.gif import gif_frames as _gif_frames
-        from app.services.render_service import apply_draft_ink_caps
+        from app.services.render_service import (
+            apply_draft_ink_caps,
+            preview_fx_cache,
+        )
 
         if self._cancelled():
             return
@@ -175,6 +178,7 @@ class VideoWorker(WorkerBase):
             img_b=self.morph_src, fps=self.fps,
             envelopes=self.envelopes,
             cancel=self._cancelled,
+            fx_cache=preview_fx_cache(),
         )
         if self._cancelled():
             return

@@ -203,6 +203,7 @@ def gif_frames(
     envelopes=None,
     gpu_export: bool = False,
     cancel=None,
+    fx_cache=None,
 ) -> list[Image.Image]:
     """Build frames from the still image using pipeline render() + post anim.
 
@@ -223,6 +224,8 @@ def gif_frames(
     dissolve/morph stay on CPU either way.
     `cancel` is an optional callable checked between frames; a truthy
     result aborts the render and returns the partial list (preview only).
+    `fx_cache` is an optional preview-only FX prefix cache (None = plain
+    apply_stack, the byte-identical export/batch/CLI default).
     """
     if cancel is not None and cancel():
         return []
@@ -262,7 +265,8 @@ def gif_frames(
     _check_gif_budget(n, small.width, small.height)
     out = list(iter_plain_frames(
         img, preset, n, mode, max_side, fps, envelopes, hold_cap=GIF_LIST_MAX,
-        _small=small, gpu_export=bool(gpu_export), cancel=cancel))
+        _small=small, gpu_export=bool(gpu_export), cancel=cancel,
+        fx_cache=fx_cache))
     total = len(out)
     if pp and total > 2:
         total = total * 2 - 2
@@ -400,7 +404,7 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                       max_side: int | None = None, fps: int | None = None,
                       envelopes=None, hold_cap: int | None = None,
                       _small: Image.Image | None = None,
-                      gpu_export: bool = False, cancel=None):
+                      gpu_export: bool = False, cancel=None, fx_cache=None):
     """Stream plain-mode frames without the list (MP4-long path).
 
     Same pixels as `gif_frames` for the same inputs (no full-random flags):
@@ -636,11 +640,15 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
                 frame = None
         if frame is None:
             _key = _anim_base_key(spec)
-            if _key == _base_cache["key"]:
-                frame = apply_stack(_base_cache["base"], spec)
-            else:
+            if _key != _base_cache["key"]:
                 _base_cache["base"] = render_base(small, spec)
                 _base_cache["key"] = _key
+            if fx_cache is not None:
+                from app.services.render_service import apply_stack_cached
+
+                frame = apply_stack_cached(_base_cache["base"], spec, _key,
+                                           fx_cache)
+            else:
                 frame = apply_stack(_base_cache["base"], spec)
         ang = 2.0 * math.pi * i / n
         progress = float(i) / float(n)

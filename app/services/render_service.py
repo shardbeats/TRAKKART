@@ -85,6 +85,108 @@ _DOWNSCALE_CACHE = PreviewCache(_DOWNSCALE_CACHE_MAX)
 _STAGE_CACHE_MAX = 2
 _STAGE_CACHE = PreviewCache(_STAGE_CACHE_MAX)
 
+# Preview-only FX prefix cache (still + Motion previews; exports never opt in).
+_FX_CACHE = PreviewCache(8)
+
+
+def preview_fx_cache() -> PreviewCache:
+    """Shared preview-only FX stack prefix cache."""
+    return _FX_CACHE
+
+
+def _fx_has_work(spec: RenderSpec, fid: str) -> bool:
+    """Same neutral guards as fx_dispatch's per-effect wrappers."""
+    g = lambda name, default=0: getattr(spec, name, default)  # noqa: E731
+    if fid == "split_tone":
+        return bool(g("split_tone"))
+    if fid == "fade":
+        return bool(g("fade"))
+    if fid == "gradient_map":
+        return len(g("gradient_stops", None) or []) >= 2
+    if fid == "glow":
+        return bool(g("glow_radius") and g("glow_intensity"))
+    if fid == "grain":
+        from app.dither import predither_grain_active
+
+        return (bool(g("grain")) and not predither_grain_active(
+            g("grain", 0.0), g("grain_shadows", 0.0)))
+    if fid == "halftone":
+        return bool(g("halftone"))
+    if fid == "dust":
+        return bool(g("dust"))
+    if fid == "vignette":
+        return bool(g("vignette"))
+    if fid == "scanlines":
+        return int(g("scanlines", 0) or 0) >= 2
+    if fid == "grille":
+        return bool(g("grille"))
+    if fid == "border":
+        return bool(g("border"))
+    if fid == "letterbox":
+        return bool(g("letterbox"))
+    if fid == "chroma":
+        return bool(g("glitch_chroma"))
+    if fid == "slice":
+        return bool(g("glitch_slice_bands"))
+    if fid == "pixelsort":
+        return bool(g("pixelsort"))
+    if fid == "wave":
+        return bool(g("wave"))
+    if fid == "mosh":
+        return float(g("mosh", 0.0) or 0.0) > 0
+    if fid == "jpeg":
+        return float(g("jpeg", 0.0) or 0.0) > 0
+    if fid == "post_blur":
+        return float(g("post_blur", 0.0) or 0.0) > 0
+    if fid == "post_sharpen":
+        return int(g("post_sharpen", 0) or 0) > 0
+    if fid == "pasteup":
+        return (str(g("paste_mode", "off") or "off") not in ("off", "")
+                and float(g("paste_opacity", 0.0) or 0.0) > 0)
+    return True
+
+
+def apply_stack_cached(base: Image.Image, spec: RenderSpec, base_key,
+                       cache: PreviewCache | None = None) -> Image.Image:
+    """Apply spec.fx_stack with preview-only prefix caching.
+
+    Byte-identical to pipeline.apply_stack: entries are applied in the same
+    order with the same spec; cached intermediate images are copied in/out
+    so callers can never mutate a cached entry. cache=None falls back to the
+    plain pipeline path (exports/batch/CLI).
+    """
+    if cache is None:
+        return apply_stack(base, spec)
+    from app import fx_dispatch
+    from app.fx_stack import normalize_stack
+
+    active = [e for e in normalize_stack(spec.fx_stack)
+              if e.get("enabled", True)]
+    if not active:
+        return base
+    out = base
+    prefix: list = []
+    for entry in active:
+        fid = str(entry.get("id", ""))
+        if not _fx_has_work(spec, fid):
+            continue
+        fields = fx_dispatch.FX_PARAM_FIELDS.get(fid, ())
+        vals = []
+        for name in fields:
+            try:
+                vals.append(repr(getattr(spec, name, None)))
+            except Exception:  # noqa: BLE001
+                vals.append("<?>")
+        prefix.append((fid, tuple(vals)))
+        key = (base_key, tuple(prefix))
+        hit = cache.get(key)
+        if hit is not None:
+            out = hit.copy()
+            continue
+        out = fx_dispatch.apply_fx(spec, out, fid)
+        cache.put(key, out.copy())
+    return out
+
 
 def _stage_key(img: Image.Image, max_side: int, spec: RenderSpec) -> tuple:
     """Base key: image content + base fields of the spec."""
@@ -115,6 +217,7 @@ def clear_preview_caches() -> None:
     """
     _DOWNSCALE_CACHE.clear()
     _STAGE_CACHE.clear()
+    _FX_CACHE.clear()
     try:
         from app.ui.qt_image import clear_qimage_cache
     except Exception:  # noqa: BLE001
@@ -434,7 +537,7 @@ def render_preview_small(img: Image.Image, preset: Preset,
     if base is None:
         base = render_base(small, spec)
         _STAGE_CACHE.put(key, base)
-    return apply_stack(base, spec)
+    return apply_stack_cached(base, spec, key)
 
 
 def render_full(img: Image.Image, preset: Preset, dpi: int = 300) -> Image.Image:
@@ -505,6 +608,8 @@ __all__ = [
     "NON_SIZE_FIELDS",
     "PreviewCache",
     "apply_draft_ink_caps",
+    "apply_stack_cached",
+    "preview_fx_cache",
     "_DOWNSCALE_CACHE",
     "_downscale_cache_key",
     "clear_stage_cache",
