@@ -315,3 +315,34 @@ parallel frame-render follow-up (ordered results, bounded in-flight queue);
 not wired into product code in this plan. Memory was not pinned beyond
 observing both modes on this 12-frame set; the follow-up must keep the
 existing O(window) caps.
+
+## Interaction after (2026-12-22)
+
+Same reference machine/environment and source as the baseline above;
+single-shot indicative values (not gates). `tools/bench/bench.py
+--interaction` (1024 synthetic gradient) after the changes:
+
+| Case | After |
+|---|---:|
+| plain preview 640px | 0.014 s |
+| heavy preview 640px | 0.654 s |
+| Motion dissolve 64f @360px | 0.096 s |
+| Motion both 6f @360px | 0.049 s |
+
+Targeted same-source check (`ComfyUI_01214.png`, 3000²; heavy =
+`pre_ink=0.10 + grain=20 + vignette=35`):
+
+| Case | Before | After |
+|---|---:|---:|
+| Heavy preview 640/1080/1600px | 0.640 / 0.796 / 1.031 s | 0.730 / 0.849 / 1.122 s |
+| Heavy still 3000² | 2.103 s | 2.006 s |
+| Motion draft 4f @320px + Ink caps, heavy | 0.404 s | 0.375 s |
+| Motion both 6f @1200px, heavy | 1.979–2.371 s | 2.236 s |
+| Filmstrip 10 thumbs on 15.5 s proxy | 1.745 s | **0.102 s** |
+
+Preview micro-optimizations are within single-shot noise on one large still;
+the structural win is the interaction scheduler (draft tier, stale-worker
+cancellation, idle refine, no document-size still refine) plus the video
+filmstrip batch (17x on the reference proxy). FX mask/grid caches target
+repeated same-size frames (Motion playback). Parallel frame rendering is a
+measured GO for a follow-up plan.

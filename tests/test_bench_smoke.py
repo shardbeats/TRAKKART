@@ -17,7 +17,6 @@ def test_render_cases_cover_required_families():
         assert name in cases, name
 
 
-
 def test_synthetic_image_is_deterministic_and_fast_to_build():
     a = bench_tool.synthetic_image(32)
     b = bench_tool.synthetic_image(32)
