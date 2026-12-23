@@ -55,9 +55,6 @@ class WindowState:
     _preview_token: int = 0
     _preview_pending: bool = False
     _preview_is_proxy: bool = False
-    _refine_t0: float = 0.0
-    _refine_gen: int = 0
-    _refine_gen_started: int = -1
     _comparing: bool = False
     _show_safe: bool = True
     _sp404_preview: bool = False
