@@ -8,8 +8,11 @@ on:
   workflow_dispatch:  # manual full-suite run from the Actions tab
 
 # Cancel superseded push/PR runs; nightly/manual runs never cancel.
+# The group includes the event: cancel-in-progress is evaluated with the
+# INCOMING run's event, so a push sharing the nightly's group cancelled
+# a schedule run at 96% (51028192120, 2026-12-22). One group per event.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
