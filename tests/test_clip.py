@@ -1160,3 +1160,32 @@ def test_iter_source_frames_mp4_single_reader_matches_windows(tmp_path, monkeypa
     got_start = list(iter_source_frames(p, 0.5, 20, 720))
     assert [f.tobytes() for f in got_start] == [f.tobytes() for f in gt_start]
     assert calls["n"] == 1
+
+
+def test_iter_source_frames_reader_open_failure_falls_back_to_windows(
+        tmp_path, monkeypatch):
+    import imageio.v2 as iio2
+    import numpy as np
+
+    from app.clip import _read_mp4, iter_source_frames
+
+    p = tmp_path / "flaky.mp4"
+    wr = iio2.get_writer(str(p), fps=10, codec="libx264", quality=8,
+                         macro_block_size=2)
+    for i in range(200):
+        wr.append_data(np.full((32, 48, 3), (i % 256, 40, 90), dtype=np.uint8))
+    wr.close()
+    expected = [f.tobytes() for f in _read_mp4(p, 60, 720, 0.5)[0]]
+    orig = iio2.get_reader
+    calls = {"n": 0}
+
+    def flaky_once(path, **kw):
+        if kw.get("output_params") and calls["n"] == 0:
+            calls["n"] += 1
+            raise RuntimeError("reader with filters failed")
+        return orig(path, **kw)
+
+    monkeypatch.setattr(iio2, "get_reader", flaky_once)
+    got = list(iter_source_frames(p, 0.5, 60, 720))
+    assert len(got) == len(expected) == 60
+    assert [f.tobytes() for f in got] == expected

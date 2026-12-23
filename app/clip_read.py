@@ -234,12 +234,11 @@ def read_mp4_indices(path: str | Path, indices, max_side: int = CLIP_PROXY_SIDE,
         ],
     }
     _mp4_size_kw(meta, max_side, kw)
-    try:
-        with _hidden_console():
-            reader = iio2.get_reader(str(path), **kw)
-    except Exception:  # noqa: BLE001 — fallback like _read_mp4
-        with _hidden_console():
-            reader = iio2.get_reader(str(path))
+    # No bare-reader fallback here: without the select filter a plain reader
+    # would return the first N frames as if they were the requested indices.
+    # Let the caller fall back to the proven per-frame path instead.
+    with _hidden_console():
+        reader = iio2.get_reader(str(path), **kw)
     frames: list[Image.Image] = []
     try:
         for arr in reader:
@@ -254,6 +253,28 @@ def read_mp4_indices(path: str | Path, indices, max_side: int = CLIP_PROXY_SIDE,
     return frames
 
 
+def _iter_mp4_windows(path: Path, cap: int, proxy_side: int,
+                      start: float, fps: float):
+    """Windowed `_read_mp4` fallback that honors start/cap/fps/size."""
+    produced = 0
+    while produced < cap:
+        want = min(CLIP_MAX_FRAMES, cap - produced)
+        t = start + produced / max(1.0, float(fps or 24))
+        try:
+            batch, *_ = _read_mp4(path, want, proxy_side, t)
+        except ValueError:
+            break
+        if not batch:
+            break
+        for frame in batch:
+            if produced >= cap:
+                return
+            yield frame
+            produced += 1
+        if len(batch) < want:
+            break
+
+
 def iter_mp4_frames(path: str | Path, max_frames: int = LONG_MP4_MAX_FRAMES,
                     proxy_side: int = CLIP_PROXY_SIDE, start_s: float = 0.0):
     """Yield MP4 proxy frames from a single persistent imageio reader."""
@@ -261,7 +282,8 @@ def iter_mp4_frames(path: str | Path, max_frames: int = LONG_MP4_MAX_FRAMES,
 
     from app.video_io import _hidden_console
 
-    meta = _probe_meta(Path(path)) or {}
+    p = Path(path)
+    meta = _probe_meta(p) or {}
     try:
         fps = _clamp_fps(meta.get("fps", 24))
     except (TypeError, ValueError):
@@ -278,10 +300,10 @@ def iter_mp4_frames(path: str | Path, max_frames: int = LONG_MP4_MAX_FRAMES,
     _mp4_size_kw(meta, proxy_side, kw)
     try:
         with _hidden_console():
-            reader = iio2.get_reader(str(path), **kw)
-    except Exception:  # noqa: BLE001 — fallback like _read_mp4
-        with _hidden_console():
-            reader = iio2.get_reader(str(path))
+            reader = iio2.get_reader(str(p), **kw)
+    except Exception:  # noqa: BLE001 — preserve start/fps/size, not a bare reader
+        yield from _iter_mp4_windows(p, cap, proxy_side, start, fps)
+        return
     n = 0
     try:
         for arr in reader:
