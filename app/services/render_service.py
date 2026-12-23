@@ -366,6 +366,29 @@ _DRAFT_INK_CAPS = {"ink_dye_side": 256, "ink_vel_side": 96, "ink_pressure": 12}
 _DRAFT_INK_DEFAULTS = {"ink_dye_side": 512, "ink_vel_side": 128, "ink_pressure": 24}
 
 
+def apply_draft_ink_caps(preset):
+    """Copy preset with Ink solver grids capped for the Motion draft tier.
+
+    Only copies when pre_ink > 0; user values below a cap are kept (never
+    raised). The input preset is never mutated.
+    """
+    try:
+        ink_on = float(getattr(preset, "pre_ink", 0.0) or 0.0) > 0
+    except (TypeError, ValueError):
+        ink_on = False
+    if not ink_on:
+        return preset
+    import copy
+
+    out = copy.copy(preset)
+    for key, cap in _DRAFT_INK_CAPS.items():
+        try:
+            out.__dict__[key] = min(int(getattr(out, key, cap)), int(cap))
+        except (TypeError, ValueError):
+            out.__dict__[key] = int(cap)
+    return out
+
+
 def draft_preview_params(kwargs: dict, max_side: int) -> tuple[dict, int]:
     """Interaction-draft tier (H2): pure copy capped for a mid-gesture proxy.
 
@@ -481,6 +504,7 @@ __all__ = [
     "SCALE_POLICY",
     "NON_SIZE_FIELDS",
     "PreviewCache",
+    "apply_draft_ink_caps",
     "_DOWNSCALE_CACHE",
     "_downscale_cache_key",
     "clear_stage_cache",

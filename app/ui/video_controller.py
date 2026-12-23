@@ -17,16 +17,17 @@ from __future__ import annotations
 PROXY_SIDES = {"Draft 360p": 360, "Draft 720p": 720, "HD 1080p": 1080}
 
 
-# Draft-first preview: paint 6f @360px instantly, refine behind it.
+# Draft-first preview: paint <=4f @320px instantly, refine behind it.
 # Export ALWAYS renders the full document, whatever the preview uses.
-DRAFT_FRAMES = 6
-DRAFT_SIDE = 360
+DRAFT_FRAMES = 4
+DRAFT_SIDE = 320
 
 
 def _needs_draft(s) -> bool:
-    """Two stages only when the spec exceeds the draft (else one render)."""
+    """Two stages when the spec exceeds the draft tier on either axis."""
     try:
-        return int(s["frames"]) > DRAFT_FRAMES and int(s["size"]) > DRAFT_SIDE
+        return (int(s["frames"]) > DRAFT_FRAMES
+                or int(s["size"]) > DRAFT_SIDE)
     except Exception:  # noqa: BLE001
         return False
 

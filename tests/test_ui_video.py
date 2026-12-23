@@ -461,7 +461,7 @@ def test_draft_paints_first_then_refine(window, monkeypatch):
     window.cmb_video_proxy.setCurrentText("HD 1080p")
     window.cmb_video_frames.setCurrentText("8")
     s = vc.spec(window)
-    assert s["frames"] > 6 and s["size"] > 360
+    assert s["frames"] > 4 and s["size"] > 320
 
     created = []
 
@@ -486,20 +486,20 @@ def test_draft_paints_first_then_refine(window, monkeypatch):
             pass
 
     monkeypatch.setattr(pw, "VideoWorker", FakeWorker)
-    vc.start_async(window)  # etapa 1: draft (spec completa, worker rinde 6f @360)
+    vc.start_async(window)  # etapa 1: draft (spec completa, worker rinde 4f @320)
     assert len(created) == 1
     (args, kw) = created[0]
-    assert int(kw.get("draft_frames", 0)) == 6 and int(kw.get("draft_side", 0)) == 360
+    assert int(kw.get("draft_frames", 0)) == 4 and int(kw.get("draft_side", 0)) == 320
     assert int(args[2]) == s["size"] and int(args[3]) == s["frames"]
 
-    # Draft real chico (6f a 64px) pintado en el hilo principal.
+    # Draft real chico (4f a 64px) pintado en el hilo principal.
     got = {}
     draft = RealWorker(window.src.copy(), window.current_params(), s["size"],
                        s["frames"], s["mode"], s["pingpong"], window._video_token,
-                       fps=int(s.get("fps", 8)), draft_frames=6, draft_side=64)
+                       fps=int(s.get("fps", 8)), draft_frames=4, draft_side=64)
     draft.finished_ok.connect(lambda frames, token: got.update(frames=frames, token=token))
     draft.work()
-    assert len(got["frames"]) == 6
+    assert len(got["frames"]) == 4
     assert all(f.size[0] <= 64 and f.size[1] <= 64 for f in got["frames"])
     vc.on_done(window, got["frames"], got["token"])
     assert window._video_is_draft is True  # tras pintar el draft

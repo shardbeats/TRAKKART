@@ -107,3 +107,49 @@ def test_controller_drafts_only_on_recent_interaction(monkeypatch):
     ctx = _fake_win(monkeypatch, recent=False)
     ctx["module"].render_still(ctx["win"])
     assert ctx["seen"]["draft"] is False
+
+
+def test_video_draft_gate_covers_6f_doc_and_4f_320():
+    from app.ui import video_controller as vc
+
+    assert (vc.DRAFT_FRAMES, vc.DRAFT_SIDE) == (4, 320)
+    assert vc._needs_draft({"frames": 6, "size": 1024}) is True
+    assert vc._needs_draft({"frames": 2, "size": 640}) is True
+    assert vc._needs_draft({"frames": 4, "size": 320}) is False
+
+
+def test_video_worker_draft_caps_frames_side_and_ink(monkeypatch):
+    from app import gif as gif_mod
+    from app.presets import Preset
+    from app.ui.preview_worker import VideoWorker
+
+    seen = {}
+
+    def fake_gif_frames(src, preset, **kw):
+        seen.update(preset=preset, **kw)
+        return [Image.new("RGB", (8, 8), (1, 2, 3))]
+
+    monkeypatch.setattr(gif_mod, "gif_frames", fake_gif_frames)
+    p = Preset(name="t", method="bayer4", pre_ink=5.0,
+               ink_dye_side=512, ink_vel_side=128, ink_pressure=24)
+    w = VideoWorker(Image.new("RGB", (64, 64)), p, 1024, 8, "mix", False, 7,
+                    fps=8, draft_frames=4, draft_side=320)
+    w.work()
+    assert seen["frames"] == 4 and seen["max_side"] == 320
+    assert (seen["preset"].ink_dye_side, seen["preset"].ink_vel_side,
+            seen["preset"].ink_pressure) == (256, 96, 12)
+    assert (p.ink_dye_side, p.ink_vel_side, p.ink_pressure) == (512, 128, 24)
+
+
+def test_draft_ink_caps_respect_lower_user_values():
+    from app.presets import Preset
+    from app.services.render_service import apply_draft_ink_caps
+
+    p = Preset(name="t", method="bayer4", pre_ink=5.0,
+               ink_dye_side=128, ink_vel_side=64, ink_pressure=4)
+    out = apply_draft_ink_caps(p)
+    assert (out.ink_dye_side, out.ink_vel_side, out.ink_pressure) == (128, 64, 4)
+    off = Preset(name="o", method="bayer4", pre_ink=0.0,
+                 ink_dye_side=512, ink_vel_side=128, ink_pressure=24)
+    out2 = apply_draft_ink_caps(off)
+    assert out2.ink_dye_side == 512 and out2 is off

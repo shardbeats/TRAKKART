@@ -132,7 +132,7 @@ class VideoWorker(WorkerBase):
                  frames: int, mode: str, pingpong: bool, token: int,
                  morph_src=None, fps: int | None = None,
                  envelopes=None, parent=None,
-                 draft_frames: int = 0, draft_side: int = 360) -> None:
+                 draft_frames: int = 0, draft_side: int = 320) -> None:
         super().__init__(parent)
         self.src = src
         self.preset = preset
@@ -145,16 +145,19 @@ class VideoWorker(WorkerBase):
         self.morph_src = _copy_morph(morph_src)
         self.envelopes = dict(envelopes or {})
         self.draft_frames = 0 if draft_frames is None else max(0, int(draft_frames))
-        self.draft_side = 360 if draft_side is None else max(1, int(draft_side))
+        self.draft_side = 320 if draft_side is None else max(1, int(draft_side))
 
     def work(self) -> None:
         from app.gif import gif_frames as _gif_frames
+        from app.services.render_service import apply_draft_ink_caps
 
         n, side = int(self.frames), int(self.video_size)
+        preset = self.preset
         if self.draft_frames > 0 and (n > self.draft_frames or side > self.draft_side):
-            n, side = int(self.draft_frames), int(self.draft_side)
+            n, side = min(n, int(self.draft_frames)), min(side, int(self.draft_side))
+            preset = apply_draft_ink_caps(preset)
         out = _gif_frames(
-            self.src, self.preset, frames=n, mode=self.mode,
+            self.src, preset, frames=n, mode=self.mode,
             max_side=side, pingpong=self.pingpong,
             img_b=self.morph_src, fps=self.fps,
             envelopes=self.envelopes,
