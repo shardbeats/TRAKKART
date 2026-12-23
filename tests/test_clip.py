@@ -1128,3 +1128,35 @@ def test_export_flow_clip_routes_session_without_materializing(window, monkeypat
     assert out is not None and out.is_file()
     assert len(calls) == 2
     cc.close_clip(window)
+
+
+def test_iter_source_frames_mp4_single_reader_matches_windows(tmp_path, monkeypatch):
+    import imageio.v2 as iio2
+    import numpy as np
+
+    from app.clip import _read_mp4, iter_source_frames
+
+    p = tmp_path / "single.mp4"
+    wr = iio2.get_writer(str(p), fps=10, codec="libx264", quality=8,
+                         macro_block_size=2)
+    for i in range(200):
+        wr.append_data(np.full((32, 48, 3), (i % 256, 40, 90), dtype=np.uint8))
+    wr.close()
+    gt = _read_mp4(p, 200, 720, 0.0)[0]
+    gt_start = _read_mp4(p, 20, 720, 0.5)[0]
+    calls = {"n": 0}
+    orig = iio2.get_reader
+
+    def counted(*a, **k):
+        calls["n"] += 1
+        return orig(*a, **k)
+
+    monkeypatch.setattr(iio2, "get_reader", counted)
+    got = list(iter_source_frames(p, 0.0, 200, 720))
+    assert len(got) == len(gt) == 200
+    assert [f.tobytes() for f in got] == [f.tobytes() for f in gt]
+    assert calls["n"] == 1
+    calls["n"] = 0
+    got_start = list(iter_source_frames(p, 0.5, 20, 720))
+    assert [f.tobytes() for f in got_start] == [f.tobytes() for f in gt_start]
+    assert calls["n"] == 1

@@ -234,8 +234,32 @@ def session_frame(session: ClipSession, idx: int):
 
 
 def session_frames_at(session: ClipSession, indices) -> list:
-    """Frames at absolute `indices` (the filmstrip sampling path)."""
-    return [session_frame(session, i) for i in indices]
+    """Frames at absolute `indices` (the filmstrip sampling path).
+
+    Proxy sessions read all requested unique indices in one FFmpeg pass and
+    rebuild the caller's order (duplicates/clamps preserved). Non-proxy
+    (GIF/WebP) keeps the per-frame Pillow seek path.
+    """
+    if session.total_frames < 1:
+        return []
+    idxs = list(indices)
+    if not idxs:
+        return []
+    clamped = [_clamp_index(session, i) for i in idxs]
+    if not session.is_proxy:
+        return [session_frame(session, i) for i in clamped]
+    from app.clip_read import read_mp4_indices
+
+    unique = sorted(set(clamped))
+    try:
+        frames = read_mp4_indices(session.read_path, unique,
+                                  session.proxy_side, session.fps)
+    except Exception:  # noqa: BLE001 — fallback to proven per-frame path
+        frames = []
+    if len(frames) == len(unique):
+        by_idx = dict(zip(unique, frames))
+        return [by_idx[i] for i in clamped]
+    return [session_frame(session, i) for i in clamped]
 
 
 def iter_session_frames(session: ClipSession, start: int, end_inclusive: int):

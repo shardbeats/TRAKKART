@@ -145,3 +145,26 @@ def test_vfr_session_total_is_honest_cfr(tmp_path):
     # Honest CFR: ~duration x fps frames, not the duplicated native count.
     assert s.total_frames == pytest.approx(s.duration_s * s.fps, abs=3)
     assert s.total_frames < 45
+
+
+def test_session_frames_at_batch_matches_single_and_uses_one_reader(
+        clip200, tmp_path, monkeypatch):
+    import imageio.v2 as iio2
+
+    from app.clip_session import open_clip_session, session_frame, session_frames_at
+
+    s = open_clip_session(clip200, cache_dir=tmp_path / "proxies")
+    idxs = [3, 20, 50, 50, 160, 195, -4, 999]
+    expected = [session_frame(s, i).tobytes() for i in idxs]
+    assert session_frames_at(s, []) == []
+    calls = {"n": 0}
+    orig = iio2.get_reader
+
+    def counted(*a, **k):
+        calls["n"] += 1
+        return orig(*a, **k)
+
+    monkeypatch.setattr(iio2, "get_reader", counted)
+    got = session_frames_at(s, idxs)
+    assert [f.tobytes() for f in got] == expected
+    assert calls["n"] == 1

@@ -58,12 +58,34 @@ def _anim_info(path: Path) -> tuple[int, int, float]:
     return total, fps, total / max(1, fps)
 
 
+_PROBE_CACHE: dict[tuple, dict] = {}
+_PROBE_CACHE_MAX = 32
+
+
+def _probe_cache_key(path: Path):
+    try:
+        p = Path(path).resolve()
+        st = p.stat()
+        return (str(p), int(st.st_size), int(st.st_mtime_ns))
+    except OSError:
+        return None
+
+
 def _probe_meta(path: Path) -> dict:
-    """Cheap metadata probe (ffmpeg parses the header, no frame decode)."""
+    """Cheap metadata probe (ffmpeg parses the header, no frame decode).
+
+    Results are cached by (resolved path, size, mtime_ns) so the header
+    probe runs once per unchanged file instead of once per reader/plan.
+    """
     import imageio.v2 as iio2
 
     from app.video_io import _hidden_console
 
+    key = _probe_cache_key(path)
+    if key is not None:
+        hit = _PROBE_CACHE.get(key)
+        if hit is not None:
+            return dict(hit)
     try:
         # imageio starts ffmpeg inside get_reader; the --windowed exe must
         # not flash a console there (same shim as the video writers).
@@ -73,7 +95,12 @@ def _probe_meta(path: Path) -> dict:
         return {}
     try:
         with _hidden_console():
-            return dict(probe.get_meta_data() or {})
+            meta = dict(probe.get_meta_data() or {})
+            if key is not None:
+                if len(_PROBE_CACHE) >= _PROBE_CACHE_MAX:
+                    _PROBE_CACHE.pop(next(iter(_PROBE_CACHE)))
+                _PROBE_CACHE[key] = dict(meta)
+            return meta
     except Exception:  # noqa: BLE001
         return {}
     finally:

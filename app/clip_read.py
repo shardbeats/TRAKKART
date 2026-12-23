@@ -191,6 +191,111 @@ def _read_mp4(path: Path, max_frames: int, proxy_side: int,
     return frames, norm, truncated, start, source_duration
 
 
+def _mp4_size_kw(meta: dict, max_side: int, kw: dict) -> None:
+    """Add ffmpeg `size=` downscale like `_read_mp4` (in-place on kw)."""
+    src = meta.get("size")
+    if not (isinstance(src, (tuple, list)) and len(src) == 2):
+        return
+    try:
+        sw, sh = int(src[0]), int(src[1])
+        pw, ph = _proxy_dims(sw, sh, max_side)
+    except (TypeError, ValueError):
+        return
+    if pw and ph and (pw, ph) != (sw, sh):
+        kw["size"] = (pw, ph)
+
+
+def read_mp4_indices(path: str | Path, indices, max_side: int = CLIP_PROXY_SIDE,
+                     fps: int | None = None) -> list[Image.Image]:
+    """Read selected proxy frames from one MP4 in a single FFmpeg pass.
+
+    `indices` are non-negative source-frame indices (sorted unique inside);
+    returned frames follow that sorted unique order and match the per-frame
+    `_read_mp4` path byte for byte (same fps/size/_fit_proxy pipeline).
+    """
+    import imageio.v2 as iio2
+
+    from app.video_io import _hidden_console
+
+    idxs = sorted({int(i) for i in indices})
+    if not idxs:
+        return []
+    meta = _probe_meta(Path(path)) or {}
+    try:
+        fps_v = int(fps) if fps is not None else _clamp_fps(meta.get("fps", 24))
+    except (TypeError, ValueError):
+        fps_v = 24
+    norm = _clamp_fps(round(fps_v))
+    expr = "eq(n\\,%s)" % ")+eq(n\\,".join(str(i) for i in idxs)
+    kw: dict = {
+        "output_params": [
+            "-vf", f"fps={norm},select='{expr}'",
+            "-fps_mode", "passthrough",
+        ],
+    }
+    _mp4_size_kw(meta, max_side, kw)
+    try:
+        with _hidden_console():
+            reader = iio2.get_reader(str(path), **kw)
+    except Exception:  # noqa: BLE001 — fallback like _read_mp4
+        with _hidden_console():
+            reader = iio2.get_reader(str(path))
+    frames: list[Image.Image] = []
+    try:
+        for arr in reader:
+            frames.append(_fit_proxy(Image.fromarray(arr).convert("RGB"), max_side))
+            if len(frames) >= len(idxs):
+                break
+    finally:
+        try:
+            reader.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return frames
+
+
+def iter_mp4_frames(path: str | Path, max_frames: int = LONG_MP4_MAX_FRAMES,
+                    proxy_side: int = CLIP_PROXY_SIDE, start_s: float = 0.0):
+    """Yield MP4 proxy frames from a single persistent imageio reader."""
+    import imageio.v2 as iio2
+
+    from app.video_io import _hidden_console
+
+    meta = _probe_meta(Path(path)) or {}
+    try:
+        fps = _clamp_fps(meta.get("fps", 24))
+    except (TypeError, ValueError):
+        fps = 24
+    norm = _clamp_fps(round(fps))
+    try:
+        start = max(0.0, float(start_s or 0.0))
+    except (TypeError, ValueError):
+        start = 0.0
+    cap = max(1, int(max_frames or LONG_MP4_MAX_FRAMES))
+    kw: dict = {"output_params": ["-vf", f"fps={norm}"]}
+    if start > 0:
+        kw["input_params"] = ["-ss", f"{start:.3f}"]
+    _mp4_size_kw(meta, proxy_side, kw)
+    try:
+        with _hidden_console():
+            reader = iio2.get_reader(str(path), **kw)
+    except Exception:  # noqa: BLE001 — fallback like _read_mp4
+        with _hidden_console():
+            reader = iio2.get_reader(str(path))
+    n = 0
+    try:
+        for arr in reader:
+            if n >= cap:
+                break
+            yield _fit_proxy(Image.fromarray(arr).convert("RGB"), proxy_side)
+            n += 1
+    finally:
+        try:
+            reader.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def import_clip(path: str | Path, max_frames: int = CLIP_MAX_FRAMES,
                 proxy_side: int = CLIP_PROXY_SIDE,
                 start_s: float = 0.0) -> tuple[list[Image.Image], dict]:
@@ -349,32 +454,25 @@ def iter_source_frames(path: str | Path, start_s: float = 0.0,
                     break
         return
     try:
-        plan = clip_full_length(p, start, cap)
-        fps = int(plan["fps"])
+        clip_full_length(p, start, cap)
     except ValueError:
         raise
     except Exception:  # noqa: BLE001
-        fps = 24
-    while produced < cap:
-        want = min(CLIP_MAX_FRAMES, cap - produced)
-        t = start + produced / max(1, fps)
-        try:
-            batch, *_ = _read_mp4(p, want, side, t)
-        except ValueError:
-            break
-        if not batch:
-            break
-        for frame in batch:
+        pass
+    try:
+        for frame in iter_mp4_frames(
+                p, max_frames=cap, proxy_side=side, start_s=start):
             if produced >= cap:
                 break
             yield frame
             produced += 1
-        if len(batch) < want:
-            break
+    except ValueError:
+        return
 
 
 __all__ = ["CLIP_MAX_FRAMES", "CLIP_PROXY_SIDE", "LONG_MP4_MAX_FRAMES",
            "import_clip", "trim_clip", "clip_duration",
            "clip_full_length", "iter_source_frames",
+           "read_mp4_indices", "iter_mp4_frames",
            "_proxy_dims", "_fit_proxy",
            "_read_anim_frames", "_read_anim_pil", "_read_mp4"]
