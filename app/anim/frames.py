@@ -572,7 +572,9 @@ def iter_plain_frames(img: Image.Image, preset, n: int, mode: str = "both",
         pos = (p * n_loops % 1.0) * 1.5 - 0.25
         band = _np.exp(-((d - pos) / 0.18) ** 2)
         lift = 1.0 + (float(amount) / 100.0) * band
-        return Image.fromarray(_np.clip(arr * lift[..., None], 0, 255).astype(_np.uint8))
+        arr *= lift[..., None]
+        _np.clip(arr, 0, 255, out=arr)
+        return Image.fromarray(arr.astype(_np.uint8))
 
     def _one(i: int):
         if want_mod:

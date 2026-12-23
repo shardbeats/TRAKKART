@@ -2264,3 +2264,23 @@ def test_continuation_cache_hit_miss_and_eviction():
     assert cache.lookup("other", 5) == ("x", 5)
     cache.reset()
     assert cache.lookup("other", 5) == (None, 0)
+
+
+def test_liquid_ink_byte_identical_with_grid_cache():
+    from PIL import Image as _Img
+    from app import liquid_ink as li
+
+    g1 = li._grids(5, 7)
+    g2 = li._grids(5, 7)
+    assert g1[0] is g2[0] and g1[1] is g2[1]
+    assert not g1[0].flags.writeable and not g1[1].flags.writeable
+    e1 = li._deform_edge(8, 9)
+    e2 = li._deform_edge(8, 9)
+    assert e1 is e2 and not e1.flags.writeable
+    img = _Img.new("RGB", (32, 24), (90, 60, 120))
+    li._reset_state_cache()
+    a = li.liquid_ink(img, 0.5, seed=7, progress=None)
+    li._reset_state_cache()
+    b = li.liquid_ink(img, 0.5, seed=7, progress=None)
+    assert a.tobytes() == b.tobytes()
+    assert li._grids(5, 7)[0] is not g1[0]

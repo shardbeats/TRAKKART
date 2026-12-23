@@ -266,3 +266,77 @@ def test_fx_stack_controller_roundtrip(window):
     fx.move_selected(window, -1)
     fx.on_add(window, "Not An Effect")
     assert window._palette_base
+
+
+# ---- Interaction perf: byte-identical cache/in-place optimizations ----
+
+def test_vignette_cache_matches_reference_bytes():
+    import numpy as np
+    from PIL import Image as _Img
+    from app import fx as F
+
+    img = _Img.new("RGB", (37, 23), (90, 60, 120))
+    out = F.apply_vignette(img, strength=60)
+    arr = np.asarray(F.ensure_rgb(img), dtype=np.float32)
+    h, w = arr.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    dx = (xs - w / 2.0) / (w / 2.0)
+    dy = (ys - h / 2.0) / (h / 2.0)
+    d = np.sqrt(dx * dx + dy * dy) / np.sqrt(2.0)
+    mask = 1.0 - np.clip(d, 0.0, 1.0) ** 2 * 0.60
+    ref = _Img.fromarray(np.clip(arr * mask[..., None], 0, 255).astype(np.uint8))
+    assert out.tobytes() == ref.tobytes()
+    assert hasattr(F, "_vignette_mask")
+    m1 = F._vignette_mask(h, w, 60.0)
+    m2 = F._vignette_mask(h, w, 60.0)
+    assert m1 is m2 and not m1.flags.writeable
+
+
+def test_grain_inplace_matches_reference_bytes():
+    import numpy as np
+    from PIL import Image as _Img
+    from app.fx import apply_grain, ensure_rgb
+
+    img = _Img.new("RGB", (37, 23), (90, 60, 120))
+    out = apply_grain(img, amount=12, seed=1234)
+    rng = np.random.default_rng(1234)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    noise = rng.uniform(-12.0, 12.0, arr.shape).astype(np.float32)
+    ref = _Img.fromarray(np.clip(arr + noise, 0, 255).astype(np.uint8))
+    assert out.tobytes() == ref.tobytes()
+
+
+def test_sheen_inplace_matches_reference_bytes():
+    import numpy as np
+    from PIL import Image as _Img
+    from app.fx import ensure_rgb, sheen_sweep
+
+    img = _Img.new("RGB", (37, 23), (90, 60, 120))
+    out = sheen_sweep(img, progress=0.3, amount=12.0, loops=1.0)
+    arr = np.asarray(ensure_rgb(img), dtype=np.float32)
+    h, w = arr.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    d = (xs + ys) / float(w + h)
+    pos = (0.3 % 1.0) * 1.5 - 0.25
+    lift = 1.0 + (12.0 / 100.0) * np.exp(-((d - pos) / 0.18) ** 2)
+    ref = _Img.fromarray(np.clip(arr * lift[..., None], 0, 255).astype(np.uint8))
+    assert out.tobytes() == ref.tobytes()
+
+
+def test_scanlines_inplace_matches_reference_bytes():
+    import numpy as np
+    from PIL import Image as _Img
+    from app.fx import apply_scanlines, ensure_rgb, scanlines_roll
+
+    img = _Img.new("RGB", (37, 23), (90, 60, 120))
+    out = apply_scanlines(img, every=4, darken=0.5)
+    arr = np.array(ensure_rgb(img), dtype=np.float32)
+    arr[3::4] *= 1.0 - 0.5
+    ref = _Img.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    assert out.tobytes() == ref.tobytes()
+    rolled = scanlines_roll(img, every=4, progress=0.25, darken=0.5)
+    arr2 = np.array(ensure_rgb(img), dtype=np.float32)
+    rows = (np.arange(arr2.shape[0]) + 1) % 4 == 3
+    arr2[rows] *= 0.5
+    ref2 = _Img.fromarray(np.clip(arr2, 0, 255).astype(np.uint8))
+    assert rolled.tobytes() == ref2.tobytes()

@@ -29,6 +29,7 @@ an ndarray) so unit tests and the pipeline share one entry.
 from __future__ import annotations
 
 import hashlib
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -185,11 +186,37 @@ _MAX_KEYS = 4
 _CACHE = ContinuationCache(stride=_STRIDE, max_snapshots=_MAX_SNAPSHOTS,
                            max_keys=_MAX_KEYS)
 _STATE = _CACHE._state  # live alias (same dict object, never rebound).
+_GRID_CACHE: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}
+_EDGE_CACHE: dict[tuple[int, int], np.ndarray] = {}
+_MASK_CACHE_LOCK = threading.Lock()
+_MASK_CACHE_MAX = 4
 
 
 def _reset_state_cache() -> None:
     """Drop every continuation snapshot (tests / after monkeypatched constants)."""
     _CACHE.reset()
+    with _MASK_CACHE_LOCK:
+        _GRID_CACHE.clear()
+        _EDGE_CACHE.clear()
+
+
+def _grids(h: int, w: int) -> tuple[np.ndarray, np.ndarray]:
+    """Cached read-only float32 mgrid coordinates (yy, xx)."""
+    key = (int(h), int(w))
+    with _MASK_CACHE_LOCK:
+        hit = _GRID_CACHE.get(key)
+        if hit is not None:
+            return hit
+        yy, xx = np.mgrid[0:h, 0:w]
+        yy = yy.astype(np.float32)
+        xx = xx.astype(np.float32)
+        yy.setflags(write=False)
+        xx.setflags(write=False)
+        if len(_GRID_CACHE) >= _MASK_CACHE_MAX:
+            _GRID_CACHE.pop(next(iter(_GRID_CACHE)))
+        val = (yy, xx)
+        _GRID_CACHE[key] = val
+        return val
 
 
 def _cache_lookup(key, n: int):
@@ -467,13 +494,23 @@ def _fade_smoothstep(t) -> np.ndarray:
 
 def _deform_edge(h: int, w: int) -> np.ndarray:
     """Border mask that fades the drag to zero over the outer 8%."""
-    yn = np.arange(h, dtype=np.float32)[:, None] / max(h - 1, 1)
-    xn = np.arange(w, dtype=np.float32)[None, :] / max(w - 1, 1)
-    fy = (_fade_smoothstep(yn / _INK_DEFORM_FADE)
-          * _fade_smoothstep((1.0 - yn) / _INK_DEFORM_FADE))
-    fx = (_fade_smoothstep(xn / _INK_DEFORM_FADE)
-          * _fade_smoothstep((1.0 - xn) / _INK_DEFORM_FADE))
-    return (fy * fx).astype(np.float32)
+    key = (int(h), int(w))
+    with _MASK_CACHE_LOCK:
+        hit = _EDGE_CACHE.get(key)
+        if hit is not None:
+            return hit
+        yn = np.arange(h, dtype=np.float32)[:, None] / max(h - 1, 1)
+        xn = np.arange(w, dtype=np.float32)[None, :] / max(w - 1, 1)
+        fy = (_fade_smoothstep(yn / _INK_DEFORM_FADE)
+              * _fade_smoothstep((1.0 - yn) / _INK_DEFORM_FADE))
+        fx = (_fade_smoothstep(xn / _INK_DEFORM_FADE)
+              * _fade_smoothstep((1.0 - xn) / _INK_DEFORM_FADE))
+        arr = (fy * fx).astype(np.float32)
+        arr.setflags(write=False)
+        if len(_EDGE_CACHE) >= _MASK_CACHE_MAX:
+            _EDGE_CACHE.pop(next(iter(_EDGE_CACHE)))
+        _EDGE_CACHE[key] = arr
+        return arr
 
 
 def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
@@ -514,8 +551,8 @@ def _bake(h, w, seed, steps, walls=None, splats: int | None = None, *,
     wall_v = _coerce_walls(walls, vh, vw)
     key = (dh, dw, vh, vw, s, _wall_fingerprint(wall), params, bool(carry_map),
            mode, _color_key(colors) if mode == "photo" else b"")
-    yy_d, xx_d = np.mgrid[0:dh, 0:dw].astype(np.float32)
-    yy_v, xx_v = np.mgrid[0:vh, 0:vw].astype(np.float32)
+    yy_d, xx_d = _grids(dh, dw)
+    yy_v, xx_v = _grids(vh, vw)
     state, start = _cache_lookup(key, n)
     specs = _splat_specs(dh, dw, vh, vw, s, params)
     Sy = Sx = None

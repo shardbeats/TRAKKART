@@ -6,6 +6,7 @@ Hue rotation uses an optional numba kernel (same bytes as numpy).
 from __future__ import annotations
 
 import math
+import threading
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -130,7 +131,9 @@ def apply_grain(img: Image.Image, amount: float = 0.0, seed: int = 0x7A4B) -> Im
     rng = np.random.default_rng(int(seed))
     arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     noise = rng.uniform(-float(amount), float(amount), arr.shape).astype(np.float32)
-    return Image.fromarray(np.clip(arr + noise, 0, 255).astype(np.uint8))
+    arr += noise
+    np.clip(arr, 0, 255, out=arr)
+    return Image.fromarray(arr.astype(np.uint8))
 
 
 def sheen_sweep(img: Image.Image, progress: float = 0.0,
@@ -158,7 +161,34 @@ def sheen_sweep(img: Image.Image, progress: float = 0.0,
     pos = (p * n_loops % 1.0) * 1.5 - 0.25  # travels past both edges
     band = np.exp(-((d - pos) / 0.18) ** 2)
     lift = 1.0 + (amp / 100.0) * band
-    return Image.fromarray(np.clip(arr * lift[..., None], 0, 255).astype(np.uint8))
+    arr *= lift[..., None]
+    np.clip(arr, 0, 255, out=arr)
+    return Image.fromarray(arr.astype(np.uint8))
+
+
+_VIGNETTE_MASKS: dict[tuple[int, int, float], np.ndarray] = {}
+_VIGNETTE_LOCK = threading.Lock()
+_VIGNETTE_MASK_MAX = 4
+
+
+def _vignette_mask(h: int, w: int, strength: float) -> np.ndarray:
+    """Cached read-only float32 radial vignette mask (same bytes as old)."""
+    key = (int(h), int(w), float(strength))
+    with _VIGNETTE_LOCK:
+        hit = _VIGNETTE_MASKS.get(key)
+        if hit is not None:
+            return hit
+        ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+        dx = (xs - w / 2.0) / (w / 2.0)
+        dy = (ys - h / 2.0) / (h / 2.0)
+        d = np.sqrt(dx * dx + dy * dy) / np.sqrt(2.0)
+        mask = 1.0 - np.clip(d, 0.0, 1.0) ** 2 * (float(strength) / 100.0)
+        mask = np.asarray(mask, dtype=np.float32)
+        mask.setflags(write=False)
+        if len(_VIGNETTE_MASKS) >= _VIGNETTE_MASK_MAX:
+            _VIGNETTE_MASKS.pop(next(iter(_VIGNETTE_MASKS)))
+        _VIGNETTE_MASKS[key] = mask
+        return mask
 
 
 def apply_vignette(img: Image.Image, strength: float = 0.0) -> Image.Image:
@@ -167,12 +197,10 @@ def apply_vignette(img: Image.Image, strength: float = 0.0) -> Image.Image:
         return img
     arr = np.asarray(ensure_rgb(img), dtype=np.float32)
     h, w = arr.shape[:2]
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    dx = (xs - w / 2.0) / (w / 2.0)
-    dy = (ys - h / 2.0) / (h / 2.0)
-    d = np.sqrt(dx * dx + dy * dy) / np.sqrt(2.0)
-    mask = 1.0 - np.clip(d, 0.0, 1.0) ** 2 * (float(strength) / 100.0)
-    return Image.fromarray(np.clip(arr * mask[..., None], 0, 255).astype(np.uint8))
+    mask = _vignette_mask(h, w, float(strength))
+    arr *= mask[..., None]
+    np.clip(arr, 0, 255, out=arr)
+    return Image.fromarray(arr.astype(np.uint8))
 
 
 def apply_scanlines(img: Image.Image, every: int = 0, darken: float = 0.4) -> Image.Image:
@@ -181,7 +209,8 @@ def apply_scanlines(img: Image.Image, every: int = 0, darken: float = 0.4) -> Im
         return img
     arr = np.array(ensure_rgb(img), dtype=np.float32)
     arr[int(every) - 1 :: int(every)] *= 1.0 - float(darken)
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    np.clip(arr, 0, 255, out=arr)
+    return Image.fromarray(arr.astype(np.uint8))
 
 
 def scanlines_roll(img: Image.Image, every: int = 0, progress: float = 0.0,
@@ -203,7 +232,8 @@ def scanlines_roll(img: Image.Image, every: int = 0, progress: float = 0.0,
     arr = np.array(ensure_rgb(img), dtype=np.float32)
     rows = (np.arange(arr.shape[0]) + off) % e == e - 1
     arr[rows] *= 1.0 - float(darken)
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    np.clip(arr, 0, 255, out=arr)
+    return Image.fromarray(arr.astype(np.uint8))
 
 
 def replace_white(img: Image.Image, color: str = "") -> Image.Image:
