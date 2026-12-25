@@ -2,7 +2,7 @@
 
 Release history (newest first). Details live in `git log` and `ROADMAP.md`.
 
-## [2.24.0] (sin publicar) — Compresión GIF con gifsicle vendoreado, método none, sesión de clip con proxy, velocidad de interacción y refactor modular
+## [2.24.0] - 2026-12-25 — Compresión GIF con gifsicle vendoreado, método none, sesión de clip con proxy, velocidad de interacción y refactor modular
 - GIF comprimido offline con `gifsicle` vendoreado (`third_party/gifsicle/gifsicle.exe`, v1.97, GPL-2.0-only, solo subproceso): presets `off` (bytes legacy intactos) / `balanced` (`-O3 --lossy=80`, una pasada best-effort) / `social` (ladder con objetivo 1–100 MB, default 10 MB: squeeze a resolución completa, pasada a 64 colores y pasada final con tope 480px; la primera bajo objetivo gana, si no la más pequeña con aviso honesto). Sin binario o ante fallo, fallback Pillow con nota; la línea del plan estima con cota superior por preset. Pines en `tests/test_gif_compress.py`.
 - Build/compliance: `build_portable.py` empaqueta el exe (`--add-data` + copia junto al exe) y `licenses/GPL-2.0.txt`, y escribe `GIFSICLE-BUILD-INFO.txt` junto a `FFMPEG-BUILD-INFO.txt` (nombre, SHA-256, `gifsicle --version`, fuentes, offer escrita). El instalador no cambia (empaqueta `dist/portable/TRAKKART/*` recursivo). About nombra gifsicle como GPL-2.0; `THIRD-PARTY-NOTICES.md` con sección GPL-2.0 (relink N/A: binario, no librería).
 - ROADMAP L1 enmendada por decisión del dueño (se empaqueta con avisos; el historial de la regla external-only se conserva).
