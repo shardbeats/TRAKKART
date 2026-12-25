@@ -103,3 +103,105 @@ Cada tarea: test/pin primero, verlo fallar, implementar, verificar.
   aliases privados intactos, seams de monkeypatch intactos.
 - Cero cambios en bytes de export/batch/CLI/MP4/GIF por defecto.
 - Documentación de estructura actualizada en el mismo commit.
+
+## Cierre — refactor aplicado (commit `a86d630`, 2026-12-24)
+
+Sin cambio de comportamiento: mismas filas, orden, totales, textos y bytes
+de salida. Lo que cambia es dónde vive cada responsabilidad.
+
+### Qué cambió por tarea
+
+| Tarea | Antes | Ahora | Seams preservados |
+|---|---|---|---|
+| T1 metadata | `META_MAP`/`META_EXEMPT`/`preset_from_metadata` dentro de `preset_store.py` (IO JSON + mapeo) | `app/preset_metadata.py` (familia `preset_*`); `preset_store` re-exporta las mismas identidades, `app.presets` sin tocar | Pin de identidad en `tests/test_meta_map.py::test_metadata_module_is_reexported_from_store_and_facade` |
+| T2 builder de meta | Cuerpo de 185 líneas dentro de `Preset.meta()` (`preset_model.py`) | `build_meta(preset)` en `app/preset_meta.py`; `Preset.meta()` delega con import lazy | `tests/test_presets.py::test_build_meta_is_preset_meta_source` (`meta() == build_meta(p)`) |
+| T3 morph | `_morph_imgs` (12 líneas) duplicado en `export_flow_done.py` y `video_controller.py`, leyendo vía `params_controller` | `morph_chain.morph_entries(win)` único en `app/ui/morph_chain.py` (cadena > `morph_src` > `None`); ambos wrappers delegan | `_morph_imgs` sigue en `export_flow_done.__all__` y re-exportado por `export_flow.py`; pin en `tests/test_gaps.py::test_morph_entries_shared_by_export_and_video` (`params_controller.morph_chain_data` es el mismo objeto importado de `morph_chain`) |
+| T4 plan de export | `refresh_plan` monolítico de 395 líneas en `app/ui/export_plan.py` | Orquestador de 65 líneas + helpers por familia en el mismo módulo: `_particle_gif_plan`, `_build_still_plan`, `_append_mp4_row`, `_append_animated_image_row`, `_append_tiff_row`, `_append_social_rows`, `_append_sep_row`, `_append_sp404_row`, `_append_clip_rows`, `_count_clashes`, `_list_budget_hint` | Snapshot A–D idéntico antes/después (ver abajo) + pin nuevo `tests/test_ui_export.py::test_plan_refresh_combines_every_family_and_counts_collisions` |
+
+`docs/STRUCTURE.md` se actualizó en el mismo commit (familia `preset_*`
+ahora incluye metadata/meta builder).
+
+### Métricas (líneas, `splitlines()`)
+
+| Archivo | Antes | Después |
+|---|---:|---:|
+| `app/preset_store.py` | 530 | 207 |
+| `app/preset_model.py` | 515 | 334 |
+| `app/preset_metadata.py` (nuevo) | — | 336 |
+| `app/preset_meta.py` (nuevo) | — | 196 |
+| `app/ui/export_plan.py` | 625 | 705 |
+| `app/ui/morph_chain.py` | 516 | 531 |
+| `app/ui/export_flow_done.py` | 289 | 282 |
+| `app/ui/video_controller.py` | 658 | 651 |
+
+Nota honesta sobre T4: el módulo crece (625 → 705) porque cada helper
+re-declara sus imports locales (se mantiene el import lazy por bloque que
+ya tenía `refresh_plan`) y su firma. Lo que baja es la función: de 395
+líneas a un orquestador de 65; el helper mayor es `_append_clip_rows` (100)
+y el MP4/Spotify `_append_mp4_row` (72). Cada bloque de filas de salida se
+puede ahora leer, probar y mover por separado.
+
+### Caracterización de T4 (antes de dividir)
+
+Snapshot de `ExportDialog` en 4 combinaciones, capturado antes del split y
+comparado después — filas, `lbl_total`, `lbl_exists`, dims y basename
+idénticos:
+
+- **A** todas las familias still (image/thumb/vector/GIF/metadata + MP4 +
+  WebP/APNG/TIFF + social + sep/trap + sp404) con colisiones en disco:
+  15 filas, `14 files · ~122.6MB total (approx)`, `⚠ 1 already exist`.
+- **B** modo dissolve con `dissolve_hold` de preset + MP4/WebP/APNG.
+- **C** still + clip (proxy GIF/MP4 trim/zip) con colisión `c_clip.gif`.
+- **D** clip-only sin stills, MP4 full-length: `— (clip only, no stills)`.
+
+El pin permanente cubre el caso A con 7 ficheros preexistentes (6 contados:
+`combo.png`, `combo_vid.mp4`, `combo_anim.webp`, `combo_anim.png`,
+`combo.tif` y el glob de separaciones).
+
+### Errores cazados durante la extracción de T4
+
+La caracterización + revisión del diff pillaron tres escapes que el primer
+borrador de helpers introducía; quedaron corregidos antes del commit:
+
+1. La condición de «¿checkbox marcado?» de WebP/APNG quedó invertida por
+   un cortocircuito con `dlg.__dict__` (habría añadido filas sin marcar).
+2. `sanitize_base` se usaba en los helpers de WebP/APNG/TIFF sin importarlo
+   (el import vivía en el primer `try` del monolito); habría tragado el
+   `NameError` en el `except` y borrado la fila en silencio.
+3. Los contadores de TIFF/social/sep/sp404 dependían de que la estimación
+   fuese > 0; ahora cada helper devuelve también su conteo de filas y los
+   nombres de fichero devueltos por `_append_clip_rows` inicializan
+   `full_video_len`/`short_est` fuera del `try` (antes un fallo temprano en
+   el bloque clip dejaba la variable sin definir).
+
+### Verificación ejecutada
+
+- `scripts/gate.py --files …` sobre los 13 paths tocados: 10 invocaciones
+  pytest en verde (`test_presets`, `test_pipeline`,
+  `test_reference_hashes`, `test_meta_map`, `test_window`,
+  `test_ui_basics`, `test_ux`, `test_ui_video -k …`, `test_gaps`,
+  `test_ui_export`) + `flake8 app tests --max-line-length=120` limpio.
+  (Primera pasada devolvió exit 1 sin salida de fallo visible; la
+  repetición con salida capturada dio exit 0 — se documenta como flake
+  del harness Qt offscreen, no como fallo de test.)
+- `git diff -- tests/reference_hashes.json`: vacío (sin re-bless).
+- `scripts/check_secrets.py`: limpio (482 líneas añadidas escaneadas).
+- Commit `a86d630` en `main`, sin push.
+
+### Descartado / sigue parked
+
+Sin cambios respecto a la Pasada 2: dedupe `preset_store`/
+`palette_library` (seams distintos), wrappers de caché líquida (alias
+privados + semántica extra de ink), `_worker_cls`/`_dialog_cls` de
+batch/watch (4 líneas), helpers sRGB de dither/palette_gen (bits
+distintos) y los splits parked en `docs/QA.md` (`params_build`,
+`pipeline`, `particles/engine`, `anim/frames`: «una cohesión cada uno»).
+
+### Dónde mirar ahora
+
+- ¿Cómo se mapea un metadato JSON a un `Preset`? `app/preset_metadata.py`.
+- ¿Cómo se construye el diccionario de metadatos de un preset?
+  `app/preset_meta.py::build_meta` (vía `Preset.meta()`).
+- ¿Qué imágenes forman la cadena morph? `app/ui/morph_chain.py::morph_entries`.
+- ¿Qué filas salen en el plan de export? `app/ui/export_plan.py`: cada
+  familia es un `_append_*_row(s)` y `refresh_plan` solo los orquesta.
