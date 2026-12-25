@@ -40,3 +40,9 @@ pública del proyecto, esa feature se audita aparte antes de lanzar.
   antes de cada commit que toque docs o config.
 - Un fichero hostil no debe poder: salir del data dir, agotar memoria
   (caps F1/F4) ni ejecutar código (F5/F7 tratan todo como datos).
+
+## Advisories revisados (Dependabot)
+
+| Fecha | Alerta | Paquete | Veredicto | Motivo |
+|---|---|---|---|---|
+| 2026-12-25 | [GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940](https://github.com/shardbeats/TRAKKART/security/dependabot/1) (media) | `pillow==13.0.0` (`requirements.lock.txt`) | Descartada (`not_used`) | Crash (SIGFPE) solo vía `PIL.ImageMath` división/módulo por `-1` sobre imagen modo `I` de un TIFF hostil. TRAKKART no llama a `ImageMath` (0 usos en `app/`, `tests/`, `tools/`, `scripts/`). Sin release parcheada aún: PyPI sigue en 13.0.0 (fix upstream en Pillow PR #10641, commit `f1d7ae1`). Acción: subir Pillow cuando salga >13.0.0 (PR semanal de Dependabot) y re-verificar. |
