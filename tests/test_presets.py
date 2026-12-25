@@ -22,6 +22,14 @@ def pdir(tmp_path: Path) -> Path:
     return d
 
 
+def test_build_meta_is_preset_meta_source():
+    from app.preset_meta import build_meta
+
+    p = Preset(name="meta", method="floyd", palette="VAPOR",
+               pixel_size=3, threshold=100, export_size=1080)
+    assert p.meta() == build_meta(p)
+
+
 def test_roundtrip(pdir: Path):
     p = Preset(name="My Test", method="floyd", palette="VAPOR", pixel_size=3, threshold=100)
     path = save_preset(p, pdir)

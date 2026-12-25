@@ -27,6 +27,17 @@ def test_row_shape():
         assert isinstance(key, str) and isinstance(section, str) and isinstance(mkey, str)
 
 
+def test_metadata_module_is_reexported_from_store_and_facade():
+    import app.preset_metadata as pm
+    import app.preset_store as ps
+    import app.presets as facade
+
+    assert ps.META_MAP is pm.META_MAP
+    assert ps.META_EXEMPT is pm.META_EXEMPT
+    assert ps.preset_from_metadata is pm.preset_from_metadata
+    assert facade.preset_from_metadata is pm.preset_from_metadata
+
+
 def test_metadata_sections_land_on_preset():
     from app.preset_store import preset_from_metadata
 

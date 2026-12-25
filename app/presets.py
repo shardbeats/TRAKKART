@@ -1,7 +1,8 @@
 """TRAKKART presets — JSON in presets/ (bundled + user).
 
 Thin re-export facade (SPLIT F): the schema lives in app.preset_schema,
-the Preset model in app.preset_model and the store IO in app.preset_store.
+the Preset model in app.preset_model, the store IO in app.preset_store
+and the metadata mapping in app.preset_metadata.
 This module holds no logic; every name below is the same object
 (identity preserved: `isinstance`/`is` safe).
 

@@ -183,16 +183,9 @@ def estimate_vector_cells(win, preset) -> tuple[int, int] | None:
 
 def _morph_imgs(win) -> list | None:
     """Chain entries (with per-image crop) for morph export (None = dissolve)."""
-    try:
-        from app.ui import params_controller as _par
+    from app.ui.morph_chain import morph_entries
 
-        chain = _par.morph_chain_data(win)
-        if chain:
-            return chain
-        single = getattr(win, "morph_src", None)
-        return [single] if single is not None else None
-    except Exception:  # noqa: BLE001
-        return None
+    return morph_entries(win)
 
 
 def morph_src_for_mode(win, mode: str) -> list | None:

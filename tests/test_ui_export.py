@@ -191,6 +191,49 @@ def test_export_dialog_plan_and_options(qt_app):
     close_dialog(dlg)
 
 
+def test_plan_refresh_combines_every_family_and_counts_collisions(tmp_path, qt_app):
+    from app.ui.export_dialog import ExportDialog
+    from tests.conftest import close_dialog
+
+    out_dir = tmp_path / "all"
+    out_dir.mkdir()
+    for fname in ("combo.png", "combo_vid.mp4", "combo_anim.webp",
+                  "combo_anim.png", "combo.tif", "combo_sep_dark.png",
+                  "combo_sp404.bmp"):
+        (out_dir / fname).write_bytes(b"x")
+    dlg = ExportDialog(_img(), {"ratio": "1:1"}, base="combo",
+                       out_dir=str(out_dir), size=1920, mp4=True, webp=True,
+                       apng=True, tiff=True, social=True, sep=True, sp404=True,
+                       gif_frames=12, gif_fps=12)
+    try:
+        dlg._video_ok = True
+        for chk in (dlg.chk_image, dlg.chk_thumb, dlg.chk_vector, dlg.chk_anim,
+                    dlg.chk_meta, dlg.chk_mp4, dlg.chk_webp, dlg.chk_apng,
+                    dlg.chk_tiff, dlg.chk_social, dlg.chk_sep, dlg.chk_sp404):
+            chk.setChecked(True)
+        rows = [dlg.list_files.item(i).text() for i in range(dlg.list_files.count())]
+        prefixes = [r.split("  (")[0] for r in rows]
+        expected = [
+            "combo.png", "combo_thumb1080p.png", "combo_vector.svg",
+            "combo_gif.gif", "combo_metadata.json", "combo_vid.mp4",
+            "combo_anim.webp", "combo_anim.png", "combo.tif",
+            "combo_social_yt.png", "combo_social_916.png", "combo_social_11.png",
+            "3 social files", "combo_sep_*.png",
+            "combo_sp404.bmp (128×64 1-bit · ~1KB)",
+        ]
+        assert prefixes == expected
+        assert rows[-3] == "3 social files  (~1.4MB total)"
+        assert rows[-2].startswith("combo_sep_*.png  (4 plates · ")
+        assert rows[-1] == "combo_sp404.bmp (128×64 1-bit · ~1KB)"
+        assert dlg.lbl_total.text() == "14 files · ~122.6MB total (approx)"
+        assert dlg.lbl_exists.text() == "⚠ 6 already exist — you'll be asked"
+        assert dlg.btn_export.isEnabled() is True
+        assert dlg.lbl_dims.text() == "1920×1920 (from CANVAS)"
+        assert dlg.lbl_basename.text() == "Files start with: combo"
+    finally:
+        close_dialog(dlg)
+
+
 def test_export_dialog_size_and_format(qt_app):
     # Single doc: the size comes from CANVAS, the dialog only shows it.
     from app.exporter import ExportSelection, plan_export

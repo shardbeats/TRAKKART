@@ -223,29 +223,26 @@ def _list_budget_note(n_frames: int, w: int, h: int) -> str:
     return ""
 
 
-def refresh_plan(dlg) -> None:
-    """Rebuild the plan list, weights, collision and readiness notes."""
-    if not getattr(dlg, "_ready", False):
-        return
-    # R8: particle GIF plan once (256f cap, chain unknown -> 1 segment):
-    # transitions + forms feed the hold-collapse-aware anim estimate
-    # below AND the WebP line (same capped list).
-    go_d = dlg._gif_opts()
-    gif_trans = None
-    gif_forms = None
+def _particle_gif_plan(dlg, go_d) -> tuple:
+    """Return (transition frames, forms) for dissolve/morph, else (None, None)."""
     try:
-        mode_d = str(go_d.get("mode", "both"))
-        if mode_d in ("dissolve", "morph") and getattr(dlg, "_preset", None) is not None:
-            from app.gif import MAX_TOTAL_FRAMES, plan_dissolve as _plan_d
+        mode = str(go_d.get("mode", "both"))
+        if mode in ("dissolve", "morph") and getattr(dlg, "_preset", None) is not None:
+            from app.gif import MAX_TOTAL_FRAMES, plan_dissolve
 
-            p_d = getattr(dlg, "_preset", None)
-            hold_d = float(getattr(p_d, "dissolve_hold", 0.0) or 0.0)
-            plan_d = _plan_d(int(go_d["frames"]),
-                             1, max(2, min(60, int(go_d.get("fps", 8)))),
-                             hold_d, None, cap=MAX_TOTAL_FRAMES)
-            gif_trans, gif_forms = int(plan_d["n_trans"]), 2
+            preset = getattr(dlg, "_preset", None)
+            hold = float(getattr(preset, "dissolve_hold", 0.0) or 0.0)
+            plan = plan_dissolve(int(go_d["frames"]),
+                                 1, max(2, min(60, int(go_d.get("fps", 8)))),
+                                 hold, None, cap=MAX_TOTAL_FRAMES)
+            return int(plan["n_trans"]), 2
     except Exception:  # noqa: BLE001
-        gif_trans, gif_forms = None, None
+        pass
+    return None, None
+
+
+def _build_still_plan(dlg, go_d, gif_trans, gif_forms) -> list:
+    """Update canvas/base labels and return the still-export plan rows."""
     try:
         from app.canvas import output_budget_note, output_megapixels
         from app.exporter import ExportOptions, plan_export, sanitize_base
@@ -279,275 +276,302 @@ def refresh_plan(dlg) -> None:
             icc=bool(dlg.chk_icc.isChecked()),
         )
         if not dlg._still_enabled or dlg._img is None:
-            plan = []  # clip-only: no still files planned
-        else:
-            plan = plan_export(
-                dlg._img, opts, meta=dlg._meta,
-                has_vector=True, has_gif=True,
-                extra={"vector_cells": dlg._vector_cells or (0, 0),
-                       "gif_frames": int(go_d["frames"]),
-                       "gif_size": int(go_d["size"]),
-                       "gif_compress": str(go_d.get("gif_compress", "off")),
-                       "gif_trans": gif_trans, "gif_forms": gif_forms},
-            )
+            return []  # clip-only: no still files planned
+        return plan_export(
+            dlg._img, opts, meta=dlg._meta,
+            has_vector=True, has_gif=True,
+            extra={"vector_cells": dlg._vector_cells or (0, 0),
+                   "gif_frames": int(go_d["frames"]),
+                   "gif_size": int(go_d["size"]),
+                   "gif_compress": str(go_d.get("gif_compress", "off")),
+                   "gif_trans": gif_trans, "gif_forms": gif_forms},
+        )
     except ValueError:
-        plan = []
-    dlg.list_files.clear()
-    total = 0
-    for _, fname, est in plan:
-        dlg.list_files.addItem(f"{fname}  ({fmt_size(est)})")
-        total += est
-    n = len(plan)
-    webp_fname = ""
-    apng_fname = ""
+        return []
+
+
+def _append_mp4_row(dlg) -> tuple:
+    """Append the MP4 plan row; return (filename, estimate, readiness hint)."""
+    if not (dlg.chk_mp4.isChecked() and dlg._video_ok):
+        return "", 0, ""
     mp4_fname = ""
     mp4_hint = ""
-    if dlg.chk_mp4.isChecked() and dlg._video_ok:
-        try:
-            dw, dh = doc_wh(dlg)
+    est = 0
+    try:
+        dw, dh = doc_wh(dlg)
+        go = dlg._gif_opts()
+        nf = int(go["frames"])
+        fps_m = max(2, min(60, int(go.get("fps", 8))))
+        mode_m = str(go.get("mode", "both"))
+        total_m = nf
+        n_trans_m = min(64, max(2, nf))
+        if mode_m in ("dissolve", "morph") and getattr(dlg, "_preset", None) is not None:
+            try:
+                from app.gif import MAX_MP4_FRAMES, plan_dissolve
+
+                p = getattr(dlg, "_preset", None)
+                hold_m = float(getattr(p, "dissolve_hold", 0.0) or 0.0)
+                # Chain length unknown here (session-only); 1 segment
+                # is the conservative estimate for the plan line.
+                # Hold-manda: derived total, no Length target.
+                plan_m = plan_dissolve(nf, 1, fps_m, hold_m,
+                                       None, cap=MAX_MP4_FRAMES)
+                total_m = int(plan_m["total"])
+                n_trans_m = int(plan_m["n_trans"])
+            except Exception:  # noqa: BLE001
+                total_m = nf
+        from app.gif import estimate_mp4, mp4_dims_exact
+        from app.exporter import mp4_name, sanitize_base as _san
+
+        mw, mh = mp4_dims_exact(dw, dh, str(go.get("mp4_size", "1080p")))
+        est = estimate_mp4(mw, mh, n_trans_m, max(0, total_m - n_trans_m))
+        mp4_fname = mp4_name(_san(dlg.edit_base.text().strip() or "cover"))
+        dlg.list_files.addItem(f"{mp4_fname}  ({fmt_size(est)} · {mw}×{mh})")
+        if est > 400 * 1024 * 1024:
+            mp4_hint = (f"⚠ MP4 ~{fmt_size(est)} — heavy: pick 720p, "
+                        "30fps, less Hold or fewer frames.")
+        elif est > 100 * 1024 * 1024:
+            mp4_hint = (f"MP4 ~{fmt_size(est)} — consider 720p / "
+                        "30fps / less Hold.")
+        # Spotify strictness (9:16 exact + 720-1080 tall + 3-8s):
+        # the plan ships snapped dims (mw×mh), so the note only
+        # explains what snapping changed and what is still off.
+        actual_m = total_m / max(1, fps_m)
+        if abs(dw / max(1, dh) - 9 / 16) < 0.01:
+            from app.canvas import is_exact_ratio as _is_exact
+
+            try:
+                doc_exact = bool(_is_exact(dw, dh, "9:16"))
+            except Exception:  # noqa: BLE001
+                doc_exact = True
+            notes_916: list[str] = []
+            if not doc_exact:
+                notes_916.append(
+                    f"inexact doc — MP4 ships snapped exact "
+                    f"({mw}×{mh}); SPOTIFY_916 (576×1024) + "
+                    f"MP4 Canvas is exact end to end.")
+            if mh < 720 or mh > 1080:
+                notes_916.append(
+                    f"MP4 is {mh}px tall — Spotify wants "
+                    f"720-1080 (Canvas keeps the doc height).")
+            if actual_m < 3.0 or actual_m > 8.0:
+                notes_916.append("out of the Spotify 3–8s window.")
+            if notes_916:
+                note = "· 9:16 Spotify: " + " ".join(notes_916)
+                mp4_hint = f"{mp4_hint} {note}" if mp4_hint else note
+    except Exception:  # noqa: BLE001
+        pass
+    return mp4_fname, est, mp4_hint
+
+
+def _append_animated_image_row(dlg, kind: str, gif_trans, gif_forms) -> tuple:
+    """Append the WebP or APNG plan row; return (filename, estimate)."""
+    if not getattr(dlg, f"chk_{kind}").isChecked():
+        return "", 0
+    fname = ""
+    est = 0
+    try:
+        from app.exporter import apng_name, sanitize_base, webp_name
+        from app.gif import estimate_apng, estimate_webp
+
+        dw, dh = doc_wh(dlg)
+        if gif_trans is None:
             go = dlg._gif_opts()
-            nf = int(go["frames"])
-            fps_m = max(2, min(60, int(go.get("fps", 8))))
-            mode_m = str(go.get("mode", "both"))
-            total_m = nf
-            n_trans_m = min(64, max(2, nf))
-            if mode_m in ("dissolve", "morph") and getattr(dlg, "_preset", None) is not None:
-                try:
-                    from app.gif import MAX_MP4_FRAMES, plan_dissolve
+            n_trans, forms = int(go["frames"]), 0
+        else:
+            n_trans, forms = gif_trans, gif_forms
+        if kind == "webp":
+            est = estimate_webp(n_trans, dw, dh, forms)
+            fname = webp_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
+        else:
+            est = estimate_apng(n_trans, dw, dh, forms)
+            fname = apng_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
+        dlg.list_files.addItem(f"{fname}  ({fmt_size(est)} · {dw}×{dh})")
+    except Exception:  # noqa: BLE001
+        pass
+    return fname, est
 
-                    p = getattr(dlg, "_preset", None)
-                    hold_m = float(getattr(p, "dissolve_hold", 0.0) or 0.0)
-                    # Chain length unknown here (session-only); 1 segment
-                    # is the conservative estimate for the plan line.
-                    # Hold-manda: derived total, no Length target.
-                    plan_m = plan_dissolve(nf, 1, fps_m, hold_m,
-                                           None, cap=MAX_MP4_FRAMES)
-                    total_m = int(plan_m["total"])
-                    n_trans_m = int(plan_m["n_trans"])
-                except Exception:  # noqa: BLE001
-                    total_m = nf
-            from app.gif import estimate_mp4, mp4_dims_exact
-            from app.exporter import mp4_name, sanitize_base as _san
 
-            mw, mh = mp4_dims_exact(dw, dh, str(go.get("mp4_size", "1080p")))
-            est = estimate_mp4(mw, mh, n_trans_m, max(0, total_m - n_trans_m))
-            mp4_fname = mp4_name(_san(dlg.edit_base.text().strip() or "cover"))
-            dlg.list_files.addItem(f"{mp4_fname}  ({fmt_size(est)} · {mw}×{mh})")
-            total += est
-            n += 1
-            if est > 400 * 1024 * 1024:
-                mp4_hint = (f"⚠ MP4 ~{fmt_size(est)} — heavy: pick 720p, "
-                            "30fps, less Hold or fewer frames.")
-            elif est > 100 * 1024 * 1024:
-                mp4_hint = (f"MP4 ~{fmt_size(est)} — consider 720p / "
-                            "30fps / less Hold.")
-            # Spotify strictness (9:16 exact + 720-1080 tall + 3-8s):
-            # the plan ships snapped dims (mw×mh), so the note only
-            # explains what snapping changed and what is still off.
-            actual_m = total_m / max(1, fps_m)
-            if abs(dw / max(1, dh) - 9 / 16) < 0.01:
-                from app.canvas import is_exact_ratio as _is_exact
+def _append_tiff_row(dlg) -> tuple:
+    """Append the TIFF plan row; return (filename, estimate)."""
+    if not dlg.chk_tiff.isChecked():
+        return "", 0
+    fname = ""
+    est = 0
+    try:
+        from app.exporter import estimate_tiff, sanitize_base, tiff_name
 
-                try:
-                    doc_exact = bool(_is_exact(dw, dh, "9:16"))
-                except Exception:  # noqa: BLE001
-                    doc_exact = True
-                notes_916: list[str] = []
-                if not doc_exact:
-                    notes_916.append(
-                        f"inexact doc — MP4 ships snapped exact "
-                        f"({mw}×{mh}); SPOTIFY_916 (576×1024) + "
-                        f"MP4 Canvas is exact end to end.")
-                if mh < 720 or mh > 1080:
-                    notes_916.append(
-                        f"MP4 is {mh}px tall — Spotify wants "
-                        f"720-1080 (Canvas keeps the doc height).")
-                if actual_m < 3.0 or actual_m > 8.0:
-                    notes_916.append("out of the Spotify 3–8s window.")
-                if notes_916:
-                    note = "· 9:16 Spotify: " + " ".join(notes_916)
-                    mp4_hint = f"{mp4_hint} {note}" if mp4_hint else note
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_webp.isChecked():
-        try:
-            from app.exporter import webp_name
-            from app.gif import estimate_webp
+        dw, dh = doc_wh(dlg)
+        est = estimate_tiff(dw, dh)
+        fname = tiff_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
+        dlg.list_files.addItem(f"{fname}  ({fmt_size(est)} · {dw}×{dh} LZW)")
+    except Exception:  # noqa: BLE001
+        return "", 0
+    return fname, est
 
-            dw, dh = doc_wh(dlg)
-            if gif_trans is None:
-                go = dlg._gif_opts()
-                n_trans_w, forms_w = int(go["frames"]), 0
-            else:
-                n_trans_w, forms_w = gif_trans, gif_forms
-            est_w = estimate_webp(n_trans_w, dw, dh, forms_w)
-            webp_fname = webp_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
-            dlg.list_files.addItem(f"{webp_fname}  ({fmt_size(est_w)} · {dw}×{dh})")
-            total += est_w
-            n += 1
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_apng.isChecked():
-        try:
-            from app.exporter import apng_name
-            from app.gif import estimate_apng
 
-            dw, dh = doc_wh(dlg)
-            if gif_trans is None:
-                go = dlg._gif_opts()
-                n_trans_a, forms_a = int(go["frames"]), 0
-            else:
-                n_trans_a, forms_a = gif_trans, gif_forms
-            est_a = estimate_apng(n_trans_a, dw, dh, forms_a)
-            apng_fname = apng_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
-            dlg.list_files.addItem(f"{apng_fname}  ({fmt_size(est_a)} · {dw}×{dh})")
-            total += est_a
-            n += 1
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_tiff.isChecked():
-        try:
-            from app.exporter import estimate_tiff, tiff_name
+def _append_social_rows(dlg) -> tuple:
+    """Append the social-pack rows; return (estimate, file count)."""
+    if not dlg.chk_social.isChecked():
+        return 0, 0
+    try:
+        from app.exporter import sanitize_base
+        from app.social import estimate_pack, pack_names
 
-            dw, dh = doc_wh(dlg)
-            est_t = estimate_tiff(dw, dh)
-            tiff_fname = tiff_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
-            dlg.list_files.addItem(f"{tiff_fname}  ({fmt_size(est_t)} · {dw}×{dh} LZW)")
-            total += est_t
-            n += 1
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_social.isChecked():
-        try:
-            from app.social import estimate_pack, pack_names
+        fmt_eff = "png" if dlg.chk_lossless.isChecked() else dlg.cmb_format.currentText()
+        base_eff = sanitize_base(dlg.edit_base.text().strip() or "cover")
+        est = estimate_pack(fmt_eff, int(dlg.spn_quality.value()))
+        for stem, fname in pack_names(base_eff, fmt_eff).items():
+            dlg.list_files.addItem(f"{fname}  ({stem})")
+        dlg.list_files.addItem(f"3 social files  ({fmt_size(est)} total)")
+        return est, 3
+    except Exception:  # noqa: BLE001
+        return 0, 0
 
-            fmt_eff = "png" if dlg.chk_lossless.isChecked() else dlg.cmb_format.currentText()
-            base_eff = sanitize_base(dlg.edit_base.text().strip() or "cover")
-            est_p = estimate_pack(fmt_eff, int(dlg.spn_quality.value()))
-            for stem, fname in pack_names(base_eff, fmt_eff).items():
-                dlg.list_files.addItem(f"{fname}  ({stem})")
-            dlg.list_files.addItem(f"3 social files  ({fmt_size(est_p)} total)")
-            total += est_p
-            n += 3
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_sep.isChecked():
-        # R9: plate hexes need the render (SOURCE extracts); the plan
-        # shows the count line, the post-accept alert lists exact files.
-        try:
-            from app.separations import estimate_sep, plate_count
 
-            dw, dh = doc_wh(dlg)
-            n_plates = plate_count(getattr(dlg, "_preset", None))
-            est_s = estimate_sep(dw, dh, n_plates)
-            safe = sanitize_base(dlg.edit_base.text().strip() or "cover")
-            trap = " · trap" if dlg.chk_trap.isChecked() else ""
-            dlg.list_files.addItem(f"{safe}_sep_*.png  ({n_plates} plates{trap} · {fmt_size(est_s)})")
-            total += est_s
-            n += 1
-        except Exception:  # noqa: BLE001
-            pass
-    if dlg.chk_sp404.isChecked():
-        # One 128x64 1-bit BMP of the current still (~1KB); the user
-        # renames/organizes it (startup_N / screen_saver_N) by hand.
+def _append_sep_row(dlg) -> tuple:
+    """Append the separations summary row; return (estimate, file count)."""
+    if not dlg.chk_sep.isChecked():
+        return 0, 0
+    # R9: plate hexes need the render (SOURCE extracts); the plan
+    # shows the count line, the post-accept alert lists exact files.
+    try:
+        from app.exporter import sanitize_base
+        from app.separations import estimate_sep, plate_count
+
+        dw, dh = doc_wh(dlg)
+        n_plates = plate_count(getattr(dlg, "_preset", None))
+        est = estimate_sep(dw, dh, n_plates)
         safe = sanitize_base(dlg.edit_base.text().strip() or "cover")
-        dlg.list_files.addItem(f"{safe}_sp404.bmp (128×64 1-bit · ~1KB)")
-        total += 2048
-        n += 1
-    clip_names = []
+        trap = " · trap" if dlg.chk_trap.isChecked() else ""
+        dlg.list_files.addItem(
+            f"{safe}_sep_*.png  ({n_plates} plates{trap} · {fmt_size(est)})")
+        return est, 1
+    except Exception:  # noqa: BLE001
+        return 0, 0
+
+
+def _append_sp404_row(dlg) -> tuple:
+    """Append the SP-404 one-liner row; return (estimate, file count)."""
+    if not dlg.chk_sp404.isChecked():
+        return 0, 0
+    from app.exporter import sanitize_base
+
+    # One 128x64 1-bit BMP of the current still (~1KB); the user
+    # renames/organizes it (startup_N / screen_saver_N) by hand.
+    safe = sanitize_base(dlg.edit_base.text().strip() or "cover")
+    dlg.list_files.addItem(f"{safe}_sp404.bmp (128×64 1-bit · ~1KB)")
+    return 2048, 1
+
+
+def _append_clip_rows(dlg) -> tuple:
+    """Append clip output rows; return (names, mp4 warn, track warn, est, count)."""
+    clip_names: list[str] = []
     clip_mp4_warn = ""
     clip_track_warn = ""
-    if getattr(dlg, "_clip_info", None) is not None:
-        try:
-            from app.ui.clip_controller import clip_names as _clip_names
-
-            safe = sanitize_base(dlg.edit_base.text().strip() or "cover")
-            try:
-                full_mp4 = bool(
-                    dlg.chk_clip_full is not None
-                    and dlg.chk_clip_full.isChecked()
-                    and dlg.chk_clip_full.isEnabled())
-            except Exception:  # noqa: BLE001
-                full_mp4 = False
-            full_note = ""
-            full_est = 0
-            full_video_len = None
-            if full_mp4:
-                try:
-                    from app.clip import clip_full_length
-                    from app.gif import estimate_clip_mp4
-
-                    ci = dlg._clip_info
-                    plan = clip_full_length(str(ci.get("path", "")),
-                                            float(ci.get("start_s", 0.0) or 0.0))
-                    total_f = plan["total_frames"]
-                    try:
-                        fps_f = max(2, min(60, int(dlg.spn_clip_fps.value())))
-                    except Exception:  # noqa: BLE001
-                        fps_f = 24
-                    if total_f:
-                        full_video_len = total_f / max(1, fps_f)
-                    noise = dlg._clip_noise()
-                    cw, ch_ = dlg._clip_est_wh()
-                    full_est = (estimate_clip_mp4(cw, ch_, total_f or 0, noise,
-                                                  dlg._clip_q())
-                                if total_f else 0)
-                    res_tag = "source" if dlg._clip_res() == "source" else "720p"
-                    q_tag = f"q{dlg._clip_q()}"
-                    full_note = (f"full {total_f}f"
-                                 if total_f is not None else "full length")
-                    full_note += f", {res_tag}, {q_tag}"
-                    if full_est:
-                        full_note += f", {fmt_size(full_est)}"
-                    if plan.get("capped"):
-                        full_note += ", capped 3600f"
-                except Exception:  # noqa: BLE001
-                    full_note = "full length"
-            for kind, want in (("gif", dlg.chk_clip_gif.isChecked()),
-                               ("mp4", dlg.chk_clip_mp4.isChecked()
-                                and dlg._video_ok),
-                               ("zip", dlg.chk_clip_zip.isChecked())):
-                if want:
-                    fname = _clip_names(safe)[kind]
-                    clip_names.append(fname)
-                    if kind == "mp4":
-                        if full_mp4:
-                            dlg.list_files.addItem(
-                                f"{fname}  ({full_note}, streaming, rendered at export)")
-                            total += full_est
-                        else:
-                            short_est = dlg._clip_short_mp4_est()
-                            if short_est:
-                                res_tag = ("source" if dlg._clip_res() == "source"
-                                           else "720p")
-                                dlg.list_files.addItem(
-                                    f"{fname}  (trim {dlg._clip_info.get('span', 0)}f"
-                                    f", {res_tag}, q{dlg._clip_q()}"
-                                    f", {fmt_size(short_est)}, rendered at export)")
-                                total += short_est
-                            else:
-                                dlg.list_files.addItem(f"{fname}  (clip, rendered at export)")
-                    else:
-                        dlg.list_files.addItem(f"{fname}  (clip, rendered at export)")
-                    n += 1
-                    if kind == "mp4":
-                        est = full_est if full_mp4 else short_est
-                        for thresh, word in ((400 * 1024 * 1024, "heavy"),
-                                             (100 * 1024 * 1024, "consider 720p / lower grain")):
-                            if est and est > thresh:
-                                clip_mp4_warn = f"Clip MP4 ~{fmt_size(est)} — {word}."
-                                break
-        except Exception:  # noqa: BLE001
-            clip_names = []
-            clip_mp4_warn = ""
-            clip_track_warn = ""
-        if (dlg.chk_clip_mp4 is not None and dlg._clip_info is not None
-                and dlg.chk_clip_mp4.isChecked()):
-            clip_track_warn = dlg._clip_track_warn(full_video_len)
-    dlg.lbl_total.setText(
-        f"{n} {'file' if n == 1 else 'files'} · {fmt_size(total)} total (approx)")
-    dlg.btn_export.setEnabled(n > 0)
+    total = 0
+    count = 0
+    full_video_len = None
+    short_est = 0
+    if getattr(dlg, "_clip_info", None) is None:
+        return clip_names, clip_mp4_warn, clip_track_warn, total, count
     try:
+        from app.exporter import sanitize_base
+        from app.ui.clip_controller import clip_names as _clip_names
+
+        safe = sanitize_base(dlg.edit_base.text().strip() or "cover")
+        try:
+            full_mp4 = bool(
+                dlg.chk_clip_full is not None
+                and dlg.chk_clip_full.isChecked()
+                and dlg.chk_clip_full.isEnabled())
+        except Exception:  # noqa: BLE001
+            full_mp4 = False
+        full_note = ""
+        full_est = 0
+        full_video_len = None
+        if full_mp4:
+            try:
+                from app.clip import clip_full_length
+                from app.gif import estimate_clip_mp4
+
+                ci = dlg._clip_info
+                plan = clip_full_length(str(ci.get("path", "")),
+                                        float(ci.get("start_s", 0.0) or 0.0))
+                total_f = plan["total_frames"]
+                try:
+                    fps_f = max(2, min(60, int(dlg.spn_clip_fps.value())))
+                except Exception:  # noqa: BLE001
+                    fps_f = 24
+                if total_f:
+                    full_video_len = total_f / max(1, fps_f)
+                noise = dlg._clip_noise()
+                cw, ch_ = dlg._clip_est_wh()
+                full_est = (estimate_clip_mp4(cw, ch_, total_f or 0, noise,
+                                              dlg._clip_q())
+                            if total_f else 0)
+                res_tag = "source" if dlg._clip_res() == "source" else "720p"
+                q_tag = f"q{dlg._clip_q()}"
+                full_note = (f"full {total_f}f"
+                             if total_f is not None else "full length")
+                full_note += f", {res_tag}, {q_tag}"
+                if full_est:
+                    full_note += f", {fmt_size(full_est)}"
+                if plan.get("capped"):
+                    full_note += ", capped 3600f"
+            except Exception:  # noqa: BLE001
+                full_note = "full length"
+        for kind, want in (("gif", dlg.chk_clip_gif.isChecked()),
+                           ("mp4", dlg.chk_clip_mp4.isChecked() and dlg._video_ok),
+                           ("zip", dlg.chk_clip_zip.isChecked())):
+            if want:
+                fname = _clip_names(safe)[kind]
+                clip_names.append(fname)
+                if kind == "mp4":
+                    if full_mp4:
+                        dlg.list_files.addItem(
+                            f"{fname}  ({full_note}, streaming, rendered at export)")
+                        total += full_est
+                    else:
+                        short_est = dlg._clip_short_mp4_est()
+                        if short_est:
+                            res_tag = ("source" if dlg._clip_res() == "source"
+                                       else "720p")
+                            dlg.list_files.addItem(
+                                f"{fname}  (trim {dlg._clip_info.get('span', 0)}f"
+                                f", {res_tag}, q{dlg._clip_q()}"
+                                f", {fmt_size(short_est)}, rendered at export)")
+                            total += short_est
+                        else:
+                            dlg.list_files.addItem(
+                                f"{fname}  (clip, rendered at export)")
+                else:
+                    dlg.list_files.addItem(f"{fname}  (clip, rendered at export)")
+                count += 1
+                if kind == "mp4":
+                    est = full_est if full_mp4 else short_est
+                    for thresh, word in ((400 * 1024 * 1024, "heavy"),
+                                         (100 * 1024 * 1024,
+                                          "consider 720p / lower grain")):
+                        if est and est > thresh:
+                            clip_mp4_warn = f"Clip MP4 ~{fmt_size(est)} — {word}."
+                            break
+    except Exception:  # noqa: BLE001
+        clip_names = []
+        clip_mp4_warn = ""
+        clip_track_warn = ""
+    if (dlg.chk_clip_mp4 is not None and dlg._clip_info is not None
+            and dlg.chk_clip_mp4.isChecked()):
+        clip_track_warn = dlg._clip_track_warn(full_video_len)
+    return clip_names, clip_mp4_warn, clip_track_warn, total, count
+
+
+def _count_clashes(dlg, plan, mp4_fname, webp_fname, apng_fname, clip_names) -> int:
+    """Count existing destination files that overlap the plan."""
+    try:
+        from app.exporter import sanitize_base
+        from app.social import pack_names as _pack_names
+
         dest = Path(dlg.edit_dir.text())
         clashing = sum(1 for _, fname, _ in plan if (dest / fname).exists())
         if mp4_fname and (dest / mp4_fname).exists():
@@ -560,15 +584,15 @@ def refresh_plan(dlg) -> None:
             try:
                 from app.exporter import tiff_name as _tiff_name
 
-                if (dest / _tiff_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))).exists():
+                tiff = _tiff_name(sanitize_base(dlg.edit_base.text().strip() or "cover"))
+                if (dest / tiff).exists():
                     clashing += 1
             except OSError:
                 pass
         if dlg.chk_social.isChecked():
             try:
-                from app.social import pack_names as _pack_names
-
-                fmt_c = "png" if dlg.chk_lossless.isChecked() else dlg.cmb_format.currentText()
+                fmt_c = ("png" if dlg.chk_lossless.isChecked()
+                         else dlg.cmb_format.currentText())
                 base_c = sanitize_base(dlg.edit_base.text().strip() or "cover")
                 clashing += sum(1 for f in _pack_names(base_c, fmt_c).values()
                                 if (dest / f).exists())
@@ -586,8 +610,77 @@ def refresh_plan(dlg) -> None:
                     clashing += 1
             except OSError:
                 pass
+        return clashing
     except OSError:
-        clashing = 0
+        return 0
+
+
+def _list_budget_hint(dlg, go_d) -> str:
+    """Warn when list formats would exceed the frame/RAM budget."""
+    try:
+        mode_l = str(go_d.get("mode", "both"))
+        want_list = (_is_checked(dlg, "chk_anim") or _is_checked(dlg, "chk_webp")
+                     or _is_checked(dlg, "chk_apng"))
+        if want_list and mode_l not in ("dissolve", "morph"):
+            dw, dh = doc_wh(dlg)
+            side = int(go_d.get("size", max(dw, dh)) or max(dw, dh))
+            r = side / max(1, max(dw, dh))
+            return _list_budget_note(
+                int(go_d.get("frames", 0)),
+                max(1, round(dw * r)), max(1, round(dh * r)))
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def refresh_plan(dlg) -> None:
+    """Rebuild the plan list, weights, collision and readiness notes."""
+    if not getattr(dlg, "_ready", False):
+        return
+    # R8: particle GIF plan once (256f cap, chain unknown -> 1 segment):
+    # transitions + forms feed the hold-collapse-aware anim estimate
+    # below AND the WebP line (same capped list).
+    go_d = dlg._gif_opts()
+    gif_trans, gif_forms = _particle_gif_plan(dlg, go_d)
+    plan = _build_still_plan(dlg, go_d, gif_trans, gif_forms)
+    dlg.list_files.clear()
+    total = 0
+    for _, fname, est in plan:
+        dlg.list_files.addItem(f"{fname}  ({fmt_size(est)})")
+        total += est
+    n = len(plan)
+    mp4_fname, mp4_est, mp4_hint = _append_mp4_row(dlg)
+    if mp4_fname:
+        total += mp4_est
+        n += 1
+    webp_fname, webp_est = _append_animated_image_row(dlg, "webp", gif_trans, gif_forms)
+    if webp_fname:
+        total += webp_est
+        n += 1
+    apng_fname, apng_est = _append_animated_image_row(dlg, "apng", gif_trans, gif_forms)
+    if apng_fname:
+        total += apng_est
+        n += 1
+    tiff_fname, tiff_est = _append_tiff_row(dlg)
+    if tiff_fname:
+        total += tiff_est
+        n += 1
+    social_est, social_count = _append_social_rows(dlg)
+    total += social_est
+    n += social_count
+    sep_est, sep_count = _append_sep_row(dlg)
+    total += sep_est
+    n += sep_count
+    sp404_est, sp404_count = _append_sp404_row(dlg)
+    total += sp404_est
+    n += sp404_count
+    clip_names, clip_mp4_warn, clip_track_warn, clip_est, clip_count = _append_clip_rows(dlg)
+    total += clip_est
+    n += clip_count
+    dlg.lbl_total.setText(
+        f"{n} {'file' if n == 1 else 'files'} · {fmt_size(total)} total (approx)")
+    dlg.btn_export.setEnabled(n > 0)
+    clashing = _count_clashes(dlg, plan, mp4_fname, webp_fname, apng_fname, clip_names)
     notes = []
     if clashing:
         notes.append(f"⚠ {clashing} already exist — you'll be asked")
@@ -598,20 +691,7 @@ def refresh_plan(dlg) -> None:
     # List formats (GIF/WebP/APNG) build one frame list at document size;
     # over the count/RAM budget they fail honest after the MP4 streams.
     # Say it before the render starts (the MP4 itself is independent).
-    list_hint = ""
-    try:
-        mode_l = str(go_d.get("mode", "both"))
-        want_list = (_is_checked(dlg, "chk_anim") or _is_checked(dlg, "chk_webp")
-                     or _is_checked(dlg, "chk_apng"))
-        if want_list and mode_l not in ("dissolve", "morph"):
-            dw, dh = doc_wh(dlg)
-            side = int(go_d.get("size", max(dw, dh)) or max(dw, dh))
-            r = side / max(1, max(dw, dh))
-            list_hint = _list_budget_note(
-                int(go_d.get("frames", 0)),
-                max(1, round(dw * r)), max(1, round(dh * r)))
-    except Exception:  # noqa: BLE001
-        list_hint = ""
+    list_hint = _list_budget_hint(dlg, go_d)
     if list_hint:
         notes.append(list_hint)
     if mp4_hint:

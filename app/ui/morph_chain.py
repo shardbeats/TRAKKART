@@ -159,6 +159,21 @@ def update_morph_short_hint(win) -> None:
         pass
 
 
+def morph_entries(win) -> list | None:
+    """Chain entries (with per-image crop) for morph preview/export.
+
+    None means no chain and no single morph image (dissolve fallback).
+    """
+    try:
+        chain = morph_chain_data(win)
+        if chain:
+            return chain
+        single = getattr(win, "morph_src", None)
+        return [single] if single is not None else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def morph_images(win) -> list:
     """Chain extras B.. as PIL images (playlist first, legacy single second)."""
     chain = morph_chain_data(win)

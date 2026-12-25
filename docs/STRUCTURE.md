@@ -51,7 +51,7 @@ here in the same commit.
 ### `app/` flat core — family prefixes
 
 `liquid_*` (liquid ink stages), `fx*`/`glitch`/`mosh` (effects), `clip_*` +
-`video_io` (clip/video), `preset_*`/`presets` (preset model/schema/store),
+`video_io` (clip/video), `preset_*`/`presets` (preset model/schema/store/metadata/meta builder),
 `gpu*` (optional GPU), `export*` (exporters/writers/prefs). A new engine
 joins its family prefix; a new family gets a row here.
 

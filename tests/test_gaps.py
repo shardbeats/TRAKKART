@@ -572,6 +572,28 @@ def test_morph_src_gated_by_mode(window):
     assert ef.morph_src_for_mode(window, "morph") is None
 
 
+def test_morph_entries_shared_by_export_and_video():
+    from types import SimpleNamespace
+
+    from app.ui import export_flow_done as done
+    from app.ui import morph_chain, video_controller
+
+    img = _img_gaps(4, 4)
+    entry = {"img": img, "name": "b", "fx": 10, "fy": 20, "zoom": 2, "repeat": 2}
+    win = SimpleNamespace(morph_list=[entry], morph_src=None)
+    chain = morph_chain.morph_entries(win)
+    assert chain == done._morph_imgs(win) == video_controller._morph_imgs(win)
+    assert chain[0]["name"] == "b" and chain[0]["repeat"] == 2
+
+    single = SimpleNamespace(morph_list=[], morph_src=img)
+    assert morph_chain.morph_entries(single) == [img]
+    assert done._morph_imgs(single) == video_controller._morph_imgs(single) == [img]
+
+    empty = SimpleNamespace(morph_list=[], morph_src=None)
+    assert morph_chain.morph_entries(empty) is None
+    assert done._morph_imgs(empty) is None and video_controller._morph_imgs(empty) is None
+
+
 def test_ffmpeg_license_notice_is_gplv3_not_lgpl():
     # The bundled ffmpeg is a GPLv3 build (libx264/libx265); the old notice
     # claimed an LGPL build, which is a compliance bug.
